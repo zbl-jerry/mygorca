@@ -3,6 +3,7 @@ import type {
   RelayRevokeOutboxItem
 } from '../../mobile-cloud-relay/pairing/relay-revoke-outbox'
 import {
+  indexDeviceChildren,
   isPairedMobileDevice,
   isSupersededMobileTokenRow,
   type DeviceEntry,
@@ -26,6 +27,7 @@ import type {
 import { RuntimeRpcRequestAdmission } from './runtime-rpc-request-admission'
 import { droppedDelegatedPhones, mayMintDelegatedDevices } from './pairing/delegated-mobile-devices'
 import { hostsRuntimeChildren } from './pairing/wsl-orcad-runtime-children'
+import { prepareRelayRevocations } from './pairing/relay-pairing-server-switch'
 import { settleRemovedPairedClient } from '../../orchestration/federation/client-asks/client-ask-queue'
 import { sharedHostPhoneGrants } from '../../../ipc/runtime-environments/requests/runtime-environment-shared-hosts'
 import { forgetPairedDeviceBrowserTabs } from '../../browser/client-pages/client-hosted-browser-tab-records'
@@ -109,6 +111,16 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
     }
   }
 
+  async revokeCloudRelayPairings(director: string | null): Promise<void> {
+    this.mobilePairingOfferGeneration += 1
+    await this.mobileRelayPairingOfferQueue
+    const devices = prepareRelayRevocations(this.deviceRegistry, this.relayRevokeOutbox, director)
+    if (!this.revokeDevicesNow(devices)) {
+      throw new Error('relay_pairing_cleanup_failed')
+    }
+    this.mobileDesktopRelay?.phonesChanged()
+  }
+
   revokeRuntimeAccess(deviceId: string): boolean {
     const device = this.deviceRegistry?.getDevice(deviceId)
     return device?.scope === 'runtime' && this.revokeDevicesNow([device])
@@ -120,19 +132,7 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
       return registry !== null
     }
     const allDevices = registry.listDevices({ fresh: true })
-    const childrenByDeviceId = new Map<string, DeviceEntry[]>()
-    for (const device of allDevices) {
-      for (const parent of [device.parentDeviceId, device.forkedFrom, device.createdByDeviceId]) {
-        if (parent !== undefined) {
-          const children = childrenByDeviceId.get(parent)
-          if (children) {
-            children.push(device)
-          } else {
-            childrenByDeviceId.set(parent, [device])
-          }
-        }
-      }
-    }
+    const childrenByDeviceId = indexDeviceChildren(allDevices)
     const plan: DeviceEntry[] = []
     const revokedIds = new Set<string>()
     const remaining = [...roots]

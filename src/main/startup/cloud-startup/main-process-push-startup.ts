@@ -24,6 +24,7 @@ export function startDesktopPushService(runtimeRpc: OrcaRuntimeRpcServer): void 
         gatewayUrl: getOrcaPushGatewayUrl(),
         coverage: executionHostPushCoverage
       })
+      state.core.desktopPushService?.stop()
       pushService?.start()
       state.core.desktopPushService = pushService
     })
@@ -33,4 +34,10 @@ export function startDesktopPushService(runtimeRpc: OrcaRuntimeRpcServer): void 
         error instanceof Error ? error.message : String(error)
       )
     })
+}
+
+export function replaceMainProcessPushService(runtimeRpc: OrcaRuntimeRpcServer): void {
+  state.core.desktopPushService?.stop()
+  state.core.desktopPushService = null
+  startDesktopPushService(runtimeRpc)
 }

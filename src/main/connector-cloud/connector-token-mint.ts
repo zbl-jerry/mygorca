@@ -135,20 +135,29 @@ function wakeTokenOf(session: OrcaCloudSession): OrcaCloudWakeToken | null {
 /** This host's Orca sign-in as the connector cloud uses it: connector tokens for one account at a
  *  time, and the sign-in's own share-list reads and invite wake. */
 export function desktopConnectorCredentials(
-  authConfig: OrcaCloudAuthConfig,
+  getAuthConfig: () => OrcaCloudAuthConfig | null,
   userDataPath: string
 ): Pick<ConnectorCloudOptions, 'mintFor' | 'signIn'> {
-  // The sign-in's access token (refreshed once on a 401), this install's id, and its wake token.
-  const cloudCall = connectorAccountCloudCall(authConfig, userDataPath)
+  const cloudCall = () => {
+    const config = getAuthConfig()
+    return config ? connectorAccountCloudCall(config, userDataPath) : null
+  }
   return {
-    mintFor: (account) => desktopConnectorTokenMint(authConfig, userDataPath, account),
+    mintFor: (account) => async () => {
+      const config = getAuthConfig()
+      return config ? desktopConnectorTokenMint(config, userDataPath, account)() : SIGNED_OUT
+    },
     signIn: {
-      call: (operation) => cloudCall((accessToken) => operation(accessToken)),
+      call: (operation) => {
+        const call = cloudCall()
+        return call
+          ? call((accessToken) => operation(accessToken))
+          : Promise.resolve({ status: 'reconnect-required' })
+      },
       machineId: () => loadOrCreateHostInstallationId(userDataPath),
-      // The session's usual refresh runs first if its access token is about to expire.
       freshWakeToken: async () => {
-        const read = await cloudCall(async (_token, _origin, session) => wakeTokenOf(session))
-        return read.status === 'ok' ? read.value : null
+        const read = await cloudCall()?.(async (_token, _origin, session) => wakeTokenOf(session))
+        return read?.status === 'ok' ? read.value : null
       }
     }
   }

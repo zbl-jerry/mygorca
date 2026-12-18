@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_CLOUD_SERVER } from '../../../shared/settings/custom-cloud-server'
 import { setMainHttpClient } from '../../network/http-client'
 import { SkillCloudService } from './skill-cloud-package-service'
 
@@ -8,7 +9,14 @@ vi.mock('../../orca-profiles/profile-index-store', () => ({
   ensureActiveOrcaProfile: () => ({ profile: { id: 'p', cloud: { userId: 'u' } } })
 }))
 vi.mock('../../orca-profiles/cloud-auth/profile-cloud-auth-config', () => ({
-  getOrcaCloudAuthConfig: () => ({ configured: true, config: {} })
+  getOrcaCloudAuthConfig: () => ({
+    configured: true,
+    config: {
+      apiBaseUrl: DEFAULT_CLOUD_SERVER.authServerUrl,
+      clientId: DEFAULT_CLOUD_SERVER.clientId,
+      relayDirectorUrl: DEFAULT_CLOUD_SERVER.relayDirectorUrl
+    }
+  })
 }))
 // The refresh is where a slow token exchange lets the switch change before the write.
 vi.mock('../../orca-profiles/cloud-session/profile-cloud-session-refresh', () => ({

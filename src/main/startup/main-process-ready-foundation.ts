@@ -146,7 +146,6 @@ export async function initializeReadyFoundation(): Promise<void> {
   }
   const profile = ensureActiveOrcaProfile()
   state.activeOrcaProfile = profile
-  await initializeTeamCapabilities(getProfileUserDataPath(), profile.profile)
   // Read durable browser hosting ID before window argv stamps it or renderer and lease ownership diverge.
   initializeBrowserClientHostId(profile.profileDirectory)
   // Recover journaled conversions before the profile opens, on every platform.
@@ -185,6 +184,7 @@ export async function initializeReadyFoundation(): Promise<void> {
   }
   const store = profileState.store
   state.store = store
+  await initializeTeamCapabilities(getProfileUserDataPath(), profile.profile, store)
   const nativeSettings = createStoreNativeSettingsProjection(store)
   state.nativeSettings = nativeSettings
   // Before any scan reads a project's drive: only a known WSL-mapped letter can be gated.

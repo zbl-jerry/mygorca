@@ -48,17 +48,27 @@ const CAPS = {
   refreshedAt: 1_700_000_000_000
 }
 
-function seedProfile(userDataPath: string, expiresAt: number, refreshToken = 'rt_gen_1') {
+function seedProfile(
+  server: LocalStatefulCloudServer,
+  userDataPath: string,
+  expiresAt: number,
+  refreshToken = 'rt_gen_1'
+) {
   const active = ensureActiveOrcaProfile(userDataPath)
-  signInCloudSession(active.profile.id, userDataPath, {
-    accessToken: 'at_gen_1',
-    refreshToken,
-    expiresAt,
-    cloud: SLEEP_FIXTURE_USER,
-    organizations: [{ orgId: 'org_blocker_01', name: 'Blocker Test Org', role: 'member' }],
-    capabilities: CAPS,
-    wakeToken: { token: 'wake_blocker_1', expiresAt }
-  })
+  signInCloudSession(
+    active.profile.id,
+    userDataPath,
+    {
+      accessToken: 'at_gen_1',
+      refreshToken,
+      expiresAt,
+      cloud: SLEEP_FIXTURE_USER,
+      organizations: [{ orgId: 'org_blocker_01', name: 'Blocker Test Org', role: 'member' }],
+      capabilities: CAPS,
+      wakeToken: { token: 'wake_blocker_1', expiresAt }
+    },
+    server.authConfig()
+  )
   linkOrcaProfileToCloud(active.profile.id, SLEEP_FIXTURE_USER, userDataPath, CAPS)
   return ensureActiveOrcaProfile(userDataPath)
 }
@@ -126,6 +136,7 @@ describe('PR #70736 sleep-gate regression proofs', () => {
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-sleep-blockers-'))
     server = new LocalStatefulCloudServer()
     await server.start()
+    vi.stubEnv('ORCA_RELAY_URL', server.baseUrl)
     process.env.ORCA_CLOUD_API_URL = server.baseUrl
     process.env.ORCA_CLOUD_CLIENT_ID = 'orca-desktop'
     publishSystemResume()
@@ -153,12 +164,13 @@ describe('PR #70736 sleep-gate regression proofs', () => {
     } else {
       process.env.ORCA_CLOUD_CLIENT_ID = savedClientId
     }
+    vi.unstubAllEnvs()
     vi.useRealTimers()
   })
 
   it('sends foreground connector hello for helloTaken and sayChanged while suspended without unblocking background polls', async () => {
     const authConfig = server.authConfig()
-    seedProfile(userDataPath, EXPIRED_AT)
+    seedProfile(server, userDataPath, EXPIRED_AT)
     publishSystemSuspend()
 
     const mint = desktopConnectorTokenMint(authConfig, userDataPath, SLEEP_FIXTURE_USER.userId)
@@ -461,7 +473,7 @@ describe('PR #70736 sleep-gate regression proofs', () => {
   // Round 3 Item 1 (Codex R3 Blocker 1)
   it('skips scheduled team-policy refresh while suspended and preserves its normal timer without an extra wake fetch on resume', async () => {
     vi.useFakeTimers({ now: 1_700_000_000_000 })
-    const active = seedProfile(userDataPath, EXPIRED_AT)
+    const active = seedProfile(server, userDataPath, EXPIRED_AT)
     const stored = readCloudSession(active.profile.id, userDataPath)
     initializeActiveTeamProfile(
       userDataPath,
@@ -497,7 +509,7 @@ describe('PR #70736 sleep-gate regression proofs', () => {
   // Round 3 Item 2 (Codex R3 Blockers 2 & 3)
   it('completes connector setup hello when suspend lands during beforeFirstHello and honors a 429 Retry-After across suspend and resume', async () => {
     const authConfig = server.authConfig()
-    seedProfile(userDataPath, EXPIRED_AT)
+    seedProfile(server, userDataPath, EXPIRED_AT)
 
     // Part A: suspend arrives while beforeFirstHello is pending (Codex R3 Blocker 2).
     const mint = desktopConnectorTokenMint(authConfig, userDataPath, SLEEP_FIXTURE_USER.userId)

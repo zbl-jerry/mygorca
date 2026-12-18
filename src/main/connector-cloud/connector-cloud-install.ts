@@ -13,7 +13,7 @@ import { getOrcaCloudAuthConfig } from '../orca-profiles/cloud-auth/profile-clou
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { RuntimeStore } from '../runtime/construction/runtime-store-contract'
 import { ConnectorCloud } from './connector-cloud'
-import { resolveConnectorOrigin } from './connector-origin'
+import { createConnectorAuthReader, resolveConnectorOrigin } from './connector-origin'
 import type { ConnectorGitHubInstallations } from './connector-github-installations'
 import type { ConnectorRuntimeKind } from './connector-machine'
 import { connectorBots, displayText, type ConnectorPlacesStore } from './connector-places'
@@ -76,8 +76,7 @@ export function createConnectorCloud({
   google,
   onHelloAnswered
 }: ConnectorCloudHost): ConnectorCloud | null {
-  const auth = getOrcaCloudAuthConfig()
-  if (!auth.configured) {
+  if (!getOrcaCloudAuthConfig().configured) {
     return null
   }
   const environment = getAppEnvironment()
@@ -89,6 +88,7 @@ export function createConnectorCloud({
       runtime.getConnectorCloud()?.cloudFeatures()?.has(CONNECTOR_REPLIES_STOP_COVERED_FEATURE) ===
       true
   )
+  const connectorAuth = createConnectorAuthReader(process.env, environment.isPackaged())
   const migratePlaces = botPlaceMigrationOnHello(
     {
       list: () => store.listAutomations(),
@@ -166,8 +166,8 @@ export function createConnectorCloud({
     userDataPath,
     origin: resolveConnectorOrigin(process.env, environment.isPackaged()),
     isFenced,
-    account: () => connectorAccount(userDataPath),
-    ...desktopConnectorCredentials(auth.config, userDataPath),
+    account: () => (connectorAuth() ? connectorAccount(userDataPath) : null),
+    ...desktopConnectorCredentials(connectorAuth, userDataPath),
     onStatusChanged: () => runtime.notifyConnectorStatusChanged(),
     onAccountSwitched: () => {
       cancelConnectorConnectsForAccountChange()

@@ -3,7 +3,9 @@ import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { THIS_COMPUTER_PATH } from '../../shared/connector-computer-contract'
 import { ORCA_CLOUD_PHONE_SIGN_IN_FLAG } from '../../shared/orca-profiles/orca-cloud-capabilities'
 import { requestConnector } from '../connector-cloud/connector-cloud-request'
-import { resolveConnectorOrigin } from '../connector-cloud/connector-origin'
+import { DEFAULT_CONNECTOR_ORIGIN } from '../connector-cloud/connector-origin'
+import { cleanCloudServiceOrigin } from '../../shared/network/cloud-service-url'
+import { requiresExplicitCloudServiceUrl } from '../orca-profiles/cloud-auth/profile-cloud-server-preferences'
 import { mainSessionFetch } from '../network/main-session-fetch'
 import type { OrcaCloudAuthConfig } from '../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { OrcaCloudSession } from '../orca-profiles/cloud-session/profile-cloud-session-store'
@@ -22,7 +24,7 @@ export const phoneSignOutUrl = (origin: string, sessionId: string): string =>
  *  the account signs in here again. */
 export async function leaveAccount(
   userDataPath: string,
-  { apiBaseUrl }: Pick<OrcaCloudAuthConfig, 'apiBaseUrl'>,
+  config: Pick<OrcaCloudAuthConfig, 'apiBaseUrl' | 'relayDirectorUrl' | 'clientId'>,
   account: { userId: string } | undefined,
   session: OrcaCloudSession,
   fetchImpl: typeof globalThis.fetch = mainSessionFetch
@@ -30,9 +32,15 @@ export async function leaveAccount(
   if (session.capabilities?.flags?.[ORCA_CLOUD_PHONE_SIGN_IN_FLAG] !== true) {
     return
   }
+  const explicitOrigin = cleanCloudServiceOrigin(
+    process.env.ORCA_CONNECTOR_URL,
+    !getAppEnvironment().isPackaged()
+  )
   const phones = new AccountPhonesStore(userDataPath)
   const [machineId] = await Promise.all([
-    loadOrCreateHostInstallationId(userDataPath).catch(() => null),
+    requiresExplicitCloudServiceUrl(config, explicitOrigin)
+      ? null
+      : loadOrCreateHostInstallationId(userDataPath).catch(() => null),
     phones.load()
   ])
   const asked = { token: session.accessToken, fetchImpl, timeoutMs: TIMEOUT_MS }
@@ -40,7 +48,7 @@ export async function leaveAccount(
   await Promise.all([
     ...waiting.map((sessionId) =>
       requestConnector(
-        { ...asked, method: 'POST', url: phoneSignOutUrl(apiBaseUrl, sessionId) },
+        { ...asked, method: 'POST', url: phoneSignOutUrl(config.apiBaseUrl, sessionId) },
         z.unknown()
       )
     ),
@@ -49,7 +57,7 @@ export async function leaveAccount(
         {
           ...asked,
           method: 'DELETE',
-          url: `${resolveConnectorOrigin(process.env, getAppEnvironment().isPackaged())}${THIS_COMPUTER_PATH}`,
+          url: `${explicitOrigin ?? DEFAULT_CONNECTOR_ORIGIN}${THIS_COMPUTER_PATH}`,
           headers: { 'x-orca-machine-id': machineId }
         },
         z.undefined()

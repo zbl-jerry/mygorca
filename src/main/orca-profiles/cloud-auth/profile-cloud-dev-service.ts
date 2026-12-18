@@ -26,7 +26,7 @@ export function connectDevOrcaCloudProfile(
   userDataPath: string
 ): OrcaProfileListState {
   const session = createDevOrcaCloudSession({ localProfileId: active.profile.id })
-  signInCloudSession(active.profile.id, userDataPath, session)
+  signInCloudSession(active.profile.id, userDataPath, session, null)
   return linkOrcaProfileToCloud(
     active.profile.id,
     session.cloud,
@@ -49,7 +49,7 @@ export async function createDevCloudLinkedOrcaProfile(
     session.cloud,
     { name: args.name, capabilities: session.capabilities },
     userDataPath,
-    (profileId) => signInCloudSession(profileId, userDataPath, session),
+    (profileId) => signInCloudSession(profileId, userDataPath, session, null),
     initialize
   )
   return { status: 'created', list }
@@ -70,7 +70,7 @@ export function refreshDevOrcaCloudProfile(
     cloudProfileId: active.profile.cloud.cloudProfileId,
     orgId: active.profile.cloud.activeOrgId
   })
-  signInCloudSession(active.profile.id, userDataPath, session)
+  signInCloudSession(active.profile.id, userDataPath, session, null)
   return {
     status: 'updated',
     list: linkOrcaProfileToCloud(
@@ -98,7 +98,7 @@ export function selectDevOrcaCloudOrg(
     cloudProfileId: active.profile.cloud.cloudProfileId,
     orgId
   })
-  signInCloudSession(active.profile.id, userDataPath, session)
+  signInCloudSession(active.profile.id, userDataPath, session, null)
   return {
     status: 'updated',
     list: linkOrcaProfileToCloud(

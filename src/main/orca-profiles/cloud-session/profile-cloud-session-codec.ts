@@ -72,6 +72,7 @@ function isOrcaCloudSession(value: unknown): value is OrcaCloudSession {
     )
   }
   return (
+    (value.serverKey === undefined || typeof value.serverKey === 'string') &&
     typeof value.accessToken === 'string' &&
     value.accessToken.length > 0 &&
     typeof value.refreshToken === 'string' &&

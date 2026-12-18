@@ -27,6 +27,7 @@ export type OrcaProfileCloudSummary = {
   userId: string
   email: string
   displayName?: string
+  avatarUrl?: string
   activeOrgId?: string
   activeOrgName?: string
   linkedAt: number
@@ -286,10 +287,9 @@ export function getOrcaProfileBrowserPartitionSegment(profileId: string): string
 }
 
 export function getOrcaProfileBrowserDefaultPartition(profileId: string): string {
-  if (profileId === DEFAULT_LOCAL_ORCA_PROFILE_ID) {
-    return ORCA_BROWSER_PARTITION
-  }
-  return `persist:orca-profile-${getOrcaProfileBrowserPartitionSegment(profileId)}-browser-default`
+  return profileId === DEFAULT_LOCAL_ORCA_PROFILE_ID
+    ? ORCA_BROWSER_PARTITION
+    : `persist:orca-profile-${getOrcaProfileBrowserPartitionSegment(profileId)}-browser-default`
 }
 
 export function getOrcaProfileBrowserSessionPartition(

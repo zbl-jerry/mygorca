@@ -86,10 +86,10 @@ it('leaves an account with the ending sign-in: off the list, its waiting phones 
   await phones.remove({ accountId: 'ada', sessionId: 'rtf_done' })
   await phones.signedOut('rtf_done')
   await phones.remove({ accountId: 'bob', sessionId: 'rtf_bob' })
-  const leave = (flags: Record<string, boolean>) =>
+  const leave = (flags: Record<string, boolean>, apiBaseUrl = 'https://login.onorca.dev') =>
     leaveAccount(
       root,
-      { apiBaseUrl: 'https://login.example.test' },
+      { apiBaseUrl, clientId: 'orca-desktop', relayDirectorUrl: 'https://relay.onorca.dev' },
       { userId: 'ada' },
       {
         accessToken: 'mine',
@@ -104,9 +104,14 @@ it('leaves an account with the ending sign-in: off the list, its waiting phones 
   reply = () => {
     throw new TypeError('fetch failed')
   }
+  await leave({ 'mobile.signInWithPass': true }, 'https://login.example.test')
+  expect(requests).toEqual([
+    'POST https://login.example.test/v1/desktop/auth/sessions/rtf_waiting/revoke Bearer mine'
+  ])
+  requests = []
   await leave({ 'mobile.signInWithPass': true })
   expect(requests.toSorted()).toEqual([
     'DELETE https://connector.orca.dev/v1/computers/this Bearer mine',
-    'POST https://login.example.test/v1/desktop/auth/sessions/rtf_waiting/revoke Bearer mine'
+    'POST https://login.onorca.dev/v1/desktop/auth/sessions/rtf_waiting/revoke Bearer mine'
   ])
 })

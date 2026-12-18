@@ -1,3 +1,4 @@
+import { cloudSessionServerKey } from './profile-cloud-session-server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
 import type { ActiveOrcaProfileState } from '../profile-index-store'
@@ -24,6 +25,7 @@ vi.mock('./profile-cloud-session-owner', () => ({
     next: OrcaCloudSession
   ) => {
     store.session = {
+      serverKey: cloudSessionServerKey(config),
       accessToken: next.accessToken,
       refreshToken: next.refreshToken,
       expiresAt: next.expiresAt,
@@ -98,6 +100,7 @@ function signedIn(expired = true): ActiveOrcaProfileState {
   seq += 1
   store.signedOut = 0
   store.session = {
+    serverKey: cloudSessionServerKey(config),
     accessToken: 'access-old',
     refreshToken: `refresh-old-${seq}`,
     expiresAt: expired ? Date.now() - 1 : Date.now() + HOUR_MS,

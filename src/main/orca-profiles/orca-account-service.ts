@@ -75,6 +75,9 @@ export class OrcaAccountService {
   private readonly userDataPath: () => string
   private readonly hooks: OrcaAccountLifecycleHooks
   private readonly accountBoundLinks: AccountBoundLinks | undefined
+  private switchingCloudServer = false
+  private relaunchingProfile = false
+  private cloudServerGeneration = 0
   private readonly signOutListeners = new Set<() => void>()
 
   constructor(ports: OrcaAccountServicePorts) {
@@ -113,6 +116,7 @@ export class OrcaAccountService {
   }
 
   async connect(): Promise<ConnectCurrentOrcaProfileResult> {
+    this.assertCloudServerStable()
     const result = await connectCurrentOrcaProfile(
       this.userDataPath(),
       this.openBrowser,
@@ -136,6 +140,7 @@ export class OrcaAccountService {
       'signal' | 'requireSealedStorage' | 'expectedLinkEpoch'
     > = {}
   ): Promise<ConnectCurrentOrcaProfileResult> {
+    this.assertCloudServerStable()
     const result = await signInCurrentOrcaProfileWithCode(this.userDataPath(), config, code, {
       ...guards,
       mayCommit: this.mayCommit
@@ -151,7 +156,14 @@ export class OrcaAccountService {
     args: CreateCloudLinkedOrcaProfileArgs,
     initialize?: (profileId: string) => void | Promise<void>
   ): Promise<CreateCloudLinkedOrcaProfileResult> {
-    const result = await createCloudLinkedOrcaProfile(this.userDataPath(), args, initialize)
+    this.assertCloudServerStable()
+    const generation = this.cloudServerGeneration
+    const result = await createCloudLinkedOrcaProfile(
+      this.userDataPath(),
+      args,
+      initialize,
+      () => generation === this.cloudServerGeneration
+    )
     if (result.status === 'created') {
       this.hooks.onAuthMutation?.()
     }
@@ -173,6 +185,7 @@ export class OrcaAccountService {
   async refreshAuth(options?: {
     notifyUnchanged?: boolean
   }): Promise<RefreshCurrentOrcaProfileAuthResult> {
+    this.assertCloudServerStable()
     const previous = options?.notifyUnchanged === false ? this.getAuthStatus() : undefined
     const result = await refreshCurrentOrcaProfileAuth(this.userDataPath())
     const statusChanged =
@@ -188,11 +201,56 @@ export class OrcaAccountService {
   }
 
   async selectOrg(orgId: string): Promise<SelectOrcaProfileOrgResult> {
+    this.assertCloudServerStable()
     const result = await selectCurrentOrcaProfileOrg(this.userDataPath(), orgId)
     if (result.status === 'selected') {
       this.hooks.onAuthMutation?.()
     }
     return result
+  }
+
+  // `serverChanging` fences in-flight profile creation; a save that keeps the effective server must not.
+  async withCloudServerSwitch<T>(
+    operation: (
+      serverChanging: () => void,
+      signOut: () => Promise<SignOutCurrentOrcaProfileResult>
+    ) => Promise<T>
+  ): Promise<T> {
+    this.assertCloudServerStable()
+    this.switchingCloudServer = true
+    try {
+      return await operation(
+        () => {
+          this.cloudServerGeneration++
+        },
+        () => this.signOutForCurrentProfile()
+      )
+    } finally {
+      this.switchingCloudServer = false
+    }
+  }
+
+  async withProfileRelaunch<T>(operation: (commit: () => void) => Promise<T>): Promise<T> {
+    this.assertCloudServerStable()
+    this.relaunchingProfile = true
+    let committed = false
+    try {
+      return await operation(() => {
+        committed = true
+      })
+    } finally {
+      // The old Store remains active after the startup index changes, until the process exits.
+      this.relaunchingProfile = committed
+    }
+  }
+
+  private assertCloudServerStable(): void {
+    if (this.relaunchingProfile) {
+      throw new Error('profile_relaunch_in_progress')
+    }
+    if (this.switchingCloudServer) {
+      throw new Error('cloud_server_switch_in_progress')
+    }
   }
 
   /** Every sign-out, whichever caller (window or runtime RPC) made it. */
@@ -204,6 +262,11 @@ export class OrcaAccountService {
   }
 
   async signOut(): Promise<SignOutCurrentOrcaProfileResult> {
+    this.assertCloudServerStable()
+    return this.signOutForCurrentProfile()
+  }
+
+  private signOutForCurrentProfile(): Promise<SignOutCurrentOrcaProfileResult> {
     for (const listener of this.signOutListeners) {
       listener()
     }
