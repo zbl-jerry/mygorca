@@ -1,4 +1,4 @@
-import { selfHosted } from '../distribution'
+import { selfHosted } from '../../distribution'
 import { useState, type ReactNode } from 'react'
 import { useHostUpdateToast } from '../../host-update-notice/HostUpdateNotice'
 import {

@@ -1,4 +1,4 @@
-import { selfHosted } from '../distribution'
+import { selfHosted } from '../../distribution'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { BottomDrawer } from '../../components/bottom-drawer/BottomDrawer'

@@ -73,6 +73,7 @@ export type MobileSessionSheetsController = Pick<
   | 'bulkCloseConfirm'
   | 'createTabAgentStatusRow'
   | 'createTabAgentOptions'
+  | 'createTabClaudeProfiles'
   | 'createTabAgentSurfaceChoice'
   | 'sendDiffNotesAgentActions'
   | 'worktreeHostId'

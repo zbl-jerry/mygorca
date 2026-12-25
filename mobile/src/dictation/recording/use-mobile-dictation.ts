@@ -1,4 +1,4 @@
-import { selfHosted } from '../distribution'
+import { selfHosted } from '../../distribution'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDictationCapture } from '../../platform/audio-capture/dictation-capture'
 import { useOnDeviceSpeech } from '../../platform/speech/on-device-speech'
