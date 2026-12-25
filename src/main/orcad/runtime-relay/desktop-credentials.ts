@@ -74,15 +74,14 @@ export function readCredentials(path: string, key: string): Snapshot {
 
 function validateBindings({ hosts, retiring }: Snapshot): void {
   for (const host of [...hosts, ...retiring]) {
-    if (host.forwards !== undefined) {
-      if (
-        forwardIntent
-          .array()
-          .parse(host.forwards)
-          .some((intent) => intent.environmentId !== host.id)
-      ) {
-        throw new Error('Invalid Relay forward owner')
-      }
+    if (
+      host.forwards !== undefined &&
+      forwardIntent
+        .array()
+        .parse(host.forwards)
+        .some((intent) => intent.environmentId !== host.id)
+    ) {
+      throw new Error('Invalid Relay forward owner')
     }
     const reach = parseRuntimeRelayEndpoint(host.connection.endpoint)
     if (

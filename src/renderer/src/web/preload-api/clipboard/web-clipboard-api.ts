@@ -1,5 +1,7 @@
 import { unwrapRuntimeRpcResult } from '../../../runtime/rpc/calls/runtime-rpc-result'
 import { hasMygo, invokeMygo } from '../mygo'
+import type { AppMenuSelectionAction } from '../../../../../shared/ui-chrome/app-menu-selection-action'
+import { beginWebClipboardWrite, noteClipboardWrite } from '@/lib/clipboard/clipboard-copy-order'
 import { holdBrowserAttachmentFiles } from '@/lib/files/drop/browser-attachment-files'
 import { seedCommittedAttachmentImageBlob } from '@/components/editor/document-images/local-image-src-seed'
 import { captureRuntimeEnvironmentRequestRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
@@ -100,8 +102,19 @@ async function readClipboardImagePngBlob(eventImage?: Blob): Promise<Blob | null
   return convertImageBlobToPng(blob, { downscaleToFit: true })
 }
 
+export async function performWebSelectionAction(action: AppMenuSelectionAction): Promise<boolean> {
+  try {
+    return document.execCommand?.(action === 'select-all' ? 'selectAll' : action) === true
+  } catch {
+    return false
+  }
+}
+
 export async function writeWebClipboardText(text: string): Promise<void> {
-  await assertClipboardTextWriteWithinLimitWithYield(text)
+  const assertCurrent = await beginWebClipboardWrite(
+    assertClipboardTextWriteWithinLimitWithYield(text)
+  )
+  assertCurrent()
   if (hasMygo()) {
     return invokeMygo('clipboard.write', text)
   }
@@ -111,6 +124,7 @@ export async function writeWebClipboardText(text: string): Promise<void> {
       await clipboard.writeText(text)
       return
     } catch (error) {
+      assertCurrent()
       // Preserve the current user-activation turn for the synchronous fallback.
       if (copyClipboardTextViaExecCommand(text)) {
         return
@@ -159,6 +173,7 @@ export async function writeWebClipboardImage(dataUrl: string): Promise<void> {
   }
   const bytes = decodeBase64Bytes(dataUrl.slice(PNG_DATA_URL_PREFIX.length))
   assertClipboardImageByteLengthWithinLimit(bytes.byteLength)
+  noteClipboardWrite()
   await navigator.clipboard.write([
     new ClipboardItem({ 'image/png': new Blob([bytes], { type: 'image/png' }) })
   ])

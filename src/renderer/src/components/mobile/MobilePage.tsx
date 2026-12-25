@@ -33,6 +33,8 @@ import {
 } from './use-mobile-pairing-address-preference'
 import { appStoreActions } from '@/store/actions'
 
+type NetworkLookup = { manualChoice?: Promise<boolean> }
+
 export default function MobilePage(): React.JSX.Element {
   const [stepIdx, setStepIdx] = useState<StepIndex>(0)
 
@@ -78,7 +80,8 @@ export default function MobilePage(): React.JSX.Element {
   const [pairingFlowVisit, setPairingFlowVisit] = useState(0)
   const [addressedFlowVisit, setAddressedFlowVisit] = useState<number | null>(null)
   const pairingAddressSettled = addressedFlowVisit === pairingFlowVisit
-  const networkInterfacesRequestIdRef = useRef(0)
+  const networkLookup = useRef<NetworkLookup | null>(null)
+  const manualCheck = useRef<NetworkLookup['manualChoice']>(undefined)
   const mountedRef = useMountedRef()
   const closeMobilePage = appStoreActions.closeMobilePage
   const showMobileButton = useAppStoreFields(['settings', 'appRailPreview'], (state) =>
@@ -127,7 +130,7 @@ export default function MobilePage(): React.JSX.Element {
       }
       if (source === 'refresh') {
         if (hasGeneratedRef.current && canMintDesktopMobileOffer(pairingContext)) {
-          void generatePairing(true, address)
+          void generatePairing('if-current', address ?? '')
         }
         return
       }
@@ -141,7 +144,8 @@ export default function MobilePage(): React.JSX.Element {
       setRelayMintFailure(null)
       setPairLoading(false)
       if (shouldRegenerate && canMintDesktopMobileOffer(pairingContext)) {
-        void generatePairing(true, address ?? '')
+        // Another pairing window may have already replaced the displayed code.
+        void generatePairing('if-current', address ?? '')
       }
     }
   }, [connectionMode, generatePairing, pairLoading, signedIn])
@@ -211,23 +215,29 @@ export default function MobilePage(): React.JSX.Element {
   })
 
   const loadNetworkInterfaces = useCallback(async () => {
-    const requestId = ++networkInterfacesRequestIdRef.current
+    const lookup: NetworkLookup = { manualChoice: manualCheck.current }
+    networkLookup.current = lookup
     const visit = pairingFlowVisit
     if (mountedRef.current) {
       setRefreshingNetworkInterfaces(true)
     }
     try {
       const result = await window.api.mobile.listNetworkInterfaces()
+      // Only a confirmed manual address overrides discovery.
+      const refreshAddress = !lookup.manualChoice || !(await lookup.manualChoice)
       // Only the latest lookup may move the address; stale selection changes would remint over the advertised offer.
-      if (mountedRef.current && requestId === networkInterfacesRequestIdRef.current) {
+      if (mountedRef.current && networkLookup.current === lookup) {
         setNetworkInterfaces(result.interfaces)
-        selectAddressAfterRefresh(result.interfaces)
+        if (refreshAddress) {
+          selectAddressAfterRefresh(result.interfaces)
+        }
       }
     } catch {
       // Network list is non-critical; the QR will still mint with default routing.
     } finally {
       // Only the newest request can settle its visit; older completions must not release minting or roll the marker back.
-      if (mountedRef.current && requestId === networkInterfacesRequestIdRef.current) {
+      if (mountedRef.current && networkLookup.current === lookup) {
+        networkLookup.current = null
         setAddressedFlowVisit(visit)
         setRefreshingNetworkInterfaces(false)
       }
@@ -246,12 +256,19 @@ export default function MobilePage(): React.JSX.Element {
       if (!canMintDesktopMobileOffer({ connectionMode, signedIn })) {
         return true
       }
-      try {
-        const result = await window.api.mobile.getPairingQR({ address, connectionMode })
-        return result.available && result.qrDataUrl !== null
-      } catch {
-        return false
+      const check = window.api.mobile.getPairingQR({ address, connectionMode }).then(
+        (result) => result.available && result.qrDataUrl !== null,
+        () => false
+      )
+      manualCheck.current = check
+      if (networkLookup.current) {
+        networkLookup.current.manualChoice = check
       }
+      const accepted = await check
+      if (manualCheck.current === check) {
+        manualCheck.current = undefined
+      }
+      return accepted
     },
     [connectionMode, signedIn]
   )

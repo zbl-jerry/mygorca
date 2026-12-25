@@ -7,9 +7,10 @@ import { MAX_TIMER_DELAY_MS } from '../../shared/concurrency/timer-delay'
 import { unrefTimer } from '../../shared/timers/unref-timer'
 import { REMOTE_RPC_MAX_CONTENT_BYTES } from '../../shared/remote-runtime/rpc/remote-rpc-content-budget'
 import { withImageFetchSlot } from './link-preview-image-fetch-slots'
+import { withPageFetchSlot } from './link-preview-fetch-slots'
 import { fetchLinkPreviewResource, type LinkPreviewFetchContext } from './link-preview-page-fetch'
 import { PreviewProxyGuard, previewProxyKey } from './link-preview-proxy-guard'
-import { decodeHtmlBody, readLinkPreviewMetadata } from './link-preview-page-metadata'
+import { PAGE_METADATA_TIMEOUT_MS } from '../network/page-metadata/page-metadata-client'
 
 const DEADLINE_MS = 5_000
 // YouTube puts its og tags ~780 KB into the page.
@@ -133,12 +134,12 @@ function evictOldest<T>(cache: Cache<T>, keep: string): void {
 }
 
 /** One load per key while it is fresh. `size` is what a loaded value holds against the byte
- *  budget, or null when it is unavailable, which is kept only briefly. */
+ *  budget. Cache unavailable (null) briefly and skip retryable results (undefined). */
 function cachedLoad<T>(
   cache: Cache<T>,
   key: string,
   load: (context: LinkPreviewFetchContext) => Promise<T>,
-  size: (value: T) => number | null,
+  size: (value: T) => number | null | undefined,
   unavailableTtlMs = UNAVAILABLE_TTL_MS
 ): Promise<T> {
   const started = performance.now()
@@ -161,6 +162,12 @@ function cachedLoad<T>(
     proxyGuard,
     promise: load({ signal, proxyGuard }).then((value) => {
       const bytes = size(value)
+      if (bytes === undefined) {
+        if (cache.entries.get(key) === entry) {
+          removeCacheEntry(cache, key)
+        }
+        return value
+      }
       entry.expiresAt = Date.now() + (bytes === null ? unavailableTtlMs : PAGE_TTL_MS)
       if (cache.entries.get(key) === entry) {
         if (bytes !== null) {
@@ -193,7 +200,12 @@ export function getLinkPreview(request: LinkPreviewRequest): Promise<LinkPreview
     pageCache,
     key,
     (context) => loadLinkPreview(key, context).catch(() => UNAVAILABLE),
-    (result) => (result.kind === 'page' ? linkPreviewSize(result.preview) : null)
+    (result) => {
+      if (result.retryable) {
+        return undefined
+      }
+      return result.kind === 'page' ? linkPreviewSize(result.preview) : null
+    }
   )
 }
 
@@ -232,27 +244,42 @@ async function loadLinkPreview(
   url: string,
   context: LinkPreviewFetchContext
 ): Promise<LinkPreviewResult> {
-  const page = await fetchLinkPreviewResource(url, {
-    kind: 'page',
-    mimeTypes: PAGE_TYPES,
-    maxBytes: MAX_PAGE_BYTES,
-    ...context
+  // A full wave of pages can still be parsing after its network deadline.
+  const budget = DEADLINE_MS + PAGE_METADATA_TIMEOUT_MS
+  const load = await withPageFetchSlot(AbortSignal.timeout(budget), async () => {
+    const start = performance.now()
+    const pageSignal = AbortSignal.timeout(DEADLINE_MS)
+    const lateSignal = AbortSignal.timeout(budget)
+    const page = await fetchLinkPreviewResource(url, {
+      kind: 'page',
+      mimeTypes: PAGE_TYPES,
+      maxBytes: MAX_PAGE_BYTES,
+      signal: pageSignal,
+      proxyGuard: context.proxyGuard
+    })
+    // Only a late head can use the extra parse allowance for images.
+    const late = performance.now() - start > DEADLINE_MS - PAGE_METADATA_TIMEOUT_MS
+    return { page, signal: late ? lateSignal : pageSignal }
   })
-  if (!page) {
-    return UNAVAILABLE
+  if (!load?.page?.metadata) {
+    // Back off on a missing page. Slot and parser failures can retry immediately.
+    return load?.page === null ? UNAVAILABLE : { kind: 'unavailable', retryable: true }
   }
-  const metadata = readLinkPreviewMetadata(decodeHtmlBody(page.body, page.contentType), page.url)
+  const metadata = load.page.metadata
   if (!metadata.title && !metadata.description) {
     return UNAVAILABLE
   }
+  const { page, signal } = load
+  const imageContext: LinkPreviewFetchContext = { signal, proxyGuard: context.proxyGuard }
   const [imageDataUrl, faviconDataUrl] = await Promise.all([
     metadata.imageUrl
-      ? fetchImageDataUrl(metadata.imageUrl, IMAGE_TYPES, MAX_IMAGE_BYTES, context)
+      ? fetchImageDataUrl(metadata.imageUrl, IMAGE_TYPES, MAX_IMAGE_BYTES, imageContext)
       : null,
-    fetchFaviconDataUrl(metadata.iconHref, page.url, context)
+    fetchFaviconDataUrl(metadata.iconHref, page.url, imageContext)
   ])
   return {
     kind: 'page',
+    ...(signal.aborted ? { retryable: true as const } : {}),
     preview: {
       url: page.url.href,
       title: metadata.title,

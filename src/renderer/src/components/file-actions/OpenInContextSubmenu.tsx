@@ -14,7 +14,7 @@ import { OpenInApplicationIcon } from '@/lib/files/os-open/open-in-app-catalog'
 import {
   getWorkspaceEditorSshHost,
   mygoWorkspaceOwnerMismatch
-} from '@/components/file-actions/workspace-editor-ssh-target'
+} from '@/lib/files/os-open/workspace-editor-ssh-target'
 import { NO_OPEN_IN_APPLICATIONS } from '@/lib/files/os-open/open-in-application-selection'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { OpenInApplication } from '../../../../shared/ui-chrome/ui-chrome-types'

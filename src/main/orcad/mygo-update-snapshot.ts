@@ -18,10 +18,9 @@ import {
   syncDirectory,
   writeFileDurableSync
 } from '../filesystem/durable-file-write'
-import {
-  ORCAD_SNAPSHOT_EXCLUDED,
-  ORCAD_SNAPSHOT_MEMBERS
-} from '../managed-server/host-state/orcad-state-snapshot-members'
+import { ORCAD_SNAPSHOT_MEMBERS } from '../managed-server/host-state/orcad-state-snapshot-members'
+
+const ORCAD_SNAPSHOT_EXCLUDED = ['daemon', 'logs'] as const
 import { normalizeProfileIndex } from '../orca-profiles/profile-index-schema'
 import {
   acquireProfileStateMaintenance,

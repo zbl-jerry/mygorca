@@ -22,6 +22,7 @@ import {
   type StoredWebRuntimeEnvironment
 } from '../../pairing/web-runtime-environment'
 import { webRuntimeCredentialFor } from './web-runtime-credentials'
+import { isWebRuntimeUnauthorizedError } from './web-runtime-client-error'
 import { registerActiveWebEnvironmentReader } from './web-active-environment-ref'
 
 import { translate } from '@/i18n/i18n'
@@ -198,6 +199,20 @@ function credentialFor(environment: StoredWebRuntimeEnvironment) {
   })
 }
 
+/** Revision of the saved pairing when its sign-in key is gone, so only a new pairing code can connect. */
+export async function readKeylessPairingRevision(): Promise<number | null> {
+  const stored = readStoredWebRuntimeEnvironment()
+  if (!stored) {
+    return null
+  }
+  try {
+    await credentialFor(stored).nextPlan(false)
+    return null
+  } catch (error) {
+    return isWebRuntimeUnauthorizedError(error) ? pairingRevisionOf(stored) : null
+  }
+}
+
 export function closeActiveRuntimeClients(): void {
   for (const relay of relays.values()) {
     relay.client?.close()
@@ -283,16 +298,14 @@ export function assertActiveEnvironment(environmentId: string): void {
   }
 }
 
-function pairingRevisionOf(environment: StoredWebRuntimeEnvironment): number {
+export function pairingRevisionOf(environment: StoredWebRuntimeEnvironment): number {
   return environment.pairingRevision ?? environment.createdAt
 }
 
 /** Re-pairing the same server keeps its id, so only the revision tells the pairings apart. */
 function isActivePairing(environment: StoredWebRuntimeEnvironment): boolean {
   const active = webRuntimeState.activeEnvironment
-  return (
-    active?.id === environment.id && pairingRevisionOf(active) === pairingRevisionOf(environment)
-  )
+  return active?.id === environment.id && pairingRevisionOf(active) === pairingRevisionOf(environment)
 }
 
 export function updateEnvironmentFromResponse(
@@ -304,17 +317,10 @@ export function updateEnvironmentFromResponse(
     return
   }
   const runtimeId = response.ok ? response._meta.runtimeId : (response._meta?.runtimeId ?? null)
-  const pairedDeviceId =
-    response.ok &&
-    typeof response.result === 'object' &&
-    response.result !== null &&
-    typeof (response.result as { pairedDeviceId?: unknown }).pairedDeviceId === 'string'
-      ? (response.result as { pairedDeviceId: string }).pairedDeviceId
-      : undefined
+  const res = response.ok && typeof response.result === 'object' && response.result !== null ? response.result : null
+  const pairedDeviceId = res && typeof (res as { pairedDeviceId?: unknown }).pairedDeviceId === 'string'
+    ? (res as { pairedDeviceId: string }).pairedDeviceId
+    : undefined
   // Why the active record: the captured one may predate another reply's update of this pairing.
-  webRuntimeState.activeEnvironment = updateStoredEnvironmentRuntimeId(
-    active,
-    runtimeId,
-    pairedDeviceId
-  )
+  webRuntimeState.activeEnvironment = updateStoredEnvironmentRuntimeId(active, runtimeId, pairedDeviceId)
 }

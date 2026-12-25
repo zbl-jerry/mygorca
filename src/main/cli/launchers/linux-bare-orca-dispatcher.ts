@@ -18,6 +18,7 @@ import { withAppImageRegistrationLock } from '../appimage/appimage-registration-
 import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { getBundledLauncherPath } from '../packaged-assets/bundled-cli-launcher-path'
 import { quotePosixShellDoubleQuotedApostrophe } from '../../../shared/shell/launch/shell-argument-quoting'
+import { hasErrorCode, isFileMissing } from '../../../shared/errors/errno-code'
 
 // Only marked dispatchers may be replaced; user-owned commands must survive repeat starts.
 const DISPATCHER_MARKER = '# orca-serve-bare-orca-dispatcher'
@@ -132,7 +133,7 @@ export async function removeLinuxBareOrcaDispatcher(homePath = homedir()): Promi
   try {
     await rename(dispatcherPath, displacedPath)
   } catch (error) {
-    if (hasErrorCode(error, 'ENOENT')) {
+    if (isFileMissing(error)) {
       return false
     }
     throw error
@@ -231,7 +232,7 @@ async function publishDispatcher(dispatcherPath: string, content: string): Promi
     try {
       await rename(dispatcherPath, displacedPath)
     } catch (error) {
-      if (!hasErrorCode(error, 'ENOENT')) {
+      if (!isFileMissing(error)) {
         throw error
       }
       return await publishIfVacant(temporaryPath, dispatcherPath)
@@ -304,8 +305,4 @@ async function isExactExecutableDispatcher(
   } catch {
     return false
   }
-}
-
-function hasErrorCode(error: unknown, code: string): boolean {
-  return error instanceof Error && 'code' in error && error.code === code
 }

@@ -7,8 +7,9 @@ import {
 import { writeSecureFileAsync } from '../../../../../shared/secure-storage/secure-file-async-write'
 import type { DeviceEntry } from './device-entry'
 import { stripPlaintextTokensForDisk } from './device-token-hash'
-import { isMissingFileError, quarantineCorruptRegistry } from './device-registry-corruption'
+import { quarantineCorruptRegistry } from './device-registry-corruption'
 import { readDeviceRegistryFile, type DeviceRegistryFileRead } from './device-registry-file-read'
+import { isFileMissing } from '../../../../../shared/errors/errno-code'
 
 // Older hosts send any pushRegistration to their current gateway, even after a rollback.
 function deviceForDisk(device: DeviceEntry) {
@@ -277,7 +278,7 @@ function readRawRegistry(registryPath: string): string | null {
   try {
     return readFileSync(registryPath, 'utf-8')
   } catch (error) {
-    return isMissingFileError(error) ? null : `\u0000unreadable:${String(error)}`
+    return isFileMissing(error) ? null : `\u0000unreadable:${String(error)}`
   }
 }
 
@@ -291,6 +292,6 @@ function fileStamp(registryPath: string): string {
     return `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`
   } catch (error) {
     // Never equal to a real stamp, so the file appearing or vanishing is noticed.
-    return isMissingFileError(error) ? 'missing' : 'unstattable'
+    return isFileMissing(error) ? 'missing' : 'unstattable'
   }
 }

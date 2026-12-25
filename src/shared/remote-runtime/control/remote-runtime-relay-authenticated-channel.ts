@@ -34,7 +34,9 @@ import { pairedRuntimeConnectionToken } from '../pairing/paired-runtime-connecti
 export type RuntimeRelayCredentialStore = Pick<
   SharedHostRelayLinkDeps<SharedHostLinkEntry>,
   'entry' | 'save' | 'validateRelay'
->
+> & {
+  noteRenewed?: (at: number) => void
+}
 
 /**
  * A Relay link to a paired runtime as an authenticated channel: the cell's relay-auth and hello,
@@ -197,7 +199,7 @@ function openRelayRuntimeChannel(
         const mode = dial.kind === 'resume' ? 'renew' : 'install'
         const kept = keepRelayResumeCredential(calls.port, mode, liveStore, 'runtime')
         void kept.then(
-          () => state !== 'closed' && events.onCredentialKept?.(),
+          (stored) => stored && state !== 'closed' && events.onCredentialKept?.(),
           () => {}
         )
         const becomeReady = (): void => {

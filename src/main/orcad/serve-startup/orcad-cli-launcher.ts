@@ -16,6 +16,7 @@ import {
   resolveOrcadInstallRoot,
   resolveUserDataPath
 } from '../host-runtime/orcad-app-paths'
+import { orcadCompileCacheEnv } from '../runtime-launch/orcad-compile-cache'
 
 // The native Windows launcher selects server mode when this sibling config exists.
 export const ORCAD_WINDOWS_CLI_LAUNCHER_CONFIG_FILENAME = 'orca-launcher.cfg'
@@ -46,7 +47,9 @@ export async function prepareOrcadCliLauncher(): Promise<void> {
     process.execPath,
     entry,
     userDataPath,
-    aotRuntime ? 'bun-aot' : isBunCompiledExecutable() ? 'bun-compiled' : 'node'
+    aotRuntime ? 'bun-aot' : isBunCompiledExecutable() ? 'bun-compiled' : 'node',
+    undefined,
+    orcadCompileCacheEnv(installRoot).NODE_COMPILE_CACHE
   )
   await mkdir(binDir, { recursive: true })
   const selfHosted = isSelfHostedBuild()

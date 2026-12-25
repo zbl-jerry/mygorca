@@ -1,7 +1,9 @@
+import { setAgentFullAccessPolicy } from '../../../shared/agent-launch/permissions/agent-full-access-policy'
 import { agentCliPolicy, type AgentCliPolicy } from '../../../shared/updater/agent-cli-update-mode'
 import type { OrcaCloudCapabilities } from '../../../shared/orca-profiles/orca-cloud-capabilities'
 import {
   managesUpdates,
+  ORCA_CLOUD_TEAM_POLICY_FLAGS,
   getGoverningTeamCapabilities,
   type OrcaCloudTeamFeatureFlag
 } from '../../../shared/orca-profiles/orca-cloud-team-policy'
@@ -155,6 +157,8 @@ export function initializeActiveTeamProfile(
   profile: OrcaProfileSummary,
   acceptsSession?: (session: OrcaCloudSession) => boolean
 ): (session: OrcaCloudSession | undefined) => void {
+  // Read at each use, so a rule that arrives or expires applies to the next launch and approval.
+  setAgentFullAccessPolicy(() => isTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.agentFullAccess))
   const candidate: ActiveTeamProfile = {
     root,
     profile,

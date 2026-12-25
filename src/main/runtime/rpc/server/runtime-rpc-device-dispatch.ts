@@ -25,7 +25,8 @@ import { registerSocketDeviceKey } from './runtime-rpc-device-key-registration'
 import { injectDeviceScope } from './runtime-rpc-device-scope-stamp'
 import { delegatedDevicesContext } from './pairing/delegated-devices-context'
 import { classifyRuntimeLongPoll } from './runtime-rpc-long-poll'
-import { RuntimeRpcBotShareDevices } from './runtime-rpc-bot-share-devices'
+import { RuntimeRpcMobileDevices } from './runtime-rpc-mobile-devices'
+import { WebSocketDispatchAborts } from './web-socket-dispatch-aborts'
 import { exchangeSocketPairingTicket } from './runtime-rpc-pairing-ticket-exchange'
 import { createPairingDirectEndpointsReader } from './pairing/network/pairing-direct-endpoints'
 import { socketPairingRpcContext } from './runtime-rpc-socket-pairing-context'
@@ -36,6 +37,11 @@ import {
   type AdmittedRpcRequest
 } from './runtime-rpc-staged-replies'
 import type { OpenedBinaryChannel } from './runtime-binary-channels'
+import {
+  channelTerminalStreamEnd,
+  isTerminalStreamEnd,
+  olderWindowTerminalStreamEnd
+} from '../../../../shared/terminal/stream/terminal-stream-end-verdict'
 import { isEndResult } from '../../../../shared/remote-runtime/control/remote-runtime-shared-control-protocol'
 import {
   isBinaryChannelNumber,
@@ -55,12 +61,14 @@ type PairedDeviceContext = Pick<
   | 'pairingDirectEndpoints'
 >
 
-export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
+export class RuntimeRpcDeviceDispatch extends RuntimeRpcMobileDevices {
+  protected readonly dispatchAborts = new WebSocketDispatchAborts()
   protected readonly stagedReplies = new RuntimeRpcStagedReplies(() => this.runtime.getRuntimeId())
   private readonly readPairingDirectEndpoints = createPairingDirectEndpointsReader(
     () => this.transports.find((transport) => transport.kind === 'websocket')?.endpoint ?? null
   )
 
+  // Pairing lives above this class in the server chain; OrcaRuntimeRpcServer provides both offers.
   protected delegatedPhoneServerOffers(
     _device: DeviceEntry
   ): RpcDispatchStreamingOptions['delegatedPhoneServerOffers'] {
@@ -162,13 +170,13 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
     const { principal, callerScope } = device
 
     const longPoll = classifyRuntimeLongPoll(request)
-    const rejection = this.admitLongPoll(longPoll, device.deviceId)
+    const rejection = this.longPolls.admit(longPoll, device.deviceId)
     if (rejection) {
       reply(JSON.stringify(this.buildError(request.id, 'runtime_busy', rejection)))
       return
     }
 
-    const abortRegistration = ws ? this.registerWebSocketDispatchAbort(ws) : null
+    const abortRegistration = ws ? this.dispatchAborts.register(ws) : null
 
     const relayed = device.scope === 'mobile' && device.parentDeviceId !== undefined
     const caps = effectiveStagedReplyCapabilities(authenticatedSocket?.clientCapabilities, relayed)
@@ -197,7 +205,7 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
     )
     if (channel && 'error' in channel) {
       abortRegistration?.dispose()
-      this.releaseLongPoll(longPoll, device.deviceId)
+      this.longPolls.release(longPoll, device.deviceId)
       reply(JSON.stringify(this.buildError(request.id, 'bad_request', channel.error)))
       return
     }
@@ -205,13 +213,19 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
     // ends it there too), the client closes the channel, or the socket closes. A subscribe handler
     // returns once it registers, so its return is not the stream's end.
     const sendReply = (answer: RpcResponse): void => {
-      const response =
+      const viewed =
         device.view && answer.ok
           ? { ...answer, result: homeAnswerToView(answer.result, device.view) }
           : answer
+      const ended =
+        channel && viewed.ok && isTerminalStreamEnd(viewed.result) ? viewed.result : null
+      const response =
+        ended && viewed.ok ? { ...viewed, result: channelTerminalStreamEnd(ended) } : viewed
       const whole = replyForRequest(JSON.stringify(response))
       if (!whole || !response.ok || !response.streaming || isEndResult(response.result)) {
         channel?.release()
+      } else if (ended) {
+        channel?.sendBinary(olderWindowTerminalStreamEnd(ended))
       }
     }
     // A stream on a binary channel is its own connection, as if it had a socket of its own.
@@ -262,7 +276,7 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
       })
     } finally {
       abortRegistration?.dispose()
-      this.releaseLongPoll(longPoll, device.deviceId)
+      this.longPolls.release(longPoll, device.deviceId)
     }
   }
 
@@ -288,25 +302,14 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
     const capabilities = Array.isArray(request.binaryChannelCapabilities)
       ? parseRuntimeClientCapabilities(request.binaryChannelCapabilities)
       : authenticatedSocket.clientCapabilities
-    return this.binaryChannels.open(
-      socketConnectionId,
-      request.binaryChannel,
-      sendBinary,
-      capabilities
-    )
+    return this.binaryChannels.open(socketConnectionId, request.binaryChannel, sendBinary, capabilities)
   }
 
   /** One call as a share device with no socket (its held message), admitted as its socket's calls
    *  are: the share allowlist and guard, then the handler. */
-  protected async callAsBotShareDevice(
-    device: BotShareDevice,
-    method: string,
-    params: unknown
-  ): Promise<unknown> {
+  protected async callAsBotShareDevice(device: BotShareDevice, method: string, params: unknown): Promise<unknown> {
     const principal = botSharePrincipalOf(device)
-    const clientCapabilities = remoteRuntimeClientCapabilities(
-      ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES
-    )
+    const clientCapabilities = remoteRuntimeClientCapabilities(ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES)
     const response = await this.dispatcher.dispatch(
       { id: randomUUID(), authToken: '', method, params },
       {
@@ -314,8 +317,6 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
         clientId: principal.clientId,
         pairedDeviceId: device.deviceId,
         pairedDeviceParentId: device.parentDeviceId,
-        // As the teammate's desktop would send it live: its handshake's capabilities, which take a
-        // send's answer at acceptance.
         clientKind: 'runtime',
         callerScope: botShareCallerScopeOf(device, clientCapabilities),
         clientCapabilities

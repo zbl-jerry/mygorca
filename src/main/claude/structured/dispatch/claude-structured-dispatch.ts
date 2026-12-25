@@ -117,7 +117,9 @@ export function releaseClaudeDispatchWaitersInDoubt(
 
 /** Retain bounded waiter identities after exit so late replay can still settle delivery. */
 export function retireClaudeDispatchWaiters(session: ClaudeSession): void {
-  for (const waiter of session.dispatchWaiters.splice(0)) {
+  // A copy: retiring removes each from the list.
+  const waiters = [...session.dispatchWaiters]
+  for (const waiter of waiters) {
     retireWaiter(session, waiter)
     waiter.resolve(null)
   }
@@ -312,10 +314,7 @@ function claudeAgentCannotTake(session: ClaudeSession, error: unknown): boolean 
 }
 
 /** The agent can't take it: once it is proven ended, a new one resumes the conversation. */
-async function replaceClaudeAgent(
-  session: ClaudeSession,
-  error: unknown
-): Promise<{ state: 'rejected' } & ReturnType<typeof claudeWriteFailureRejection>> {
+async function replaceClaudeAgent(session: ClaudeSession, error: unknown): Promise<{ state: 'rejected' } & ReturnType<typeof claudeWriteFailureRejection>> {
   if (!(await session.connection.close().catch(() => false))) {
     // Still possibly running: a second agent beside it would split the conversation.
     return { state: 'rejected', ...claudeWriteFailureRejection(error) }

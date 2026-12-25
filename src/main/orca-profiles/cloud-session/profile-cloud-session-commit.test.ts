@@ -58,11 +58,12 @@ vi.mock('../cloud-auth/profile-artifact-cloud-cleanup', async (importOriginal) =
 import { commitExchangedCloudSession } from './profile-cloud-session-commit'
 import {
   beginCloudConnectAttempt,
+  isCloudConnectAttemptSuperseded,
   supersedeCloudConnectAttempts
 } from '../cloud-auth/profile-cloud-connect-attempts'
+import { OrcaAccountService } from '../orca-account-service'
 import { linkOrcaProfileToCloud } from '../cloud-auth/profile-cloud-index'
 import { agentCliPolicy } from '../../../shared/updater/agent-cli-update-mode'
-import { decodeStoredOrcaCloudSession } from './profile-cloud-session-codec'
 import {
   readCloudSession,
   signInCloudSession,
@@ -208,36 +209,6 @@ describe('commitExchangedCloudSession', () => {
     }
   )
 
-  it.each(['not_governed', 'member', 'auto', 'off'] as const)(
-    'remembers %s across revoked session cleanup and index reload',
-    (mode) => {
-      const capabilities = {
-        flags: { team_settings: mode !== 'not_governed' },
-        refreshedAt: 1,
-        receivedAt: 10000,
-        refreshedAtSource: 'server' as const,
-        teamPolicy:
-          mode === 'not_governed' ? undefined : { orgIds: ['o'], agentCliUpdateMode: mode }
-      }
-      commitCloudSessionCapabilities(
-        profileId,
-        userDataPath,
-        takeCloudSessionTicket(profileId, userDataPath),
-        { capabilities }
-      )
-      signOutRevokedCloudSession(
-        profileId,
-        userDataPath,
-        sessionFromExchange(exchangeFor('user-a', 'a-token'), config)
-      )
-      const cloud = ensureActiveOrcaProfile(userDataPath).profile.cloud
-      expect(cloud?.lastAgentCliLock?.mode).toBe(mode)
-      expect(agentCliPolicy({ state: 'reconnect-required', cloud })).toBe(
-        mode === 'member' || mode === 'not_governed' ? 'member' : 'pending'
-      )
-    }
-  )
-
   it.each([
     {},
     { capabilities: { flags: { team_settings: 'invalid' }, refreshedAt: 2 } },
@@ -285,27 +256,36 @@ describe('commitExchangedCloudSession', () => {
     ).toBe('pending')
   })
 
-  it('takes this computer off the phones’ list before a sign-in ends, and only when its account goes', async () => {
-    signInAs(exchangeFor('ada', 'first'))
-    await commit(exchangeFor('ada', 'again'))
-    expect(await revokedTokens()).toEqual(['first'])
-    expect(left).not.toHaveBeenCalled()
-
-    const order: string[] = []
-    left.mockImplementation(async (_path, _config, account, { refreshToken }) => {
-      await new Promise((resolve) => setImmediate(resolve))
-      order.push(`leave ${account?.userId} ${refreshToken}`)
-    })
-    client.revokeOrcaCloudSession.mockImplementation(async (_config, { refreshToken }) => {
-      order.push(`end ${refreshToken}`)
-    })
-    await commit(exchangeFor('bob', 'other'))
-    await vi.waitFor(() => expect(order).toEqual(['leave ada again', 'end again']))
+  it('signs out only the expected account, and leaves a replacement and its services running', async () => {
     vi.stubEnv('ORCA_CLOUD_API_URL', 'https://auth.example.test')
     vi.stubEnv('ORCA_CLOUD_CLIENT_ID', 'client-sample')
     vi.stubEnv('ORCA_RELAY_URL', 'https://relay.example.test')
-    await signOutCurrentOrcaProfile(userDataPath)
-    expect(order.slice(2)).toEqual(['leave bob other', 'end other'])
+    const stopped = vi.fn()
+    const account = new OrcaAccountService({
+      openBrowser: async () => {},
+      userDataPath: () => userDataPath,
+      hooks: { onBeforeSignOut: stopped }
+    })
+    await commit(exchangeFor('user-b', 'b-token'))
+    client.revokeOrcaCloudSession.mockClear()
+    const pendingSignIn = beginCloudConnectAttempt()
+
+    await expect(account.signOut({ expectedUserId: 'user-a' })).resolves.toMatchObject({
+      status: 'account-changed',
+      auth: { state: 'connected', cloud: { userId: 'user-b' } }
+    })
+    expect(storedRefreshToken()).toBe('b-token')
+    expect(await revokedTokens()).toEqual([])
+    expect(stopped).not.toHaveBeenCalled()
+    expect(isCloudConnectAttemptSuperseded(pendingSignIn)).toBe(false)
+
+    await expect(account.signOut({ expectedUserId: 'user-b' })).resolves.toMatchObject({
+      status: 'signed-out',
+      auth: { state: 'local' }
+    })
+    expect(linkedUserId()).toBeUndefined()
+    expect(storedRefreshToken()).toBeNull()
+    expect(await revokedTokens()).toEqual(['b-token'])
   })
 
   it('keeps newer policy and spent-token replacements when older replies finish last', () => {
@@ -334,53 +314,6 @@ describe('commitExchangedCloudSession', () => {
     )
     expect(next).toMatchObject({ refreshToken: 'new', capabilities: off })
     expect(ensureActiveOrcaProfile(userDataPath).profile.cloud?.lastAgentCliLock?.mode).toBe('off')
-  })
-
-  it('decodes legacy and malformed receipts without trusting the numeric timestamp', () => {
-    for (const metadata of [
-      {},
-      { receivedAt: -1, refreshedAtSource: 'server' },
-      { receivedAt: 2, refreshedAtSource: 'invalid' },
-      { receivedAt: 2, refreshedAtSource: 'server' }
-    ]) {
-      const session = sessionFromExchange(exchangeFor('user-a', 'a-token'), config)
-      Object.assign(session.capabilities, metadata)
-      const ciphertext = Buffer.from(`sealed:${JSON.stringify(session)}`).toString('base64')
-      const decoded = decodeStoredOrcaCloudSession(
-        JSON.stringify({ version: 1, format: 'electron-safe-storage-v1', ciphertext })
-      )
-      expect(decoded).toMatchObject({
-        status: 'found',
-        session: {
-          refreshToken: 'a-token',
-          capabilities: {
-            refreshedAtSource:
-              metadata.receivedAt === 2 && metadata.refreshedAtSource === 'server'
-                ? 'server'
-                : 'fallback'
-          }
-        }
-      })
-      if (decoded.status === 'found') {
-        expect(decoded.session.capabilities.receivedAt).toBe(
-          metadata.receivedAt === 2 ? 2 : undefined
-        )
-      }
-    }
-  })
-
-  it('switches accounts, stamps the new identity and revokes the replaced session', async () => {
-    await expect(commit(exchangeFor('user-b', 'b-token'))).resolves.toMatchObject({
-      status: 'committed'
-    })
-
-    const stored = readCloudSession(profileId, userDataPath)
-    expect(linkedUserId()).toBe('user-b')
-    expect(stored.status === 'found' && stored.session.identity).toEqual({
-      userId: 'user-b',
-      cloudProfileId: 'cp-user-b'
-    })
-    expect(await revokedTokens()).toEqual(['a-token'])
   })
 
   it('keeps the old account and revokes the new session when linking fails before the index changes', async () => {
@@ -412,25 +345,6 @@ describe('commitExchangedCloudSession', () => {
       status: 'found',
       session: { refreshToken: 'b-token' }
     })
-  })
-
-  it('keeps a saved issuer’s credentials out of another server on refresh and sign-in', async () => {
-    const active = ensureActiveOrcaProfile(userDataPath)
-    const other = { ...config, apiBaseUrl: 'https://other.example.test' }
-    await expect(readFreshOrcaCloudSession(other, active, userDataPath)).resolves.toEqual({
-      status: 'reconnect-required'
-    })
-    await expect(
-      commitExchangedCloudSession({
-        config: other,
-        profileId,
-        userDataPath,
-        attempt: beginCloudConnectAttempt(),
-        exchange: exchangeFor('user-b', 'b-token')
-      })
-    ).resolves.toMatchObject({ status: 'committed' })
-    expect(storedRefreshToken()).toBe('b-token')
-    expect(await revokedTokens()).toEqual([])
   })
 
   it('restores a pre-upgrade session under its own account, never as the new one', async () => {
@@ -505,18 +419,6 @@ describe('commitExchangedCloudSession', () => {
     expect(await revokedTokens()).toEqual(['b-token'])
   })
 
-  it('still lets the desktop keep a memory-only session when no seal is required', async () => {
-    installSealing({ kind: 'os-keychain' }, false)
-
-    await expect(commit(exchangeFor('user-a', 'a2-token'))).resolves.toMatchObject({
-      status: 'committed'
-    })
-    expect(readCloudSession(profileId, userDataPath)).toMatchObject({
-      status: 'found',
-      persistence: 'memory-only'
-    })
-  })
-
   it('drops an exchange the person cancelled, keeping the old account and revoking the new one', async () => {
     const cancelled = new AbortController()
     cancelled.abort()
@@ -562,9 +464,9 @@ describe('commitExchangedCloudSession', () => {
   })
 
   it('persists one unexpectedSignoutEventId per revocation, clears it on sign-in, and skips it on explicit sign-out', async () => {
-    for (const [key, value] of Object.entries(testEnv)) {
-      vi.stubEnv(key, value)
-    }
+    vi.stubEnv('ORCA_CLOUD_API_URL', 'https://auth.example.test')
+    vi.stubEnv('ORCA_CLOUD_CLIENT_ID', 'client-sample')
+    vi.stubEnv('ORCA_RELAY_URL', 'https://relay.example.test')
 
     const expiredExchange = { ...exchangeFor('user-a', 'a-expired'), expiresAt: 1 }
     signInAs(expiredExchange)

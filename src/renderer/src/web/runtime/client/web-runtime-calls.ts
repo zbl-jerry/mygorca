@@ -49,9 +49,14 @@ export async function callRuntimeEnvelope<TResult = unknown>(
   params?: unknown,
   timeoutMs?: number,
   responseTimeoutMs?: number,
-  executionHost?: ExecutionHostId
+  executionHost?: ExecutionHostId,
+  beforeSend?: () => void
 ): Promise<RuntimeRpcResponse<TResult>> {
   const environment = resolveWebExecutionHost(executionHost)
+  const opts =
+    responseTimeoutMs !== undefined || beforeSend !== undefined
+      ? { ...(responseTimeoutMs !== undefined ? { responseTimeoutMs } : {}), ...(beforeSend ? { beforeSend } : {}) }
+      : undefined
   return callEnvironmentEnvelope(
     environment.id,
     method,
@@ -60,7 +65,7 @@ export async function callRuntimeEnvelope<TResult = unknown>(
     environment.pairingRevision ?? environment.createdAt,
     undefined,
     undefined,
-    responseTimeoutMs === undefined ? undefined : { responseTimeoutMs }
+    opts
   )
 }
 
@@ -113,6 +118,13 @@ async function probeRuntimeStatus(
   return response
 }
 
+type WebRuntimeCallOptions = {
+  signal?: AbortSignal
+  beforeSend?: () => void
+  onDispatched?: () => void
+  responseTimeoutMs?: number
+}
+
 /** Pin capability-shaped requests to the probed connection; clients reconnect internally, and probes outside this wrapper provide no proof, so re-probe stale/missing evidence. */
 async function callPinnedToRuntime(
   client: RuntimeClient,
@@ -121,20 +133,20 @@ async function callPinnedToRuntime(
   timeoutMs: number | undefined,
   expectedEnvironmentRuntimeId: string | undefined,
   forceStatusProbe?: true,
-  callOptions?: { signal?: AbortSignal; onDispatched?: () => void; responseTimeoutMs?: number }
+  callOptions?: WebRuntimeCallOptions
 ): Promise<RuntimeRpcResponse<unknown>> {
   if (method === 'status.get') {
     return probeRuntimeStatus(client, params, timeoutMs, forceStatusProbe, callOptions?.signal)
   }
+  const shared = {
+    timeoutMs,
+    ...(callOptions?.responseTimeoutMs !== undefined ? { responseTimeoutMs: callOptions.responseTimeoutMs } : {}),
+    signal: callOptions?.signal,
+    beforeSend: callOptions?.beforeSend,
+    onDispatched: callOptions?.onDispatched
+  }
   if (expectedEnvironmentRuntimeId === undefined) {
-    return client.call(method, params, {
-      timeoutMs,
-      ...(callOptions?.responseTimeoutMs !== undefined
-        ? { responseTimeoutMs: callOptions.responseTimeoutMs }
-        : {}),
-      signal: callOptions?.signal,
-      onDispatched: callOptions?.onDispatched
-    })
+    return client.call(method, params, shared)
   }
   if (probedConnections.get(client)?.epoch !== client.connectionEpoch) {
     await probeRuntimeStatus(client, undefined, timeoutMs, undefined, callOptions?.signal)
@@ -143,16 +155,7 @@ async function callPinnedToRuntime(
   if (probed?.runtimeId !== expectedEnvironmentRuntimeId) {
     throw new RuntimeConnectionChangedBeforeSendError(RUNTIME_CONNECTION_CHANGED_MESSAGE)
   }
-  return client.call(method, params, {
-    timeoutMs,
-    ...(callOptions?.responseTimeoutMs !== undefined
-      ? { responseTimeoutMs: callOptions.responseTimeoutMs }
-      : {}),
-    signal: callOptions?.signal,
-    expectedConnectionEpoch: probed.epoch,
-    expectedRuntimeId: expectedEnvironmentRuntimeId,
-    onDispatched: callOptions?.onDispatched
-  })
+  return client.call(method, params, { ...shared, expectedConnectionEpoch: probed.epoch, expectedRuntimeId: expectedEnvironmentRuntimeId })
 }
 
 export async function callEnvironmentEnvelope<TResult = unknown>(
@@ -163,12 +166,15 @@ export async function callEnvironmentEnvelope<TResult = unknown>(
   expectedEnvironmentPairingRevision?: number,
   expectedEnvironmentRuntimeId?: string,
   forceStatusProbe?: true,
-  callOptions?: { signal?: AbortSignal; onDispatched?: () => void; responseTimeoutMs?: number }
+  callOptions?: WebRuntimeCallOptions
 ): Promise<RuntimeRpcResponse<TResult>> {
   const environment = resolveEnvironment(selector)
   const revision =
     expectedEnvironmentPairingRevision ?? environment.pairingRevision ?? environment.createdAt
-  const assertPairing = () => assertEnvironmentPairing(environment.id, revision)
+  const assertPairing = () => {
+    assertEnvironmentPairing(environment.id, revision)
+    callOptions?.beforeSend?.()
+  }
   assertPairing()
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
     return manuallyDisconnectedResponse(environment)
@@ -208,10 +214,11 @@ export async function callRuntimeResult<TResult>(
   params?: unknown,
   timeoutMs?: number,
   responseTimeoutMs?: number,
-  executionHost?: ExecutionHostId
+  executionHost?: ExecutionHostId,
+  beforeSend?: () => void
 ): Promise<TResult> {
   return unwrapRuntimeRpcResult(
-    await callRuntimeEnvelope<TResult>(method, params, timeoutMs, responseTimeoutMs, executionHost)
+    await callRuntimeEnvelope<TResult>(method, params, timeoutMs, responseTimeoutMs, executionHost, beforeSend)
   )
 }
 
@@ -306,12 +313,4 @@ export const getWebRuntimeStatus: PreloadApi['runtimeEnvironments']['getStatus']
 }) =>
   observeOnly
     ? observeWebRuntimeStatus(selector, timeoutMs, force)
-    : callEnvironmentEnvelope<RuntimeStatus>(
-        selector,
-        'status.get',
-        undefined,
-        timeoutMs,
-        undefined,
-        undefined,
-        force
-      )
+    : callEnvironmentEnvelope<RuntimeStatus>(selector, 'status.get', undefined, timeoutMs, undefined, undefined, force)

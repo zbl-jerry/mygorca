@@ -15,6 +15,7 @@ import {
 import { parseWebPairingInput } from './web-pairing'
 import { WebRuntimeClient } from '../runtime/client/web-runtime-client'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import { errorMessage } from '../../../../shared/errors/error-message'
 import { useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
 import { readWebDeviceKeySupport } from '../runtime/security/web-device-key-support'
@@ -141,7 +142,7 @@ function BrowserConnect({
       })
       onConnected()
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errorMessage(err))
     } finally {
       client.close()
       setConnecting(false)
@@ -273,7 +274,8 @@ function BrowserConnect({
             ) : (
               <Cable size={15} aria-hidden />
             )}
-            {t('auto.web.WebConnect.b411ec0069', 'Connect')}
+            {/* Page translation replaces bare text nodes, which crashes the icon swap beside them. */}
+            <span>{t('auto.web.WebConnect.b411ec0069', 'Connect')}</span>
           </Button>
         </div>
       </div>

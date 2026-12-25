@@ -11,6 +11,10 @@ import {
   type WebDeviceSigningKey
 } from './web-device-key'
 import { webDeviceKeyId, type WebDeviceKeyStore } from './web-device-key-store'
+import {
+  createWebRuntimeUnauthorizedError,
+  WebRuntimeClientError
+} from '../client/web-runtime-client-error'
 
 export const MIGRATED_DEVICE_TOKEN_PREFIX = 'migrated:'
 
@@ -118,7 +122,8 @@ export function createWebRuntimeCredentialSource(args: {
       }
     }
     if (tokenForgotten) {
-      return legacy()
+      // Why: hosts always refuse the placeholder, so only a new pairing code can sign in again.
+      throw createWebRuntimeUnauthorizedError('device-revoked')
     }
     const record = await getOrCreatePendingWebDeviceKey(
       store,
@@ -207,7 +212,9 @@ export function withWebRuntimeAuthPlan(
   allowMigration: boolean,
   open: (plan: WebRuntimeAuthPlan) => void,
   // Neither plan could be built (e.g. IndexedDB broken for a migrated pairing): retry later.
-  onUnavailable: () => void
+  onUnavailable: () => void,
+  // The pairing has no credential left; retrying cannot help.
+  onRefused: (error: WebRuntimeClientError) => void
 ): void {
   let planned: WebRuntimeAuthPlan | Promise<WebRuntimeAuthPlan>
   try {
@@ -221,11 +228,18 @@ export function withWebRuntimeAuthPlan(
   }
   void planned
     .catch((error: unknown) => {
+      if (error instanceof WebRuntimeClientError) {
+        throw error
+      }
       console.warn('[web] Device key unavailable; using the pairing code.', error)
       source.migrationUnavailable()
       return source.nextPlan(false)
     })
     .then(open, (error: unknown) => {
+      if (error instanceof WebRuntimeClientError) {
+        onRefused(error)
+        return
+      }
       console.warn('[web] Device key store unavailable; will retry.', error)
       onUnavailable()
     })

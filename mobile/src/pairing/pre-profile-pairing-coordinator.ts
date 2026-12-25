@@ -99,6 +99,8 @@ export function startPreProfilePairing(args: {
   offer: PairingOffer
   timeoutMs: number
   connectOptions?: ConnectOptions
+  /** The phone's sign-in that opens this computer; left out when it is paired by code. */
+  openedBy?: string
   dependencies?: Partial<Dependencies>
 }): PreProfilePairingAttempt {
   const dependencies = { ...defaultDependencies, ...args.dependencies }
@@ -132,7 +134,8 @@ export function startPreProfilePairing(args: {
     deadline.arm,
     (journalId) => {
       savedJournalId = journalId
-    }
+    },
+    args.openedBy
   )
     .catch((error: unknown) => {
       if (timedOut) {
@@ -167,15 +170,18 @@ async function runPairing(
   clients: Set<PairingCandidateClient>,
   isDisposed: () => boolean,
   onProgress: () => void,
-  onJournalSaved: (journalId: string) => void
+  onJournalSaved: (journalId: string) => void,
+  openedBy?: string
 ): Promise<{ hostId: string }> {
   assertMobilePairingOffer(offer)
   const now = dependencies.now()
   // Use the preserved host id for every artifact so re-pairing updates one card (STA-1840).
   const { id: hostId, name: hostName } = await dependencies.resolveHostIdentity(
     offer.publicKeyB64,
-    `host-${now}`
+    `host-${now}`,
+    openedBy
   )
+  const identity = { hostId, hostName, openedBy, now }
   assertPairingActive(isDisposed)
   let journal: MobileRelayPairingJournal | null = null
   if (offer.relay && dependencies.platform !== 'web') {
@@ -183,9 +189,7 @@ async function runPairing(
     assertPairingActive(isDisposed)
     journal = createMobileRelayPairingJournal({
       offer: { ...offer, relay: offer.relay },
-      hostId,
-      hostName,
-      now
+      ...identity
     })
     if (recovered?.offerFingerprint === journal.metadata.offerFingerprint) {
       return { hostId: recovered.hostId }
@@ -238,9 +242,7 @@ async function runPairing(
   if (!journal) {
     return commitDirectPairingResult({
       offer,
-      hostId,
-      hostName,
-      now,
+      ...identity,
       client: winner.client,
       status: winner.status,
       log,
@@ -271,9 +273,7 @@ async function runPairing(
     log('info', 'Relay: desktop will not serve relay pairing', provision.error.code)
     return commitDirectPairingResult({
       offer,
-      hostId,
-      hostName,
-      now,
+      ...identity,
       client: winner.client,
       status: winner.status,
       journalId: journal.metadata.journalId,

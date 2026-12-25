@@ -36,6 +36,7 @@ import { emitWebWorkspaceSleep } from './web-workspace-sleep-notices'
 import { translate } from '@/i18n/i18n'
 import { webWorktreeAutoNameCalls } from './web-worktree-auto-name-calls'
 import type { WorkspaceSleepOutcome } from '../../../../../shared/workspace/lifecycle/workspace-sleep'
+import { errorMessage } from '../../../../../shared/errors/error-message'
 
 // Past the host's two-minute chat stop, so a slow stop answers rather than timing out.
 const WEB_WORKSPACE_SLEEP_TIMEOUT_MS = 150_000
@@ -133,14 +134,7 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
         baseBranch
       })
     },
-    resolvePrBase: async ({
-      repoId,
-      prNumber,
-      headRefName,
-      baseRefName,
-      isCrossRepository,
-      wakeWslDistro
-    }) =>
+    resolvePrBase: async ({ repoId, prNumber, headRefName, baseRefName, isCrossRepository, wakeWslDistro }) =>
       callRuntimeResult('worktree.resolvePrBase', {
         repo: repoId,
         prNumber,
@@ -149,14 +143,7 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
         isCrossRepository,
         ...(wakeWslDistro ? { wakeWslDistro } : {})
       }),
-    resolveMrBase: async ({
-      repoId,
-      mrIid,
-      sourceBranch,
-      targetBranch,
-      isCrossRepository,
-      wakeWslDistro
-    }) =>
+    resolveMrBase: async ({ repoId, mrIid, sourceBranch, targetBranch, isCrossRepository, wakeWslDistro }) =>
       callRuntimeResult('worktree.resolveMrBase', {
         repo: repoId,
         mrIid,
@@ -199,7 +186,7 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
             }
           } catch (error) {
             ended(false)
-            const failure = error instanceof Error ? error.message : String(error)
+            const failure = errorMessage(error)
             return { worktreeId, failure, chatFailed: false, receipts: [] }
           }
         })
@@ -213,19 +200,25 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
     forgetLocal: () => {
       throw new Error('Forgetting a workspace is unavailable in paired web clients.')
     },
-    forceDeletePreservedBranch: ({ worktreeId, branchName, expectedHead, hostId }) =>
-      callRuntimeResult<ForceDeleteWorktreeBranchResult>(
+    forceDeletePreservedBranch: (
+      { worktreeId, branchName, expectedHead, hostId, runtimeOwner },
+      beforeSend
+    ) => {
+      const selector = toRuntimeWorktreeSelector(worktreeId)
+      return callRuntimeResult<ForceDeleteWorktreeBranchResult>(
         'worktree.forceDeleteBranch',
         {
-          worktree: toRuntimeWorktreeSelector(worktreeId),
+          worktree: runtimeOwner ? { selector, ...runtimeOwner } : selector,
           branchName,
           expectedHead,
           ...(hostId && !hostId.startsWith('runtime:') ? { hostId } : {})
         },
         undefined,
         undefined,
-        hostId?.startsWith('ssh:') ? undefined : hostId
-      ),
+        hostId?.startsWith('ssh:') ? undefined : hostId,
+        beforeSend
+      )
+    },
     updateMeta: async ({ worktreeId, updates, executionHostId }) => {
       executionHostId = toRuntimeExecutionHostId(resolveWebExecutionHost(executionHostId).id)
       if (updates.linkedItems !== undefined) {
@@ -287,6 +280,7 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
     onGitStatusMetadataChanged: () => noopUnsubscribe,
     onHeadIdentitiesChanged: () => noopUnsubscribe,
     onMetadataSet: () => noopUnsubscribe,
+    onUnreadChanged: () => noopUnsubscribe,
     onBaseStatus: () => noopUnsubscribe,
     onRemoteBranchConflict: () => noopUnsubscribe
   }

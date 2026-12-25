@@ -4,6 +4,7 @@ import {
   ORCA_INTERNAL_CHILD_FLAG
 } from '../../../../src/shared/runtime/orcad-internal-child'
 import { enableZodJitlessForBunAot } from '../../../../src/shared/schema/lazy-zod-schema'
+import { excludeReservedMemoryFromCoreDumps } from '../../desktop-build/orca-runtime-core-dump'
 import { loadBundledSqlite, probeSqlite } from '../../desktop-build/orca-runtime-sqlite'
 
 // Bun AOT rejects executable banners. Set the inherited environment before loading the host or CLI.
@@ -16,6 +17,8 @@ if (typeof MYGORCA_SELF_HOSTED === 'boolean' && MYGORCA_SELF_HOSTED) {
     env.UV_THREADPOOL_SIZE = '16'
   }
 }
+
+excludeReservedMemoryFromCoreDumps()
 
 declare const __ORCA_BUN_AOT__: boolean | undefined
 if (typeof __ORCA_BUN_AOT__ === 'boolean' && __ORCA_BUN_AOT__) {

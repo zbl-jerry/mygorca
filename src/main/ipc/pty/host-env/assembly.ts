@@ -23,9 +23,10 @@ import { stripLegacyTerminalShimEnv } from '../../../pty/shell-startup/legacy-te
 import { mergePersistedWindowsPath } from '../../../pty/environment/windows-environment-path'
 import { resolveCodexShellLaunchPreflightCommand } from '../../../pty/shell-startup/codex-shell-launch-preflight'
 import { scheduleCodexHookReconcile } from '../../../codex/hooks/reconciliation/codex-hook-reconcile'
+import { buildLaunchProxyEnv } from '../../../../shared/network/network-proxy'
 import { isTuiAgentEnabled } from '../../../../shared/agent-launch/catalog/tui-agent-selection'
 import type { PtyHookSelection } from '../../../agent-hooks/installation/agent-hook-host-settings'
-import type { BuildPtyHostEnvOptions } from './types'
+import type { BuildPtyHostEnvOptions } from '../../../pty/host-env/types'
 import { stripInheritedOrcaCodexHomeOverride } from './codex-home'
 import {
   clearPiAgentShadowEnv,
@@ -36,11 +37,11 @@ import {
   resolveScopedPiAgentSourceDir
 } from './pi-agent'
 import { restoreOrStripOverlayEnv } from '../../../../shared/agent-launch/startup/agent-overlay-env'
-import { AGENT_HOOK_RUNTIME_ENV_KEYS } from './spawn-env-keys'
+import { AGENT_HOOK_RUNTIME_ENV_KEYS } from '../../../pty/host-env/spawn-env-keys'
 import { CLAUDE_HOOK_PLUGIN_DIR_ENV } from '../../../../shared/agent-hook-listener/providers/claude/claude-hook-plugin'
 import { applyManagedDataAccountEnvironment } from '../../../managed-data-accounts/launch-environment'
 import { applyOpenCodeStatusPluginEnv, captureOpenCodeSourceConfig } from './opencode-config'
-import { applyRemoteViewerClipboardEnv } from './remote-viewer-clipboard-env'
+import { applyRemoteViewerClipboardEnv } from '../../../pty/host-env/remote-viewer-clipboard-env'
 
 /** Mutate host-local PTY environment only for local execution; SSH cannot use these loopback endpoints or filesystem paths. */
 export function buildPtyHostEnv(
@@ -49,29 +50,22 @@ export function buildPtyHostEnv(
   opts: BuildPtyHostEnvOptions & PtyHookSelection
 ): Record<string, string> {
   mergePersistedWindowsPath(baseEnv)
-  applyPtyProxy(baseEnv, opts.networkProxySettings)
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    applyPtyProxy(baseEnv, opts.networkProxySettings)
+  } else {
+    Object.assign(baseEnv, buildLaunchProxyEnv(opts.networkProxySettings, opts.explicitEnv))
+  }
 
   const { allowLocalHook, disabledTuiAgents } = opts
   const openCode = captureOpenCodeSourceConfig(baseEnv, opts.userDataPath, allowLocalHook)
   const command = resolveSetupAgentSequenceLaunchCommand(baseEnv, opts.launchCommand)
   applyManagedDataAccountEnvironment(baseEnv, { ...opts, launchCommand: command })
   const claudeAllowed = allowLocalHook?.('claude') !== false || opts.awaitingHookDecision
-  const viewOptions = claudeAllowed ? opts : { ...opts, agentStatusHooksEnabled: false }
-  claude.applyClaudeAgentViewEnv(baseEnv, viewOptions)
-  const explicitPiAgentKind = isPiCompatibleAgentType(opts.launchAgent)
-    ? opts.launchAgent
-    : opts.launchAgent === undefined
-      ? detectExplicitPiAgentKindFromCommand(command)
-      : null
+  claude.applyClaudeAgentViewEnv(baseEnv, claudeAllowed ? opts : { ...opts, agentStatusHooksEnabled: false })
+  const explicitPiAgentKind = isPiCompatibleAgentType(opts.launchAgent) ? opts.launchAgent : opts.launchAgent === undefined ? detectExplicitPiAgentKindFromCommand(command) : null
   const piAgentKind = explicitPiAgentKind ?? 'pi'
   const hasLaunchCommand = Boolean(command?.trim())
-
-  // Unattended agents must fail instead of waiting on OS credential prompts.
-  applyTerminalGitCredentialPromptGuard(baseEnv, {
-    launchCommand: command,
-    isUnattended: opts.launchAgent !== undefined,
-    deferGitConfigGuardToHost: opts.deferGitConfigGuardToDaemon
-  })
+  applyTerminalGitCredentialPromptGuard(baseEnv, { launchCommand: command, isUnattended: opts.launchAgent !== undefined, deferGitConfigGuardToHost: opts.deferGitConfigGuardToDaemon })
 
   const shouldPrepareOmpShadow = piAgentKind === 'omp' || !hasLaunchCommand
   // Pi/OMP source shadows are agent-scoped to avoid cross-agent extension state.
@@ -101,10 +95,9 @@ export function buildPtyHostEnv(
   const mimoSourceConfigDir = resolveMimocodeSourceConfigDir(baseEnv)
   if (opts.agentStatusHooksEnabled && isMimoLaunchCommand(command)) {
     mimoCodeHookService.carryOverLegacyAuth({ ...process.env, ...baseEnv })
-    const overlay =
-      (allowLocalHook?.('mimo-code') ?? true)
-        ? mimoCodeHookService.buildPtyEnv(id, mimoSourceConfigDir).MIMOCODE_CONFIG_DIR
-        : undefined
+    const overlay = (allowLocalHook?.('mimo-code') ?? true)
+      ? mimoCodeHookService.buildPtyEnv(id, mimoSourceConfigDir).MIMOCODE_CONFIG_DIR
+      : undefined
     if (overlay && overlay !== mimoSourceConfigDir) {
       baseEnv.MIMOCODE_CONFIG_DIR = overlay
       baseEnv.ORCA_MIMOCODE_CONFIG_DIR = overlay

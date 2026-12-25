@@ -1,7 +1,7 @@
 import type { StructuredAgentSessionLogger } from '../../native-chat/agent-session-wire/host/structured-agent-session-logger'
 import type { PRWatchStorage } from './pr-watch-storage'
-import type { AgentSessionJournal } from '../../native-chat/agent-session-journal/journal-store'
-import type { JournalWriterCommit } from '../../native-chat/agent-session-journal/journal-writer-changes'
+import type { AgentSessionJournal } from '../../native-chat/agent-session-journal/store/journal-store'
+import type { JournalWriterCommit } from '../../native-chat/agent-session-journal/writing/journal-writer-changes'
 
 /** Which chats owe lines, so a journal commit starts a drain only where it can append something. */
 export class PREventDeliveryTrigger {

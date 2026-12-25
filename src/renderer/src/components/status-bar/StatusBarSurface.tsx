@@ -2,8 +2,10 @@ import { selfHosted } from '@/lib/self-hosted'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { withShortcutHint } from '@/lib/keyboard/with-shortcut-hint'
 import { PanelsTopLeft } from 'lucide-react'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { lazyWithPreload } from '@/app-shell/startup/lazy-with-retry'
+import { RecoverableRenderErrorBoundary } from '@/components/error-boundaries/RecoverableRenderErrorBoundary'
+import { useLatestHandler } from '@/lib/use-latest-handler'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { shouldOpenStatusBarContextMenu } from './composition/status-bar-context-menu-policy'
@@ -11,7 +13,7 @@ import { CaffeinateStatusSegment } from './CaffeinateStatusSegment'
 import { PluginStatusBarItems } from './plugins/PluginStatusBarItems'
 import { StatusBarAttentionPill } from './attention/StatusBarAttentionPill'
 import { WorkspaceCleanupStatusChip } from '../workspace-cleanup/removal/run/WorkspaceCleanupStatusChip'
-import { TOGGLE_FLOATING_TERMINAL_EVENT } from '@/components/floating-terminal/workspace/floating-workspace-open-intent'
+import { TOGGLE_FLOATING_TERMINAL_EVENT } from '@/store/workspaces/floating/floating-workspace-open-intent'
 import { FloatingTerminalIconContextMenu } from '@/components/floating-terminal/trigger/FloatingTerminalIconContextMenu'
 import { CLOSE_ALL_CONTEXT_MENUS_EVENT } from '@/lib/overlay-interaction/close-all-context-menus'
 import { useStatusBarController } from './composition/use-status-bar-controller'
@@ -55,6 +57,25 @@ function RemoteHostStatus(): React.JSX.Element | null {
   return hasHosts ? <SshStatusSegment.WithFallback fallback={null} /> : null
 }
 
+/** Lets a click elsewhere or Escape cancel the menu before it has loaded. */
+function PendingMenuDismissal({ onDismiss }: { onDismiss: () => void }): null {
+  const dismiss = useLatestHandler(onDismiss)
+  useEffect(() => {
+    const dismissOnEscape = (event: KeyboardEvent): void => {
+      if (event.key === 'Escape') {
+        dismiss()
+      }
+    }
+    document.addEventListener('pointerdown', dismiss, true)
+    document.addEventListener('keydown', dismissOnEscape, true)
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true)
+      document.removeEventListener('keydown', dismissOnEscape, true)
+    }
+  }, [dismiss])
+  return null
+}
+
 export type StatusBarProps = {
   floatingTerminalOpen: boolean
 }
@@ -66,6 +87,8 @@ export function StatusBarSurface({
   const controller = useStatusBarController(floatingTerminalOpen)
   // Mounted from the first open on, so the menu keeps its close animation and focus return.
   const [menuMounted, setMenuMounted] = useState(false)
+  // Each right-click retries a menu whose load failed.
+  const [menuRequest, setMenuRequest] = useState(0)
   if (!controller) {
     return null
   }
@@ -102,6 +125,7 @@ export function StatusBarSurface({
         window.dispatchEvent(new Event(CLOSE_ALL_CONTEXT_MENUS_EVENT))
         const bounds = event.currentTarget.getBoundingClientRect()
         setMenuPoint({ x: event.clientX - bounds.left, y: event.clientY - bounds.top })
+        setMenuRequest((request) => request + 1)
         setMenuOpen(true)
       }}
     >
@@ -171,7 +195,18 @@ export function StatusBarSurface({
       <StatusBarAttentionPill />
 
       {menuMounted ? (
-        <StatusBarVisibilityMenu.WithFallback fallback={null} controller={controller} />
+        <RecoverableRenderErrorBoundary
+          boundaryId="status-bar.visibility-menu"
+          surface="overlay"
+          resetKey={menuRequest}
+          fallback={() => null}
+        >
+          <StatusBarVisibilityMenu.WithFallback
+            recoveryEnabled={controller.menuOpen}
+            fallback={<PendingMenuDismissal onDismiss={() => setMenuOpen(false)} />}
+            controller={controller}
+          />
+        </RecoverableRenderErrorBoundary>
       ) : null}
     </div>
   )

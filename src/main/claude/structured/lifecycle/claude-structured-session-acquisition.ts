@@ -1,10 +1,13 @@
+import { withoutBlockedFullAccessWords } from '../../../../shared/agent-launch/permissions/agent-full-access-args'
 import type { ClaudeLateDispatchOutcome } from '../claude-structured-dispatch-state'
 import type { AgentSessionAcquisition } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { claudeChatConnectionOpener } from '../../relay/claude-kept-agent-connection'
+import { allowedClaudeLaunchOptions } from '../launch/claude-structured-permission-options'
 import { claudeLaunchPermissions } from '../permissions/claude-structured-inbound-control'
 import * as replay from '../turns/claude-replay-turn-resolution'
 import { claudeFrameSendFacts } from '../turns/claude-command-lifecycle'
 import { claudeSessionStateEndsTurn } from '../turns/claude-session-state-turn-over'
+import { reportClaudeHeldSends } from '../dispatch/claude-held-send-reports'
 import { settleClaudeTurnEndWaiters } from '../turns/claude-request-end-wait'
 import * as proof from '../startup/claude-structured-init-proof'
 import { withClaudeConfigDirEnv } from '../launch/claude-config-dir-pin'
@@ -181,13 +184,16 @@ export async function acquireClaudeSession(
       openChat(
         {
           pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,
-          prefixArgs: launch.prefixArgs,
+          // Again after the waits: a team rule can arrive while the launch resolves.
+          prefixArgs:
+            launch.prefixArgs &&
+            withoutBlockedFullAccessWords('claude', [...launch.prefixArgs], launch.configuredProgram),
           prepareProfileSpawn: launch.prepareProfileSpawn,
-          options: launch.options,
+          options: allowedClaudeLaunchOptions(launch.options),
           cwd: launch.cwd,
           env: withClaudeConfigDirEnv(launch.env, launch.claudeConfigDir),
-          ...(launch.beforeSpawn ? { beforeSpawn: launch.beforeSpawn } : {}),
-          ...(launch.envToDelete ? { envToDelete: launch.envToDelete } : {})
+          ...(launch.beforeSpawn && { beforeSpawn: launch.beforeSpawn }),
+          ...(launch.envToDelete && { envToDelete: launch.envToDelete })
         },
         {
           onMessage,
@@ -235,10 +241,7 @@ export async function acquireClaudeSession(
     }
     acquisitions.assertCurrent(sessionId, attempt)
     if (connection.closed) {
-      throw (
-        childEnded ??
-        new Error(`claude stream-json for session ${sessionId} exited while being acquired`)
-      )
+      throw childEnded ?? new Error(`claude stream-json for session ${sessionId} exited while being acquired`)
     }
     const { session, acquisition } = publication.createClaudeSessionPublication({
       connection,
@@ -263,6 +266,7 @@ export async function acquireClaudeSession(
     session.checkProfile = launch.checkProfile
     session.reportedOptions = observedOptions
     liveSession = session
+    reportClaudeHeldSends(session, () => deps.onHeldSendsChanged?.({ sessionId }))
     session.firstRootInit = firstRootInit
     session.orderedPermissionMode = permissions.orderedMode
     session.liveFullAccess = permissions.liveFullAccess

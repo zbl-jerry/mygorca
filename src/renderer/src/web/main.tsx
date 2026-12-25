@@ -20,6 +20,8 @@ import {
 } from './pairing/web-runtime-environment'
 import { installWebPreloadApi } from './web-preload-api'
 import { initWebDeviceKeySupport } from './runtime/security/web-device-key-support'
+import { startWebPresenceReporter } from './runtime/client/web-presence-reporter'
+import { pairingRevisionOf, readKeylessPairingRevision } from './runtime/client/web-runtime-session'
 import { WebPairingSecurityNotice } from './pairing/WebPairingSecurityNotice'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { useTranslate } from '@/i18n/use-translate'
@@ -36,10 +38,17 @@ installAppKeyboardRouter()
 if (selfHosted) {
   document.title = 'Mygorca'
 }
+const stopWebPresenceReporter = startWebPresenceReporter()
+import.meta.hot?.dispose(stopWebPresenceReporter)
 const HostProxyChangeNotice = lazy(() => import('./HostProxyChangeNotice'))
 const App = lazy(() => import('../App'))
 
-function WebRoot(): React.JSX.Element {
+type WebRootProps = {
+  /** Revision of the saved pairing whose sign-in key was gone at page load; a newer pairing is usable. */
+  keylessPairingRevision: number | null
+}
+
+function WebRoot({ keylessPairingRevision }: WebRootProps): React.JSX.Element {
   const initialPairingInput = useMemo(() => {
     const { search, hash } = window.location
     if (hasMygo() && (search || (hash && !hash.startsWith('#pairing=')))) {
@@ -92,7 +101,13 @@ function WebRoot(): React.JSX.Element {
       )
       return true
     }
-    return startupDecision.kind === 'use-stored-environment'
+    // Why keep it stored: re-pairing reuses its id, which this browser's saved sessions are keyed by.
+    const stored = readStoredWebRuntimeEnvironment()
+    return (
+      startupDecision.kind === 'use-stored-environment' &&
+      stored !== null &&
+      pairingRevisionOf(stored) !== keylessPairingRevision
+    )
   })
 
   if (startupDecision.kind === 'invalid-local-pairing') {
@@ -125,7 +140,7 @@ function WebRoot(): React.JSX.Element {
   )
 }
 
-function WebRootBoundary(): React.JSX.Element {
+function WebRootBoundary(props: WebRootProps): React.JSX.Element {
   const t = useTranslate()
   return (
     <RecoverableRenderErrorBoundary
@@ -137,7 +152,7 @@ function WebRootBoundary(): React.JSX.Element {
         'Retry the web client or reconnect to the paired runtime.'
       )}
     >
-      <WebRoot />
+      <WebRoot {...props} />
     </RecoverableRenderErrorBoundary>
   )
 }
@@ -164,8 +179,10 @@ function MygoStartupError({ storage }: { storage: boolean }): React.JSX.Element 
 
 async function startWeb(): Promise<void> {
   const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement)
+  let keylessPairingRevision: number | null = null
   try {
     await initWebDeviceKeySupport()
+    keylessPairingRevision = await readKeylessPairingRevision()
   } catch (error) {
     if (hasMygo()) {
       clearPairingInputFromAddressBar()
@@ -180,7 +197,7 @@ async function startWeb(): Promise<void> {
   }
   root.render(
     <I18nProvider>
-      <WebRootBoundary />
+      <WebRootBoundary keylessPairingRevision={keylessPairingRevision} />
     </I18nProvider>
   )
 }

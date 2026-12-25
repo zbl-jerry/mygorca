@@ -12,7 +12,7 @@ import { createWebRuntimeSessionTerminalResult } from '@/runtime/hosted-terminal
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { listAgentMenuRows } from '../../../../../shared/agent-launch/picker/agent-launch-picker-listing'
 import { agentMenuRowSupportsChat } from '../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
-import type { NewTabAgentMenuModel } from '@/components/agent/launch-menu/new-tab-agent-menu-model'
+import type { NewTabAgentMenuModel } from '@/lib/agent-session/launch/new-tab/new-tab-agent-menu-model'
 import {
   DropdownMenuItem,
   DropdownMenuSub,

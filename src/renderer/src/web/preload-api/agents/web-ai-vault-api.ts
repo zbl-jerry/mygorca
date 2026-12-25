@@ -1,8 +1,10 @@
 import { createSessionSearchClient } from '../../../../../shared/ai-vault/search/ai-vault-search-client'
 import type { PreloadApi } from '../../../../../preload/api-types'
-import type {
-  AiVaultPrepareSessionResumeRequest,
-  AiVaultPrepareSessionResumeResult
+import {
+  AI_VAULT_COPY_COMMAND_TIMEOUT_MS,
+  runtimeAiVaultResumeParams,
+  type AiVaultPrepareSessionResumeRequest,
+  type AiVaultPrepareSessionResumeResult
 } from '../../../../../shared/ai-vault/resume/ai-vault-resume-preparation'
 import type { AiVaultDeleteSessionArgs } from '../../../../../shared/ai-vault/contracts/ai-vault-session-deletion'
 import {
@@ -25,6 +27,7 @@ import {
 } from '../../../../../shared/execution-host/execution-host'
 
 import {
+  assertEnvironmentPairing,
   resolveWebExecutionHost,
   callEnvironmentEnvelope,
   callRuntimeResult
@@ -122,14 +125,25 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
     },
     // No RPC cancel verb; refreshId drops late results, but the unused scan runs until its timeout.
     cancelListSessions: () => Promise.resolve(),
-    prepareSessionResume: async (args: AiVaultPrepareSessionResumeRequest) =>
-      callRuntimeResult<AiVaultPrepareSessionResumeResult>(
+    prepareSessionResume: async (args: AiVaultPrepareSessionResumeRequest) => {
+      const copying = 'copyCommandOnly' in args
+      const environment = resolveWebExecutionHost(args.executionHostId)
+      let beforeSend: (() => void) | undefined
+      if (copying) {
+        if (args.hostPairingRevision === undefined) {
+          return { useRealCodexHome: false }
+        }
+        beforeSend = () => assertEnvironmentPairing(environment.id, args.hostPairingRevision)
+      }
+      return callRuntimeResult<AiVaultPrepareSessionResumeResult>(
         'aiVault.prepareSessionResume',
-        args,
+        runtimeAiVaultResumeParams(args),
+        copying ? AI_VAULT_COPY_COMMAND_TIMEOUT_MS : undefined,
         undefined,
-        undefined,
-        toRuntimeExecutionHostId(resolveWebExecutionHost(args.executionHostId).id)
-      ),
+        toRuntimeExecutionHostId(environment.id),
+        beforeSend
+      )
+    },
     prepareSessionHandoff: async (args: AiVaultSessionHandoffArgs) => {
       const host = toRuntimeExecutionHostId(resolveWebExecutionHost(args.executionHostId).id)
       const result = await callRuntimeResult<unknown>(

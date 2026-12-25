@@ -82,7 +82,8 @@ export function relayRefusedCredential(error: Error): boolean {
   )
 }
 
-/** After an invite: install a resume credential for later dials. After a resume: renew it. */
+/** After an invite: install a resume credential for later dials. After a resume: renew it. False when
+ *  the share, or its credential, was gone by then: nothing is kept. */
 export async function keepRelayResumeCredential<Entry extends SharedHostLinkEntry>(
   client: RelayRequestPort,
   mode: 'install' | 'renew',
@@ -91,13 +92,14 @@ export async function keepRelayResumeCredential<Entry extends SharedHostLinkEntr
     'entry' | 'save' | 'randomBytes' | 'newId' | 'validateRelay'
   >,
   reqIdPrefix: string
-): Promise<void> {
+): Promise<boolean> {
   const entry = deps.entry()
   if (deps.validateRelay && (!entry || (mode === 'renew' && !entry.resume))) {
     throw new Error('Missing pinned Relay credential')
   }
+  const kept = (): boolean => deps.entry()?.resume !== undefined
   if (!entry) {
-    return
+    return false
   }
   if (mode === 'renew') {
     if (entry.resume) {
@@ -108,7 +110,7 @@ export async function keepRelayResumeCredential<Entry extends SharedHostLinkEntr
         deps.validateRelay
       )
     }
-    return
+    return kept()
   }
   const pending = entry.pendingResume ?? {
     ...mintRelayCredential(deps.randomBytes),
@@ -134,6 +136,7 @@ export async function keepRelayResumeCredential<Entry extends SharedHostLinkEntr
       relay: { cellUrl: relay.cellUrl, relayHostId: relay.relayHostId }
     }
   })
+  return kept()
 }
 
 type Settled = Exclude<SharedHostLink, 'connecting'>

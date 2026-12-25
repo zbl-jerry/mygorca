@@ -59,7 +59,7 @@ it.each(['explicit', 'inherited'])(
       params
     })
     expect(reply).toMatchObject({ ok: false, error: { code: 'forbidden' } })
-    await expect(async () => runtime.listArtifacts(params)).rejects.toThrow(
+    await expect(async () => runtime.artifacts.list(params)).rejects.toThrow(
       SharingUnavailableOnHostError
     )
     expect(() => runtime.assertAgentSkillSharingAllowed()).toThrow(SharingUnavailableOnHostError)

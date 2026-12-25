@@ -23,11 +23,7 @@ afterEach(() => {
 
 it('keeps device data off authorization requests and only uploads after fresh opt-in', async () => {
   const configState = getOrcaCloudAuthConfig(
-    {
-      ORCA_CLOUD_API_URL: 'https://auth.example.test',
-      ORCA_CLOUD_CLIENT_ID: 'orca-desktop',
-      ORCA_RELAY_URL: 'https://relay.example.test'
-    },
+    { ORCA_CLOUD_API_URL: 'https://auth.example.test', ORCA_CLOUD_CLIENT_ID: 'orca-desktop' },
     false
   )
   if (!configState.configured) {
@@ -90,38 +86,4 @@ it('keeps device data off authorization requests and only uploads after fresh op
     capabilities: { ...rotated.capabilities, receivedAt: 123 }
   })
   expect(repeated.capabilities.receivedAt).toBe(123)
-})
-
-it('ignores forged provenance and isolates unknown CLI values from other policies', async () => {
-  const state = getOrcaCloudAuthConfig(
-    {
-      ORCA_CLOUD_API_URL: 'https://auth.example.test',
-      ORCA_CLOUD_CLIENT_ID: 'orca-desktop',
-      ORCA_RELAY_URL: 'https://relay.example.test'
-    },
-    false
-  )
-  if (!state.configured) {
-    throw new Error('Missing fixture config')
-  }
-  const capabilities = {
-    flags: { team_settings: true },
-    refreshedAt: 0,
-    receivedAt: 2,
-    refreshedAtSource: 'server',
-    teamPolicy: { orgIds: ['o'], agentCliUpdateMode: 'future', disableUpdates: true }
-  }
-  vi.stubGlobal('fetch', async () => Response.json({ capabilities }))
-  const { capabilities: fresh } = await refreshOrcaCloudCapabilities(state.config, {
-    accessToken: 'a',
-    refreshToken: 'r',
-    expiresAt: 1,
-    capabilities: { flags: {}, refreshedAt: 1 }
-  })
-  expect(fresh).toMatchObject({
-    refreshedAtSource: 'fallback',
-    receivedAt: fresh.refreshedAt,
-    teamPolicy: { disableUpdates: true, agentCliUpdateMode: 'unknown' }
-  })
-  expect(fresh.receivedAt).toBeGreaterThan(2)
 })

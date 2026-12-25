@@ -10,6 +10,7 @@ import {
   type PairedDeviceTypist
 } from './pairing/device-entry'
 import { AccountPhoneSessions } from './pairing/account-phone-sessions'
+import type { RemovedPhoneSignOut } from '../../../phone-account-access/signed-in-phones'
 import type { PairedDevicesChange } from './pairing/device-registry-store'
 import type { DeviceSelfRpcContext } from '../core'
 import { pairedDeviceTypistOf } from './pairing/paired-device-typist'
@@ -29,7 +30,7 @@ import { hostsRuntimeChildren } from './pairing/wsl-orcad-runtime-children'
 import { planDeviceRevocations } from './pairing/plan-device-revocations'
 import { prepareRelayRevocations } from './pairing/relay-pairing-server-switch'
 import { settleRemovedPairedClient } from '../../orchestration/federation/client-asks/client-ask-queue'
-import { sharedHostPhoneGrants } from '../../../ipc/runtime-environments/requests/runtime-environment-shared-hosts'
+import { sharedHostPhoneGrants } from '../../../bots/shared-with-me/runtime-environment-shared-hosts'
 import { forgetPairedDeviceBrowserTabs } from '../../browser/client-pages/client-hosted-browser-tab-records'
 import { forgetDesktopBrowserBridgeDevice } from '../../desktop-browser-bridge/desktop-browser-bridge-routing-state'
 
@@ -81,14 +82,14 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
     return registry.listDevices({ fresh: true })
   }
 
-  /** `stillSignedIn`: gone from this computer, but Orca has yet to sign the phone out. */
-  async revokeMobileDevice(deviceId: string): Promise<{ revoked: boolean; stillSignedIn?: true }> {
+  /** Resolves once the phone's sign-out was tried too. */
+  async revokeMobileDevice(deviceId: string): Promise<{ revoked: boolean } & RemovedPhoneSignOut> {
     const device = this.deviceRegistry?.getDevice(deviceId)
     if (device?.scope !== 'mobile') {
       return { revoked: false }
     }
-    const { revoked, signedOut } = this.accountPhones.remove(device)
-    return { revoked, ...((await signedOut) === false ? { stillSignedIn: true } : {}) }
+    const { revoked, signOut } = this.accountPhones.remove(device)
+    return { revoked, ...(await signOut) }
   }
 
   /** Every removal counts, a cascade or a disk edit too, so relayed servers drop that phone. */
@@ -110,9 +111,12 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
     }
   }
 
+  protected drainMobilePairingOffers(): Promise<void> {
+    return Promise.resolve()
+  }
+
   async revokeCloudRelayPairings(director: string | null): Promise<void> {
-    this.mobilePairingOfferGeneration += 1
-    await this.mobileRelayPairingOfferQueue
+    await this.drainMobilePairingOffers()
     const devices = prepareRelayRevocations(this.deviceRegistry, this.relayRevokeOutbox, director)
     if (!this.revokeDevicesNow(devices)) {
       throw new Error('relay_pairing_cleanup_failed')

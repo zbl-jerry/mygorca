@@ -6,7 +6,7 @@ import {
 } from './updates/orcad-terminal-restart-safety'
 import { active as activeForwards } from './runtime-relay/forward-registry'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { getLocalPtyProvider } from '../ipc/pty/provider/registry'
+import { getLocalPtyProvider } from '../providers/pty/registry'
 import type { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 
 export type MygoWork = {
