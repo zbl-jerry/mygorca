@@ -60,7 +60,10 @@ const RelayRegionCacheSchema = lazyZodSchema(() =>
 type RelayRegionCache = z.infer<typeof RelayRegionCacheSchema>
 
 export function clearRelayRegionPreferenceCache(userDataPath: string): void {
-  rmSync(join(userDataPath, RELAY_REGION_CACHE_FILENAME), { force: true })
+  // A leftover latency cache must not fail sign-out.
+  try {
+    rmSync(join(userDataPath, RELAY_REGION_CACHE_FILENAME), { force: true })
+  } catch {}
 }
 
 type RelayRegionPreferenceOptions = {

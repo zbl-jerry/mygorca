@@ -1,3 +1,4 @@
+import { sessionBelongsToServer } from '../cloud-session/profile-cloud-session-server'
 import type { OrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
 import { OrcaCloudRequestError, selectOrcaCloudOrg } from '../cloud-auth/profile-cloud-client'
 import { forceRefreshOrcaCloudSession } from '../cloud-session/profile-cloud-session-refresh'
@@ -24,7 +25,11 @@ export async function selectCloudOrg(input: {
   const profileId = input.active.profile.id
   const cloud = input.active.profile.cloud
   const stored = readCloudSession(profileId, input.userDataPath)
-  if (!cloud || stored.status !== 'found') {
+  if (
+    !cloud ||
+    stored.status !== 'found' ||
+    !sessionBelongsToServer(stored.session, input.config)
+  ) {
     return null
   }
   const ticket = beginCloudSessionRelink(profileId, input.userDataPath)

@@ -88,7 +88,8 @@ export async function createCloudLinkedOrcaProfileRecord(
   args: { name?: string; capabilities?: OrcaCloudCapabilities },
   userDataPath: string,
   saveSession: (profileId: string) => void,
-  initialize?: (profileId: string) => void | Promise<void>
+  initialize?: (profileId: string) => void | Promise<void>,
+  mayCommit: () => boolean = () => true
 ): Promise<CreateCloudLinkedOrcaProfileRecordResult> {
   const id = `cloud-${randomUUID()}`
   // The cloud already issued this profile, so a local setup failure must not discard it.
@@ -97,6 +98,9 @@ export async function createCloudLinkedOrcaProfileRecord(
     await initialize?.(id)
   } catch (error) {
     initializationFailure = { error }
+  }
+  if (!mayCommit()) {
+    throw new Error('cloud_server_switch_in_progress')
   }
   const index = loadOrCreateProfileIndex(userDataPath)
   const now = Date.now()

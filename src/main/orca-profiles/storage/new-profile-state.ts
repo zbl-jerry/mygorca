@@ -24,7 +24,8 @@ export async function initializeNewOrcaProfileState(
   profileId: string,
   telemetry: GlobalSettings['telemetry'],
   userDataPath = getProfileUserDataPath(),
-  creator?: Pick<GlobalSettings, 'workspaceBoardAvailable' | 'skillsPageAvailable'>
+  creator?: Pick<GlobalSettings, 'workspaceBoardAvailable' | 'skillsPageAvailable'>,
+  customCloudServer?: GlobalSettings['customCloudServer']
 ): Promise<void> {
   if (!isSqliteAvailable()) {
     throw new Error('Creating profile state requires the bundled Orca runtime.')
@@ -69,6 +70,10 @@ export async function initializeNewOrcaProfileState(
         expectedLegacyJson: undefined,
         serializedState: JSON.stringify({
           ...initialState,
+          settings: {
+            ...initialState.settings,
+            ...(customCloudServer?.enabled ? { customCloudServer } : {})
+          },
           chatUiLaunchTipAudience: cohorts.captureChatUiLaunchTipAudience(undefined)
         })
       })

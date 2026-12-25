@@ -31,10 +31,15 @@ export function useMobilePairingConnectionMode(): [
     resolvedFrom.signedIn !== signedIn
   ) {
     const previousSaved = resolvedFrom.savedConnectionMode
+    // An explicit mode change from another window also keeps Relay sign-in actionable.
+    const pickedRelay =
+      resolvedFrom.signedIn === signedIn &&
+      previousSaved === 'local-only' &&
+      savedConnectionMode === 'automatic'
     setResolvedFrom({ savedConnectionMode, signedIn })
     setConnectionMode((current) =>
       nextMobilePairingConnectionMode({
-        current,
+        current: pickedRelay ? 'automatic' : current,
         previousSaved,
         saved: savedConnectionMode,
         signedIn

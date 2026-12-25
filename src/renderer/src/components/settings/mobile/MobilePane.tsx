@@ -335,6 +335,7 @@ export function MobilePane(): React.JSX.Element {
   })
 
   const canGenerate = canMintMobilePairingOffer({ connectionMode, signedIn })
+  const automaticMintFailed = relayMintFailure != null && connectionMode === 'automatic'
   useAutoGenerateMobileQr('local', canGenerate, () => {
     void generateQR()
   })
@@ -353,12 +354,11 @@ export function MobilePane(): React.JSX.Element {
           addressDisclosureForcedOpen={shouldOpenMobilePairingAddress(settingsSearchQuery)}
           connectionPathControl={
             <MobilePairingConnectionOptions
+              id={MOBILE_SETTING_ANCHORS.connection}
               value={connectionMode}
               onChange={changeConnectionMode}
-              relayMintFailed={relayMintFailure != null && connectionMode === 'automatic'}
-              relayMintRetrying={
-                relayMintFailure != null && connectionMode === 'automatic' && loading
-              }
+              relayMintFailed={automaticMintFailed}
+              relayMintRetrying={automaticMintFailed && loading}
             />
           }
           networkInterfaces={networkInterfaces}

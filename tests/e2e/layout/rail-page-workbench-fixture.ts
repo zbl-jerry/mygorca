@@ -69,6 +69,7 @@ export const test = electronTest.extend<{
         ORCA_ARTIFACTS_API_URL: origin,
         ORCA_CLOUD_API_URL: origin,
         ORCA_CLOUD_CLIENT_ID: 'workbench-fixture',
+        ORCA_RELAY_URL: origin,
         ORCA_CLOUD_DEV_AUTH: '1',
         ORCA_CLOUD_DEV_DISPLAY_NAME: 'Example Account',
         ORCA_CLOUD_DEV_EMAIL: 'example@example.invalid'

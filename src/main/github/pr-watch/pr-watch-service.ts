@@ -18,7 +18,7 @@ import {
   type PRWatchJob
 } from '../pull-requests/refresh/pr-refresh-watch-jobs'
 import { PREarlierHeadJobs } from './pr-earlier-head-jobs'
-import { PREventDeliveryTrigger } from './pr-event-delivery'
+import { PREventDeliveryTrigger } from './pr-event-delivery-trigger'
 import { isCommitInPRHead, resolvePRCommitSha } from './pr-head-check-read'
 import { createPRWatchHeadRecorder } from './pr-watch-head-recorder'
 import { PRPendingActionResume } from './pr-pending-action-resume'

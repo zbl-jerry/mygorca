@@ -165,3 +165,6 @@ ci-shards/
 /.build/windows-native-benchmark/
 
 .local/static-analysis-research/
+
+# Local self-hosted cloud service secrets
+cloud/self-hosted/.secrets/

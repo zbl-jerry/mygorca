@@ -1,0 +1,6 @@
+# Optional extra Caddy site blocks (for example a dedicated push.example.com origin):
+#
+# {$ORCA_PUSH_DOMAIN} {
+#     import tls-{$ORCA_TLS}
+#     reverse_proxy push:8080
+# }

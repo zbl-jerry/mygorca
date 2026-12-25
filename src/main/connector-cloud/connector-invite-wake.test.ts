@@ -134,7 +134,7 @@ function setUp(options: { connector: boolean; connectNow?: boolean }) {
     account: () => 'ada',
     isFenced: () => quit.fenced,
     mintFor: (account) => fake.mintFor(account),
-    signIn: desktopConnectorCredentials(config, userDataPath).signIn,
+    signIn: desktopConnectorCredentials(() => config, userDataPath).signIn,
     wakeSocketFactory: wake.factory
   })
   if (options.connectNow !== false) {
@@ -173,13 +173,18 @@ beforeEach(() => {
   cloud = { issuesWakeTokens: true, sendsWakeUrl: true, refreshes: [], signIns: [], mineReads: [] }
   // Signed in before this build: a session with no wake token, about to expire.
   const profileId = ensureActiveOrcaProfile(userDataPath).profile.id
-  signInCloudSession(profileId, userDataPath, {
-    accessToken: 'access-0',
-    refreshToken: 'refresh-0',
-    expiresAt: NOW + 30_000,
-    capabilities: { flags: {}, refreshedAt: 1 },
-    cloud: { ...cloudSummary, linkedAt: 1 }
-  })
+  signInCloudSession(
+    profileId,
+    userDataPath,
+    {
+      accessToken: 'access-0',
+      refreshToken: 'refresh-0',
+      expiresAt: NOW + 30_000,
+      capabilities: { flags: {}, refreshedAt: 1 },
+      cloud: { ...cloudSummary, linkedAt: 1 }
+    },
+    config
+  )
   linkOrcaProfileToCloud(profileId, { ...cloudSummary, linkedAt: 1 }, userDataPath)
 })
 

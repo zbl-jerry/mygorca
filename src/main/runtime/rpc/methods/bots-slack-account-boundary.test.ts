@@ -38,7 +38,7 @@ let profilePath: string
 beforeEach(() => {
   profilePath = mkdtempSync(join(tmpdir(), 'slack-account-boundary-'))
   initializeActiveTeamProfile(profilePath, { ...localProfile, cloud: cloudIdentity })
-  signInCloudSession(localProfile.id, profilePath, exchange)
+  signInCloudSession(localProfile.id, profilePath, exchange, null)
 })
 
 afterEach(() => {
@@ -48,7 +48,7 @@ afterEach(() => {
 
 function revokeSession(): void {
   expect(
-    signOutRevokedCloudSession(localProfile.id, profilePath, sessionFromExchange(exchange))
+    signOutRevokedCloudSession(localProfile.id, profilePath, sessionFromExchange(exchange, null))
   ).toBe(true)
 }
 

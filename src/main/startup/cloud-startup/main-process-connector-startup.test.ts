@@ -10,7 +10,7 @@ import type { ConnectorCloud } from '../../connector-cloud/connector-cloud'
 import type { ConnectorHostOptions } from '../../connector-cloud/connector-host-install'
 import { FakeConnectorCloud } from '../../connector-cloud/fake-connector-cloud.test-fixture'
 import { fakeMachine, fakeSeam } from '../../connector-cloud/fake-connector-seam.test-fixture'
-import type { OrcaAccountService } from '../../orca-profiles/orca-account-service'
+import { OrcaAccountService } from '../../orca-profiles/orca-account-service'
 import type * as ProfileIndex from '../../orca-profiles/profile-index-store'
 import type * as ProfilePaths from '../../orca-profiles/profile-storage-paths'
 import type { Store } from '../../persistence/loading-store/store'
@@ -378,8 +378,7 @@ it('keeps a switched profile fenced when unload is vetoed after restart-committe
     registerOrcaProfileActionHandlers(
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the switch only hands the store to the mocked persistence boundary.
       state.store as Store,
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the switch does not use account actions.
-      {} as OrcaAccountService,
+      new OrcaAccountService({ openBrowser: async () => {} }),
       {
         onRelaunchCommitted: () => {
           state.isQuitting = true

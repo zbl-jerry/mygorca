@@ -17,6 +17,7 @@ type ActiveTeamProfile = {
   profile: OrcaProfileSummary
   session: Pick<OrcaCloudSession, 'identity' | 'capabilities' | 'organizations'> | undefined
   sessionRevision: number
+  acceptsSession?: (session: OrcaCloudSession) => boolean
 }
 
 let active: ActiveTeamProfile | undefined
@@ -148,9 +149,16 @@ function publishChange(previous: string, reset = false) {
 
 export function initializeActiveTeamProfile(
   root: string,
-  profile: OrcaProfileSummary
+  profile: OrcaProfileSummary,
+  acceptsSession?: (session: OrcaCloudSession) => boolean
 ): (session: OrcaCloudSession | undefined) => void {
-  const candidate: ActiveTeamProfile = { root, profile, session: undefined, sessionRevision: 0 }
+  const candidate: ActiveTeamProfile = {
+    root,
+    profile,
+    session: undefined,
+    sessionRevision: 0,
+    acceptsSession
+  }
   active = candidate
   publishChange('', true)
   return (session) => {
@@ -166,7 +174,7 @@ export function observeActiveTeamProfile(root: string, profile: OrcaProfileSumma
   }
   const previous = authorization()
   if (active.profile.id !== profile.id) {
-    active = { root, profile, session: undefined, sessionRevision: 0 }
+    active = { ...active, profile, session: undefined, sessionRevision: 0 }
   } else {
     active.profile = profile
   }
@@ -182,15 +190,16 @@ export function observeActiveTeamSession(
     return
   }
   const previous = authorization()
-  active.session = session
-    ? {
-        identity: session.identity,
-        capabilities: session.capabilities,
-        organizations: session.organizations
-      }
-    : undefined
+  active.session =
+    session && (!active.acceptsSession || active.acceptsSession(session))
+      ? {
+          identity: session.identity,
+          capabilities: session.capabilities,
+          organizations: session.organizations
+        }
+      : undefined
   active.sessionRevision++
-  publishChange(previous, !session)
+  publishChange(previous, !active.session)
 }
 
 function notify(): void {

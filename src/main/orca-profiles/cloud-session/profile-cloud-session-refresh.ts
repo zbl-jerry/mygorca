@@ -1,3 +1,4 @@
+import { sessionBelongsToServer } from './profile-cloud-session-server'
 import type { OrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
 import type { ActiveOrcaProfileState } from '../profile-index-store'
 import { orcaCloudSessionKey, type OrcaCloudSession } from './profile-cloud-session-store'
@@ -116,14 +117,18 @@ async function attemptCloudSessionRefresh(
   config: OrcaCloudAuthConfig,
   active: ActiveOrcaProfileState,
   userDataPath: string,
-  session: OrcaCloudSession
+  session: OrcaCloudSession,
+  trustedRefreshEndpoint?: string
 ): Promise<CloudSessionRefreshAttempt> {
   // The per-install id the connector token is minted for, as this process last read it (share-list
   // reads and sign-in load it first); without one there is no wake token.
   const machineId = knownHostInstallationId(userDataPath)
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await refreshOrcaCloudSession(config, session, machineId)
+      const refreshConfig = trustedRefreshEndpoint
+        ? { ...config, refreshEndpoint: trustedRefreshEndpoint }
+        : config
+      const response = await refreshOrcaCloudSession(refreshConfig, session, machineId)
       forgetAmbiguousRefreshAttempt(key)
       return { status: 'refreshed', response }
     } catch (error) {
@@ -141,7 +146,10 @@ async function attemptCloudSessionRefresh(
       }
       // Reuse concurrent rotations instead of replaying the now-spent token.
       const current = readCloudSession(active.profile.id, userDataPath)
-      if (current.status === 'found' && current.session.refreshToken !== session.refreshToken) {
+      if (current.status !== 'found' || !sessionBelongsToServer(current.session, config)) {
+        throw new StaleCloudSessionMutationError()
+      }
+      if (current.session.refreshToken !== session.refreshToken) {
         return { status: 'rotated-elsewhere', session: current.session }
       }
     }
@@ -152,28 +160,40 @@ async function refreshStoredCloudSession(
   config: OrcaCloudAuthConfig,
   active: ActiveOrcaProfileState,
   userDataPath: string,
-  session: OrcaCloudSession
+  session: OrcaCloudSession,
+  trustedRefreshEndpoint?: string
 ): Promise<OrcaCloudSession> {
   // Single-flight rotating tokens: a duplicate POST can revoke the whole family.
   const key = orcaCloudSessionKey(active.profile.id, userDataPath)
   const inflight = inflightCloudSessionRefreshes.get(key)
   if (inflight) {
-    return inflight
+    const rotated = await inflight
+    if (!sessionBelongsToServer(rotated, config)) {
+      throw new StaleCloudSessionMutationError()
+    }
+    return rotated
   }
   const task = (async () => {
     const current = readCloudSession(active.profile.id, userDataPath)
-    if (current.status === 'found' && current.session.refreshToken !== session.refreshToken) {
-      return current.session
-    }
-    if (!active.profile.cloud) {
+    const linked = active.profile.cloud
+    if (!linked || current.status !== 'found' || !sessionBelongsToServer(current.session, config)) {
       throw new StaleCloudSessionMutationError()
+    }
+    if (current.session.refreshToken !== session.refreshToken) {
+      return current.session
     }
     if (blocksAmbiguousRefreshReplay(key, session.refreshToken)) {
       throw new AmbiguousRefreshReplayBlockedError()
     }
-    const linked = active.profile.cloud
     const ticket = takeCloudSessionTicket(active.profile.id, userDataPath)
-    const attempt = await attemptCloudSessionRefresh(key, config, active, userDataPath, session)
+    const attempt = await attemptCloudSessionRefresh(
+      key,
+      config,
+      active,
+      userDataPath,
+      session,
+      trustedRefreshEndpoint
+    )
     if (attempt.status === 'rotated-elsewhere') {
       return attempt.session
     }
@@ -207,11 +227,13 @@ async function refreshStoredCloudSession(
 export async function readFreshOrcaCloudSession(
   config: OrcaCloudAuthConfig,
   active: ActiveOrcaProfileState,
-  userDataPath: string
+  userDataPath: string,
+  trustedRefreshEndpoint?: string
 ): Promise<FreshCloudSessionResult> {
   const session = readCloudSession(active.profile.id, userDataPath)
   if (
     session.status !== 'found' ||
+    !sessionBelongsToServer(session.session, config) ||
     !sessionBelongsToProfile(session.session, active.profile.cloud)
   ) {
     return { status: 'reconnect-required' }
@@ -219,33 +241,38 @@ export async function readFreshOrcaCloudSession(
   if (!shouldRefreshCloudSession(session.session)) {
     return { status: 'found', session: session.session }
   }
-  try {
-    return {
-      status: 'found',
-      session: await refreshStoredCloudSession(config, active, userDataPath, session.session)
-    }
-  } catch (error) {
-    if (isRefreshTokenRejected(error)) {
-      warnIfPossibleRefreshReplay(active.profile.id, userDataPath, session.session)
-      clearCloudSessionIfUnchanged(active.profile.id, userDataPath, session.session)
-      return { status: 'reconnect-required' }
-    }
-    throw error
-  }
+  return forceRefreshOrcaCloudSession(
+    config,
+    active,
+    userDataPath,
+    session.session,
+    trustedRefreshEndpoint
+  )
 }
 
 export async function forceRefreshOrcaCloudSession(
   config: OrcaCloudAuthConfig,
   active: ActiveOrcaProfileState,
   userDataPath: string,
-  session: OrcaCloudSession
+  session: OrcaCloudSession,
+  trustedRefreshEndpoint?: string
 ): Promise<FreshCloudSessionResult> {
+  if (!sessionBelongsToServer(session, config)) {
+    return { status: 'reconnect-required' }
+  }
   try {
-    return {
-      status: 'found',
-      session: await refreshStoredCloudSession(config, active, userDataPath, session)
-    }
+    const refreshed = await refreshStoredCloudSession(
+      config,
+      active,
+      userDataPath,
+      session,
+      trustedRefreshEndpoint
+    )
+    return { status: 'found', session: refreshed }
   } catch (error) {
+    if (error instanceof StaleCloudSessionMutationError) {
+      return { status: 'reconnect-required' }
+    }
     if (isRefreshTokenRejected(error)) {
       warnIfPossibleRefreshReplay(active.profile.id, userDataPath, session)
       clearCloudSessionIfUnchanged(active.profile.id, userDataPath, session)

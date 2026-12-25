@@ -1,3 +1,5 @@
+import { cloudSessionServerKey } from '../cloud-session/profile-cloud-session-server'
+import { getOrcaCloudAuthConfig } from './profile-cloud-auth-config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrcaCloudSession } from '../cloud-session/profile-cloud-session-store'
 import type { OrcaProfileSummary } from '../../../shared/orca-profiles/orca-profiles'
@@ -66,7 +68,12 @@ describe('account-deletion-service', () => {
         linkedAt: 1
       }
     }
+    const auth = getOrcaCloudAuthConfig()
+    if (!auth.configured) {
+      throw new Error('Missing packaged auth config')
+    }
     state.session = {
+      serverKey: cloudSessionServerKey(auth.config),
       accessToken: 'access-live',
       refreshToken: 'refresh-stored-in-main',
       expiresAt: FIXED_NOW_MS + 3_600_000,

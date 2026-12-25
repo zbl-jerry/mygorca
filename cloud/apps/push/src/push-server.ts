@@ -140,9 +140,10 @@ export function createPushServer(
     return context.json({ error: 'internal' }, 500)
   })
 
-  app.get('/health', (context) =>
+  const healthResponse = (context: { json: (body: unknown, status?: 200) => Response }) =>
     context.json({ ok: true, pushProtocol: 1, deliveryProtocol: 2, mode: config.mode })
-  )
+  app.get('/health', healthResponse)
+  app.get('/v1/push/health', healthResponse)
   app.get('/ready', limitUnauthenticatedIp, async (context) =>
     (await ready())
       ? context.json({ ok: true })

@@ -105,6 +105,25 @@ export type DeviceKeyLookup =
   | { kind: 'refused' }
   | { kind: 'unavailable' }
 
+export function indexDeviceChildren(
+  allDevices: readonly DeviceEntry[]
+): Map<string, DeviceEntry[]> {
+  const childrenByDeviceId = new Map<string, DeviceEntry[]>()
+  for (const device of allDevices) {
+    for (const parent of [device.parentDeviceId, device.forkedFrom, device.createdByDeviceId]) {
+      if (parent !== undefined) {
+        const children = childrenByDeviceId.get(parent)
+        if (children) {
+          children.push(device)
+        } else {
+          childrenByDeviceId.set(parent, [device])
+        }
+      }
+    }
+  }
+  return childrenByDeviceId
+}
+
 // Never-scanned QR tokens are not paired devices.
 export function isPairedMobileDevice(device: DeviceEntry): boolean {
   return device.scope === 'mobile' && device.lastSeenAt > 0
