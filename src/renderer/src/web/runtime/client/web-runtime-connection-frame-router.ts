@@ -107,7 +107,11 @@ export async function routeWebRuntimeConnectionFrame(
     return
   }
   if (raw === null) {
-    const encrypted = await websocketPayloadToUint8(rawData)
+    // The socket requests ArrayBuffer. Yielding here lets later text overtake an ordered binary frame.
+    const encrypted =
+      rawData instanceof Blob
+        ? new Uint8Array(await rawData.arrayBuffer())
+        : websocketPayloadToUint8(rawData)
     if (sourceWs && context.getSocket() !== sourceWs) {
       return
     }
@@ -186,17 +190,12 @@ function isEndResult(value: unknown): value is { type: 'end' } {
   return !!value && typeof value === 'object' && (value as { type?: unknown }).type === 'end'
 }
 
-async function websocketPayloadToUint8(
-  value: unknown
-): Promise<Uint8Array<ArrayBufferLike> | null> {
+function websocketPayloadToUint8(value: unknown): Uint8Array<ArrayBufferLike> | null {
   if (value instanceof Uint8Array) {
     return value
   }
   if (value instanceof ArrayBuffer) {
     return new Uint8Array(value)
-  }
-  if (value instanceof Blob) {
-    return new Uint8Array(await value.arrayBuffer())
   }
   return null
 }

@@ -91,8 +91,9 @@ export function normalizeLoadedDeviceRow(device: unknown): DeviceEntry | null {
   ) {
     return null
   }
+  const { gatewayPushRegistration, ...fields } = device
   return {
-    ...device,
+    ...fields,
     deviceId: device.deviceId,
     name: typeof device.name === 'string' ? device.name : '',
     // Why: a non-string bearer can never match, so the row stays listed but inert.
@@ -113,7 +114,9 @@ export function normalizeLoadedDeviceRow(device: unknown): DeviceEntry | null {
         ? device.pairingReach
         : 'network',
     // Bad push metadata must not fail registry load and strand all devices.
-    pushRegistration: parseMobilePushRegistration(device.pushRegistration),
+    pushRegistration: parseMobilePushRegistration(
+      gatewayPushRegistration ?? device.pushRegistration
+    ),
     hasRegisteredOwnPush: device.hasRegisteredOwnPush === true ? true : undefined,
     parentDeviceId: typeof device.parentDeviceId === 'string' ? device.parentDeviceId : undefined,
     delegatedBrowser: device.delegatedBrowser === true ? true : undefined,

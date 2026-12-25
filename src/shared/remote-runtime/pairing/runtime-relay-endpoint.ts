@@ -21,7 +21,11 @@ export function runtimeRelayPairingTestSwitchOn(): boolean {
 /** Token auth carries capabilities on direct sockets; over Relay only for the test pairing, so a
  *  phone's Relay auth keeps the exact v2 key set every host accepts. */
 export function hostReadsTokenCapabilities(transport: 'direct' | 'relay'): boolean {
-  return transport === 'direct' || runtimeRelayPairingTestSwitchOn()
+  return (
+    transport === 'direct' ||
+    (typeof process !== 'undefined' && process.env.ORCA_SELF_HOSTED === '1') ||
+    runtimeRelayPairingTestSwitchOn()
+  )
 }
 
 /** Under the test switch, a paired desktop with a Relay binding reaches its host over Relay. */

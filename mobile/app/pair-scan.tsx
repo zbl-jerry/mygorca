@@ -51,6 +51,7 @@ import {
   waitForBeat
 } from '../src/pairing/pairing-visuals'
 import { triggerError, triggerSelection, triggerSuccess } from '../src/platform/haptics/haptics'
+import { offerToForgetUnfinishedPairing } from '../src/pairing/forget-unfinished-pairing'
 import { getPairingFailureMessage } from '../src/pairing/pairing-failure-message'
 
 // Bound initial pairing at ~25s (one connect timeout plus retry) so broken routes show an actionable error/log; live RPC retries indefinitely.
@@ -260,6 +261,7 @@ export default function PairScanScreen() {
       console.warn('[pair] connect failed', err)
       triggerError()
       setStatus('error')
+      offerToForgetUnfinishedPairing(err, t)
       setErrorMessage(
         getPairingFailureMessage({
           screen: 'scan',

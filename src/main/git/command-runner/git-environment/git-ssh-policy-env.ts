@@ -1,3 +1,4 @@
+import { applyHostProxy } from '../../../network/execution-host-proxy'
 import { addWslEnvKeys } from '../../../../shared/shell/wsl/wsl-env'
 import {
   buildGitSshPolicyEnv,
@@ -24,6 +25,9 @@ export async function buildNetworkSshPolicyEnv(
   mode: GitSshPolicyMode
 }> {
   const promptEnv = promptGuardGitEnv(options.env)
+  if (process.env.ORCA_SELF_HOSTED === '1' && !options.wslDistro) {
+    applyHostProxy(promptEnv)
+  }
   if (promptEnv.GIT_SSH_COMMAND || promptEnv.GIT_SSH) {
     return { env: promptEnv, mode: 'explicit-env' }
   }

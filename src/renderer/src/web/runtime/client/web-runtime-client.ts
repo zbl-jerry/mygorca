@@ -33,12 +33,14 @@ export class WebRuntimeClient {
 
   readonly statusOwner?: RuntimeHostStatusOwner
 
+  private readonly executionHost?: string
   private readonly credential: WebRuntimeCredentialSource | undefined
 
   constructor(
     private readonly connection: PairedRuntimeConnection,
     options: {
       reconnect?: boolean
+      executionHost?: string
       // Absent: the connection's token over legacy framing, as before device keys.
       credential?: WebRuntimeCredentialSource
       allowKeyMigration?: boolean
@@ -51,6 +53,7 @@ export class WebRuntimeClient {
       }
     } = {}
   ) {
+    this.executionHost = options.executionHost
     this.credential = options.credential
     this.transport = new WebRuntimeConnectionTransport(
       connection,
@@ -60,6 +63,7 @@ export class WebRuntimeClient {
       },
       {
         reconnect: options.reconnect,
+        executionHost: this.executionHost,
         credential: options.credential,
         allowKeyMigration: options.allowKeyMigration,
         assertCurrent: options.assertCurrent,
@@ -149,6 +153,7 @@ export class WebRuntimeClient {
     return subscribeDedicatedWebRuntime({
       createClient: () =>
         new WebRuntimeClient(this.connection, {
+          executionHost: this.executionHost,
           credential: this.credential
         }),
       children: this.childClients,

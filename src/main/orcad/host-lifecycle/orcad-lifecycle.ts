@@ -39,10 +39,7 @@ delete process.env[ORCAD_BUNDLED_LAUNCHER_ENV]
 
 function createIdempotentOrcadCleanup(cleanup: () => Promise<void>): () => Promise<void> {
   let completion: Promise<void> | null = null
-  return () => {
-    completion ??= Promise.resolve().then(cleanup)
-    return completion
-  }
+  return () => (completion ??= Promise.resolve().then(cleanup))
 }
 
 export type OrcadShutdownBeforeStop = {
@@ -59,6 +56,8 @@ export type OrcadShutdownTrigger = (
 ) => boolean
 
 let installedShutdown: OrcadShutdownTrigger | null = null
+
+export const requestMygoUpdateShutdown = () => installedShutdown?.('Mygorca update') === true
 
 /** Deduplicate launcher/child signals into one bounded stop; onFailed retracts clean-stop records. */
 export function installOrcadShutdownSignals(
@@ -285,9 +284,10 @@ export async function startOrcadWithHost<T extends object>(
     async (registerCleanup) => {
       admission = await admitOrcadToProfile(() => acquireProfileStateRuntimeAdmission(userDataPath))
       // Browser authorization UI must not block RPC readiness.
-      browserProvider = startOrcadBrowserProvider({ userDataPath })
-      // Only managed SSH hosts have opted-in desktop bridges; WSL and user-started hosts route to paired page hosts.
-      setDesktopBrowserBridgeHostEnabled(isManagedDesktopBrowserBridgeHostEnv())
+      if (process.env.ORCA_SELF_HOSTED !== '1') {
+        browserProvider = startOrcadBrowserProvider({ userDataPath })
+        setDesktopBrowserBridgeHostEnabled(isManagedDesktopBrowserBridgeHostEnv())
+      }
       return { ...(await start(registerCleanup)), instance }
     },
     async (runtimeCleanupSucceeded) => {

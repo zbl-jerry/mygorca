@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../self-hosted/feature-policy'
 export type FeatureWallSetupStepId =
   | 'default-agent'
   | 'add-two-repos'
@@ -22,7 +23,7 @@ export const FEATURE_WALL_SETUP_PARALLEL_WORK_STEP_IDS = [
 
 export type FeatureWallSetupSectionId = 'parallel-work' | 'setup'
 
-export const FEATURE_WALL_SETUP_STEPS: readonly FeatureWallSetupStep[] = [
+const allSetupSteps: readonly FeatureWallSetupStep[] = [
   {
     id: 'two-worktrees',
     name: 'Work on two tasks at once',
@@ -77,6 +78,10 @@ export const FEATURE_WALL_SETUP_STEPS: readonly FeatureWallSetupStep[] = [
       'Bring your key repos into Orca so you can start agent work without hunting for folders.'
   }
 ] as const
+
+export const FEATURE_WALL_SETUP_STEPS = isSelfHostedBuild()
+  ? allSetupSteps.filter((step) => step.id !== 'browser' && step.id !== 'agent-capabilities')
+  : allSetupSteps
 
 export const FEATURE_WALL_SETUP_STEP_IDS = FEATURE_WALL_SETUP_STEPS.map((step) => step.id)
 

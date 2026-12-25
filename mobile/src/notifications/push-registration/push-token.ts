@@ -1,3 +1,4 @@
+import { pushConfigured } from '../../distribution'
 import * as Notifications from 'expo-notifications'
 import type {
   MobilePushApnsEnvironment,
@@ -28,6 +29,9 @@ function toMobilePushToken(raw: { type: string; data: unknown }): MobilePushToke
 }
 
 export async function getDevicePushToken(): Promise<MobilePushToken | null> {
+  if (!pushConfigured) {
+    return null
+  }
   try {
     return toMobilePushToken(await Notifications.getDevicePushTokenAsync())
   } catch {
@@ -36,6 +40,9 @@ export async function getDevicePushToken(): Promise<MobilePushToken | null> {
 }
 
 export function addPushTokenListener(listener: (token: MobilePushToken) => void): () => void {
+  if (!pushConfigured) {
+    return () => {}
+  }
   try {
     const subscription = Notifications.addPushTokenListener((raw) => {
       const token = toMobilePushToken(raw)

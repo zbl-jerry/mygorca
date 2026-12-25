@@ -10,6 +10,9 @@ export function installOrcadConnector(
   store: Store,
   registerCleanup: (cleanup: BackendServiceCleanup) => void
 ): { connect: () => void } {
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    return { connect: () => {} }
+  }
   let stopping = false
   // orcad loads the bot subsystems before it builds its runtime.
   const host = requireLoadedBotSubsystems().installConnectorHost({

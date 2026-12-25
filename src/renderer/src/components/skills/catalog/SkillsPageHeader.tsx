@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { Download, History, Link2, Share2, Trash2 } from 'lucide-react'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -78,21 +79,25 @@ export function SkillsPageHeader({
             busy={refreshing}
             onRefresh={onRefresh}
           />
-          <RailPageSecondaryButton
-            icon={<Share2 className="size-3.5" />}
-            label={shareLabel}
-            aria-label={shareLabel}
-            onClick={onStartShare}
-          />
+          {!selfHosted && (
+            <RailPageSecondaryButton
+              icon={<Share2 className="size-3.5" />}
+              label={shareLabel}
+              aria-label={shareLabel}
+              onClick={onStartShare}
+            />
+          )}
           <RailPageMoreMenu>
             <DropdownMenuItem onSelect={onManageInstalls}>
               <History />
               {t('auto.components.skills.SkillsPage.c13b82793c', 'Manage installs')}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onOpenSharedLinks}>
-              <Link2 />
-              {t('auto.components.skills.SkillsPage.sharedLinks', 'Shared links')}
-            </DropdownMenuItem>
+            {!selfHosted && (
+              <DropdownMenuItem onSelect={onOpenSharedLinks}>
+                <Link2 />
+                {t('auto.components.skills.SkillsPage.sharedLinks', 'Shared links')}
+              </DropdownMenuItem>
+            )}
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="pointer-events-auto block">

@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { Platform } from 'react-native'
+import { selfHosted } from '../distribution'
+import { discardUnpublishedCredentials } from './unpaired-host-credential-deletion'
 import {
   MobileRelayPairingJournalMetadataSchema,
   MobileRelayPairingJournalSecretsSchema,
@@ -15,10 +17,16 @@ import {
 const JOURNAL_STORAGE_KEY = 'orca:mobile-relay:pairing-journal:v1'
 const JOURNAL_SECRET_KEY = 'orca.mobile-relay.pairing-journal.v1'
 let journalMutation: Promise<void> = Promise.resolve()
-// Protect only attempts still running in this process; new scans may supersede ended or previous-launch recovery journals.
-const inFlightJournalIds = new Set<string>()
+// Running attempts release their barrier before removal or a direct re-pair can finish.
+const inFlightJournalIds = new Map<string, { done: Promise<void>; release: () => void }>()
 // Journals recovery is publishing right now; a superseding save waits for them.
 const publications = new Map<string, Promise<void>>()
+
+export class UnfinishedRelayPairingError extends Error {
+  constructor(readonly journalId: string) {
+    super('Unfinished Relay pairing. Reconnect to the previous host or forget the pending attempt.')
+  }
+}
 
 export async function saveMobileRelayPairingJournal(
   journal: MobileRelayPairingJournal
@@ -53,19 +61,22 @@ function replaceJournal(
     if (
       existing &&
       existing.journalId !== metadata.journalId &&
-      inFlightJournalIds.has(existing.journalId) &&
       (existing.winner !== undefined || existing.authorizationMode !== undefined)
     ) {
-      // Why: an authorized attempt may have its install RPC in flight right now.
-      throw new Error('mobile relay pairing in progress')
+      if (inFlightJournalIds.has(existing.journalId)) {
+        throw new Error('mobile relay pairing in progress')
+      }
+      if (selfHosted) {
+        throw new UnfinishedRelayPairingError(existing.journalId)
+      }
     }
     // Write discoverable metadata before secrets so a crash cannot leave an untracked bearer.
     await AsyncStorage.setItem(JOURNAL_STORAGE_KEY, JSON.stringify(metadata))
     await writePairingKeychainItem(JOURNAL_SECRET_KEY, JSON.stringify(secrets))
     if (existing) {
-      inFlightJournalIds.delete(existing.journalId)
+      releaseMobileRelayPairingJournal(existing.journalId)
     }
-    inFlightJournalIds.add(metadata.journalId)
+    inFlightJournalIds.set(metadata.journalId, publicationBarrier())
     return null
   })
   journalMutation = mutation.then(
@@ -79,10 +90,7 @@ function replaceJournal(
 export async function claimMobileRelayPairingJournalPublication(
   journalId: string
 ): Promise<() => void> {
-  let release = (): void => {}
-  const done = new Promise<void>((resolve) => {
-    release = resolve
-  })
+  const { done, release } = publicationBarrier()
   const claim = journalMutation.then(async () => {
     const raw = await AsyncStorage.getItem(JOURNAL_STORAGE_KEY)
     if ((raw ? parseMetadata(raw) : null)?.journalId !== journalId) {
@@ -157,6 +165,20 @@ export async function updateMobileRelayPairingJournal(
   return mutation
 }
 
+export async function finishRelayPairingPublication(
+  journalId: string,
+  store: {
+    updateJournal: typeof updateMobileRelayPairingJournal
+    clearJournal: typeof clearMobileRelayPairingJournal
+  }
+): Promise<void> {
+  // The token may already have been scrubbed after key migration when a failed clear is retried.
+  if (selfHosted) {
+    await store.updateJournal(journalId, (metadata) => ({ ...metadata, hostPublished: true }))
+  }
+  await store.clearJournal(journalId)
+}
+
 export async function clearMobileRelayPairingJournal(journalId: string): Promise<void> {
   const mutation = journalMutation.then(async () => {
     const raw = await AsyncStorage.getItem(JOURNAL_STORAGE_KEY)
@@ -166,15 +188,80 @@ export async function clearMobileRelayPairingJournal(journalId: string): Promise
     }
     await AsyncStorage.removeItem(JOURNAL_STORAGE_KEY)
     await deletePairingKeychainItem(JOURNAL_SECRET_KEY)
-    inFlightJournalIds.delete(journalId)
+    releaseMobileRelayPairingJournal(journalId)
   })
   journalMutation = mutation.catch(() => {})
   return mutation
 }
 
-// Leave the released journal for recovery; later scans may replace it.
+// Leave the released journal for recovery.
 export function releaseMobileRelayPairingJournal(journalId: string): void {
+  inFlightJournalIds.get(journalId)?.release()
   inFlightJournalIds.delete(journalId)
+}
+
+function publicationBarrier() {
+  let release = (): void => {}
+  const done = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return { done, release }
+}
+
+export async function discardSupersededRelayPairing(
+  hostId: string,
+  publicKeyB64?: string,
+  beforeDiscard?: () => void
+): Promise<void> {
+  return discardMatchingJournal(
+    (current) => current.host.id === hostId || current.host.publicKeyB64 === publicKeyB64,
+    beforeDiscard
+  )
+}
+
+export function forgetUnfinishedRelayPairing(journalId: string): Promise<void> {
+  return discardMatchingJournal((current) => current.journalId === journalId)
+}
+
+async function discardMatchingJournal(
+  matches: (current: MobileRelayPairingJournalMetadata) => boolean,
+  beforeDiscard?: () => void
+): Promise<void> {
+  if (!selfHosted || Platform.OS === 'web') {
+    return
+  }
+  for (;;) {
+    const mutation = journalMutation.then(async () => {
+      const raw = await AsyncStorage.getItem(JOURNAL_STORAGE_KEY)
+      const current = raw ? parseMetadata(raw) : null
+      if (!current || !matches(current)) {
+        return null
+      }
+      const { journalId } = current
+      const publication = publications.get(journalId) ?? inFlightJournalIds.get(journalId)?.done
+      if (publication) {
+        return { publication }
+      }
+      beforeDiscard?.()
+      if (!current.hostPublished && (current.authorizationMode || current.winner)) {
+        await discardUnpublishedCredentials(current.host.id, current.pendingResumeTokenHash)
+      }
+      // Keep the journal discoverable when native deletion fails.
+      await deletePairingKeychainItem(JOURNAL_SECRET_KEY)
+      await AsyncStorage.removeItem(JOURNAL_STORAGE_KEY)
+      return null
+    })
+    journalMutation = mutation.then(
+      () => undefined,
+      () => undefined
+    )
+    const blocked = await mutation
+    if (!blocked) {
+      return
+    }
+    // A publisher needs both queues to finish, so wait outside the journal and host mutations.
+    await blocked.publication
+  }
 }
 
 function parseMetadata(raw: string): MobileRelayPairingJournalMetadata | null {

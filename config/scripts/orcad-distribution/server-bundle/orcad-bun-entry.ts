@@ -6,6 +6,17 @@ import {
 import { enableZodJitlessForBunAot } from '../../../../src/shared/schema/lazy-zod-schema'
 import { loadBundledSqlite, probeSqlite } from '../../desktop-build/orca-runtime-sqlite'
 
+// Bun AOT rejects executable banners. Set the inherited environment before loading the host or CLI.
+declare const MYGORCA_SELF_HOSTED: boolean
+if (typeof MYGORCA_SELF_HOSTED === 'boolean' && MYGORCA_SELF_HOSTED) {
+  const env = process.env
+  env.ORCA_SELF_HOSTED = '1'
+  const size = Number(env.UV_THREADPOOL_SIZE)
+  if (!Number.isInteger(size) || size < 16) {
+    env.UV_THREADPOOL_SIZE = '16'
+  }
+}
+
 declare const __ORCA_BUN_AOT__: boolean | undefined
 if (typeof __ORCA_BUN_AOT__ === 'boolean' && __ORCA_BUN_AOT__) {
   enableZodJitlessForBunAot()

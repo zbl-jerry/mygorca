@@ -1,0 +1,1430 @@
+{
+  "plan": {
+    "version": 1,
+    "hardware": {
+      "darwin": "24.6.0",
+      "arch": "arm64",
+      "model": "Apple M4 Pro",
+      "cores": 12,
+      "ramBytes": 25769803776
+    },
+    "config": {
+      "commit": "56d7cd9adc92dddc408757234d65be9f90dbe5c8",
+      "machine": "mymbp-m4pro",
+      "electron": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8",
+      "mygo": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7",
+      "variant": "full",
+      "features": "self-hosted-v3-vs-electron-default",
+      "workspace": "synthetic-fixture-repo-1-terminal",
+      "terminals": 1,
+      "output": "single-echo-then-idle",
+      "proxy": "disabled",
+      "network": "isolated-loopback",
+      "format": "zip",
+      "phase": "idle",
+      "state": "foreground",
+      "start": "cold",
+      "route": "direct",
+      "pairs": 4
+    },
+    "slots": [
+      {
+        "slot": 0,
+        "pair": 0,
+        "arm": "electron",
+        "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8"
+      },
+      {
+        "slot": 1,
+        "pair": 0,
+        "arm": "electron",
+        "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8"
+      },
+      {
+        "slot": 2,
+        "pair": 1,
+        "arm": "mygo",
+        "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7"
+      },
+      {
+        "slot": 3,
+        "pair": 1,
+        "arm": "mygo",
+        "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7"
+      },
+      {
+        "slot": 4,
+        "pair": 2,
+        "arm": "electron",
+        "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8"
+      },
+      {
+        "slot": 5,
+        "pair": 2,
+        "arm": "electron",
+        "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8"
+      },
+      {
+        "slot": 6,
+        "pair": 3,
+        "arm": "mygo",
+        "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7"
+      },
+      {
+        "slot": 7,
+        "pair": 3,
+        "arm": "mygo",
+        "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7"
+      },
+      {
+        "slot": 8,
+        "pair": 4,
+        "arm": "electron",
+        "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8"
+      },
+      {
+        "slot": 9,
+        "pair": 4,
+        "arm": "mygo",
+        "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7"
+      },
+      {
+        "slot": 10,
+        "pair": 5,
+        "arm": "mygo",
+        "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7"
+      },
+      {
+        "slot": 11,
+        "pair": 5,
+        "arm": "electron",
+        "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8"
+      },
+      {
+        "slot": 12,
+        "pair": 6,
+        "arm": "electron",
+        "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8"
+      },
+      {
+        "slot": 13,
+        "pair": 6,
+        "arm": "mygo",
+        "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7"
+      },
+      {
+        "slot": 14,
+        "pair": 7,
+        "arm": "mygo",
+        "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7"
+      },
+      {
+        "slot": 15,
+        "pair": 7,
+        "arm": "electron",
+        "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8"
+      }
+    ]
+  },
+  "slots": [
+    {
+      "slot": 0,
+      "pair": 0,
+      "arm": "electron",
+      "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8",
+      "errors": ["unstable-cpu-census"],
+      "values": {
+        "idleMedianBytes": 1077116928,
+        "agentMedianBytes": 0,
+        "firstEchoMs": 3866.24,
+        "hostReadyMs": 865.02,
+        "firstRpcMs": 1400.93,
+        "downloadBytes": 261014117,
+        "installedBytes": 670408704
+      },
+      "unassigned": [],
+      "notes": ["slot=s00-electron", "roots=shell:33161,daemon:33308,daemon:33323,helper:33187"]
+    },
+    {
+      "slot": 1,
+      "pair": 0,
+      "arm": "electron",
+      "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8",
+      "errors": ["unstable-cpu-census"],
+      "values": {
+        "idleMedianBytes": 1072529408,
+        "agentMedianBytes": 0,
+        "firstEchoMs": 3731.86,
+        "hostReadyMs": 760.07,
+        "firstRpcMs": 1291.99,
+        "downloadBytes": 261014117,
+        "installedBytes": 670408704
+      },
+      "unassigned": [],
+      "notes": ["slot=s01-electron", "roots=shell:34316,daemon:34474,daemon:34489,helper:34342"]
+    },
+    {
+      "slot": 2,
+      "pair": 1,
+      "arm": "mygo",
+      "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7",
+      "errors": ["missing-root", "incomplete-census"],
+      "values": {
+        "firstEchoMs": 4324.93,
+        "hostReadyMs": 1563.89,
+        "firstRpcMs": 2073.14,
+        "downloadBytes": 108200927,
+        "installedBytes": 317902848
+      },
+      "unassigned": [],
+      "notes": [
+        "slot=s02-mygo",
+        "roots=shell:35496,orcad:35497,daemon:35508,daemon:35532,gpu:35547,webContent:35548,helper:35549,gpu:36220"
+      ]
+    },
+    {
+      "slot": 3,
+      "pair": 1,
+      "arm": "mygo",
+      "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7",
+      "errors": [],
+      "values": {
+        "idleMedianBytes": 1367736320,
+        "idleCpuPercent": 0.8331368194910481,
+        "agentMedianBytes": 0,
+        "agentCpuPercent": 0,
+        "firstEchoMs": 4346.96,
+        "hostReadyMs": 1570.09,
+        "firstRpcMs": 2081.36,
+        "downloadBytes": 108200927,
+        "installedBytes": 317902848
+      },
+      "unassigned": [],
+      "notes": [
+        "slot=s03-mygo",
+        "roots=shell:36502,orcad:36503,daemon:36514,daemon:36538,gpu:36553,webContent:36554,helper:36555"
+      ]
+    },
+    {
+      "slot": 4,
+      "pair": 2,
+      "arm": "electron",
+      "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8",
+      "errors": [],
+      "values": {
+        "idleMedianBytes": 1083686912,
+        "idleCpuPercent": 1.83309703185012,
+        "agentMedianBytes": 0,
+        "agentCpuPercent": 0,
+        "firstEchoMs": 3822.36,
+        "hostReadyMs": 853.51,
+        "firstRpcMs": 1382.11,
+        "downloadBytes": 261014117,
+        "installedBytes": 670408704
+      },
+      "unassigned": [],
+      "notes": ["slot=s04-electron", "roots=shell:37534,daemon:37688,daemon:37704,helper:37559"]
+    },
+    {
+      "slot": 5,
+      "pair": 2,
+      "arm": "electron",
+      "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8",
+      "errors": ["unstable-cpu-census"],
+      "values": {
+        "idleMedianBytes": 1080786944,
+        "agentMedianBytes": 0,
+        "firstEchoMs": 3739.35,
+        "hostReadyMs": 762.71,
+        "firstRpcMs": 1296.85,
+        "downloadBytes": 261014117,
+        "installedBytes": 670408704
+      },
+      "unassigned": [],
+      "notes": ["slot=s05-electron", "roots=shell:38724,daemon:38874,daemon:38889,helper:38751"]
+    },
+    {
+      "slot": 6,
+      "pair": 3,
+      "arm": "mygo",
+      "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7",
+      "errors": [],
+      "values": {
+        "idleMedianBytes": 1373126656,
+        "idleCpuPercent": 0.8671610677099088,
+        "agentMedianBytes": 0,
+        "agentCpuPercent": 0,
+        "firstEchoMs": 4680.39,
+        "hostReadyMs": 1772.83,
+        "firstRpcMs": 2291.15,
+        "downloadBytes": 108200927,
+        "installedBytes": 317902848
+      },
+      "unassigned": [],
+      "notes": [
+        "slot=s06-mygo",
+        "roots=shell:39891,orcad:39892,daemon:39903,daemon:39929,gpu:39943,webContent:39944,helper:39945"
+      ]
+    },
+    {
+      "slot": 7,
+      "pair": 3,
+      "arm": "mygo",
+      "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7",
+      "errors": [],
+      "values": {
+        "idleMedianBytes": 1354596352,
+        "idleCpuPercent": 0.6999055778848652,
+        "agentMedianBytes": 0,
+        "agentCpuPercent": 0,
+        "firstEchoMs": 4366.68,
+        "hostReadyMs": 1571.68,
+        "firstRpcMs": 2092.48,
+        "downloadBytes": 108200927,
+        "installedBytes": 317902848
+      },
+      "unassigned": [],
+      "notes": [
+        "slot=s07-mygo",
+        "roots=shell:40927,orcad:40928,daemon:40940,daemon:40964,gpu:40972,webContent:40973,helper:40974"
+      ]
+    },
+    {
+      "slot": 8,
+      "pair": 4,
+      "arm": "electron",
+      "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8",
+      "errors": [],
+      "values": {
+        "idleMedianBytes": 1112571904,
+        "idleCpuPercent": 4.83374889475394,
+        "agentMedianBytes": 0,
+        "agentCpuPercent": 0,
+        "firstEchoMs": 4319.67,
+        "hostReadyMs": 959.93,
+        "firstRpcMs": 1569.95,
+        "downloadBytes": 261014117,
+        "installedBytes": 670408704
+      },
+      "unassigned": [],
+      "notes": ["slot=s08-electron", "roots=shell:41995,daemon:42145,daemon:42160,helper:42020"]
+    },
+    {
+      "slot": 9,
+      "pair": 4,
+      "arm": "mygo",
+      "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7",
+      "errors": [],
+      "values": {
+        "idleMedianBytes": 1340751872,
+        "idleCpuPercent": 0.5001445820792018,
+        "agentMedianBytes": 0,
+        "agentCpuPercent": 0,
+        "firstEchoMs": 4342.5,
+        "hostReadyMs": 1576.52,
+        "firstRpcMs": 2095.11,
+        "downloadBytes": 108200927,
+        "installedBytes": 317902848
+      },
+      "unassigned": [],
+      "notes": [
+        "slot=s09-mygo",
+        "roots=shell:43215,orcad:43216,daemon:43227,daemon:43251,gpu:43266,webContent:43267,helper:43268"
+      ]
+    },
+    {
+      "slot": 10,
+      "pair": 5,
+      "arm": "mygo",
+      "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7",
+      "errors": [],
+      "values": {
+        "idleMedianBytes": 1346994176,
+        "idleCpuPercent": 0.5000495430918817,
+        "agentMedianBytes": 0,
+        "agentCpuPercent": 0,
+        "firstEchoMs": 4789.67,
+        "hostReadyMs": 1779.22,
+        "firstRpcMs": 2325.54,
+        "downloadBytes": 108200927,
+        "installedBytes": 317902848
+      },
+      "unassigned": [],
+      "notes": [
+        "slot=s10-mygo",
+        "roots=shell:44257,orcad:44259,daemon:44269,daemon:44293,gpu:44308,webContent:44309,helper:44310"
+      ]
+    },
+    {
+      "slot": 11,
+      "pair": 5,
+      "arm": "electron",
+      "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8",
+      "errors": [],
+      "values": {
+        "idleMedianBytes": 902201344,
+        "idleCpuPercent": 8.830280275995962,
+        "agentMedianBytes": 0,
+        "agentCpuPercent": 0,
+        "firstEchoMs": 4050.11,
+        "hostReadyMs": 859.3,
+        "firstRpcMs": 1403.26,
+        "downloadBytes": 261014117,
+        "installedBytes": 670408704
+      },
+      "unassigned": [],
+      "notes": ["slot=s11-electron", "roots=shell:45290,daemon:45452,daemon:45467,helper:45322"]
+    },
+    {
+      "slot": 12,
+      "pair": 6,
+      "arm": "electron",
+      "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8",
+      "errors": ["unstable-cpu-census"],
+      "values": {
+        "idleMedianBytes": 1130872832,
+        "agentMedianBytes": 0,
+        "firstEchoMs": 4328.76,
+        "hostReadyMs": 957.76,
+        "firstRpcMs": 1630.63,
+        "downloadBytes": 261014117,
+        "installedBytes": 670408704
+      },
+      "unassigned": [],
+      "notes": ["slot=s12-electron", "roots=shell:47236,daemon:47392,daemon:47408,helper:47262"]
+    },
+    {
+      "slot": 13,
+      "pair": 6,
+      "arm": "mygo",
+      "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7",
+      "errors": [],
+      "values": {
+        "idleMedianBytes": 1394343936,
+        "idleCpuPercent": 1.0001739496865636,
+        "agentMedianBytes": 0,
+        "agentCpuPercent": 0,
+        "firstEchoMs": 4883.39,
+        "hostReadyMs": 1865.02,
+        "firstRpcMs": 2428.02,
+        "downloadBytes": 108200927,
+        "installedBytes": 317902848
+      },
+      "unassigned": [],
+      "notes": [
+        "slot=s13-mygo",
+        "roots=shell:48472,orcad:48473,daemon:48483,daemon:48508,gpu:48523,webContent:48524,helper:48525"
+      ]
+    },
+    {
+      "slot": 14,
+      "pair": 7,
+      "arm": "mygo",
+      "build": "0ba0a4b3ba0a9b9a5af94084e1162f770d96c6aabe41d6031083f44320a4dab7",
+      "errors": [],
+      "values": {
+        "idleMedianBytes": 1400225792,
+        "idleCpuPercent": 0.7334425113363462,
+        "agentMedianBytes": 0,
+        "agentCpuPercent": 0,
+        "firstEchoMs": 4784.28,
+        "hostReadyMs": 1756,
+        "firstRpcMs": 2319.08,
+        "downloadBytes": 108200927,
+        "installedBytes": 317902848
+      },
+      "unassigned": [],
+      "notes": [
+        "slot=s14-mygo",
+        "roots=shell:49566,orcad:49568,daemon:49578,daemon:49602,gpu:49617,webContent:49618,helper:49619"
+      ]
+    },
+    {
+      "slot": 15,
+      "pair": 7,
+      "arm": "electron",
+      "build": "ea992ac79af99f7620ab91f28e34f5804473916785ce7e9a0612ac15fc2625f8",
+      "errors": ["unstable-cpu-census"],
+      "values": {
+        "idleMedianBytes": 1149353984,
+        "agentMedianBytes": 0,
+        "firstEchoMs": 4180.43,
+        "hostReadyMs": 971.2,
+        "firstRpcMs": 1545.64,
+        "downloadBytes": 261014117,
+        "installedBytes": 670408704
+      },
+      "unassigned": [],
+      "notes": ["slot=s15-electron", "roots=shell:50633,daemon:50783,daemon:50807,helper:50659"]
+    }
+  ],
+  "metrics": {
+    "idleMedianBytes": {
+      "unit": "bytes",
+      "electron": {
+        "samples": 4,
+        "median": 1121722368,
+        "p95": 1149353984
+      },
+      "mygo": {
+        "samples": 4,
+        "median": 1370669056,
+        "p95": 1400225792
+      },
+      "comparison": {
+        "absoluteDelta": 248946688,
+        "percentDelta": 22.2
+      },
+      "delta": {
+        "samples": 4,
+        "median": 257171456,
+        "p95": 444792832
+      },
+      "ratio": {
+        "samples": 4,
+        "median": 0.2256262,
+        "p95": 0.4930084
+      },
+      "jitter": {
+        "samples": 3,
+        "median": 4587520,
+        "p95": 18530304
+      },
+      "differences": [
+        {
+          "pair": 4,
+          "electron": 1112571904,
+          "mygo": 1340751872,
+          "delta": 228179968,
+          "ratio": 0.2050923335198657
+        },
+        {
+          "pair": 5,
+          "electron": 902201344,
+          "mygo": 1346994176,
+          "delta": 444792832,
+          "ratio": 0.4930083899320815
+        },
+        {
+          "pair": 6,
+          "electron": 1130872832,
+          "mygo": 1394343936,
+          "delta": 263471104,
+          "ratio": 0.2329803109108558
+        },
+        {
+          "pair": 7,
+          "electron": 1149353984,
+          "mygo": 1400225792,
+          "delta": 250871808,
+          "ratio": 0.21827201322860687
+        }
+      ],
+      "missing": [2],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "idleCpuPercent": {
+      "unit": "%",
+      "electron": {
+        "samples": 2,
+        "median": 6.8320146,
+        "p95": 8.8302803
+      },
+      "mygo": {
+        "samples": 2,
+        "median": 0.5000971,
+        "p95": 0.5001445999999999
+      },
+      "comparison": {
+        "absoluteDelta": -6.3,
+        "percentDelta": -92.7
+      },
+      "delta": {
+        "samples": 2,
+        "median": -6.3319175,
+        "p95": -4.3336043
+      },
+      "ratio": {
+        "samples": 2,
+        "median": -0.9199509,
+        "p95": -0.8965306999999999
+      },
+      "jitter": {
+        "samples": 1,
+        "median": 0.1672555,
+        "p95": 0.1672555
+      },
+      "differences": [
+        {
+          "pair": 4,
+          "electron": 4.83374889475394,
+          "mygo": 0.5001445820792018,
+          "delta": -4.333604312674739,
+          "ratio": -0.8965307067104773
+        },
+        {
+          "pair": 5,
+          "electron": 8.830280275995962,
+          "mygo": 0.5000495430918817,
+          "delta": -8.33023073290408,
+          "ratio": -0.943371045146641
+        }
+      ],
+      "missing": [0, 1, 2, 5, 12, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "agentMedianBytes": {
+      "unit": "bytes",
+      "electron": {
+        "samples": 4,
+        "median": 0,
+        "p95": 0
+      },
+      "mygo": {
+        "samples": 4,
+        "median": 0,
+        "p95": 0
+      },
+      "comparison": {
+        "absoluteDelta": 0,
+        "percentDelta": null
+      },
+      "delta": {
+        "samples": 4,
+        "median": 0,
+        "p95": 0
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 3,
+        "median": 0,
+        "p95": 0
+      },
+      "differences": [
+        {
+          "pair": 4,
+          "electron": 0,
+          "mygo": 0,
+          "delta": 0,
+          "ratio": null
+        },
+        {
+          "pair": 5,
+          "electron": 0,
+          "mygo": 0,
+          "delta": 0,
+          "ratio": null
+        },
+        {
+          "pair": 6,
+          "electron": 0,
+          "mygo": 0,
+          "delta": 0,
+          "ratio": null
+        },
+        {
+          "pair": 7,
+          "electron": 0,
+          "mygo": 0,
+          "delta": 0,
+          "ratio": null
+        }
+      ],
+      "missing": [2],
+      "reasons": [
+        "missing-values",
+        "insufficient-pairs",
+        "invalid-or-incomplete-attribution",
+        "order-disagreement",
+        "within-repeat-noise"
+      ],
+      "conclusion": "未能确认"
+    },
+    "agentCpuPercent": {
+      "unit": "%",
+      "electron": {
+        "samples": 2,
+        "median": 0,
+        "p95": 0
+      },
+      "mygo": {
+        "samples": 2,
+        "median": 0,
+        "p95": 0
+      },
+      "comparison": {
+        "absoluteDelta": 0,
+        "percentDelta": null
+      },
+      "delta": {
+        "samples": 2,
+        "median": 0,
+        "p95": 0
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 1,
+        "median": 0,
+        "p95": 0
+      },
+      "differences": [
+        {
+          "pair": 4,
+          "electron": 0,
+          "mygo": 0,
+          "delta": 0,
+          "ratio": null
+        },
+        {
+          "pair": 5,
+          "electron": 0,
+          "mygo": 0,
+          "delta": 0,
+          "ratio": null
+        }
+      ],
+      "missing": [0, 1, 2, 5, 12, 15],
+      "reasons": [
+        "missing-values",
+        "insufficient-pairs",
+        "invalid-or-incomplete-attribution",
+        "order-disagreement",
+        "within-repeat-noise"
+      ],
+      "conclusion": "未能确认"
+    },
+    "firstEchoMs": {
+      "unit": "ms",
+      "electron": {
+        "samples": 4,
+        "median": 4250.05,
+        "p95": 4328.76
+      },
+      "mygo": {
+        "samples": 4,
+        "median": 4786.975,
+        "p95": 4883.39
+      },
+      "comparison": {
+        "absoluteDelta": 536.9,
+        "percentDelta": 12.6
+      },
+      "delta": {
+        "samples": 4,
+        "median": 579.24,
+        "p95": 739.56
+      },
+      "ratio": {
+        "samples": 4,
+        "median": 0.13628679999999999,
+        "p95": 0.1826024
+      },
+      "jitter": {
+        "samples": 4,
+        "median": 108.695,
+        "p95": 313.71
+      },
+      "differences": [
+        {
+          "pair": 4,
+          "electron": 4319.67,
+          "mygo": 4342.5,
+          "delta": 22.829999999999927,
+          "ratio": 0.005285125947120944
+        },
+        {
+          "pair": 5,
+          "electron": 4050.11,
+          "mygo": 4789.67,
+          "delta": 739.56,
+          "ratio": 0.18260244783475016
+        },
+        {
+          "pair": 6,
+          "electron": 4328.76,
+          "mygo": 4883.39,
+          "delta": 554.6300000000001,
+          "ratio": 0.12812676147441762
+        },
+        {
+          "pair": 7,
+          "electron": 4180.43,
+          "mygo": 4784.28,
+          "delta": 603.8499999999995,
+          "ratio": 0.14444686312173613
+        }
+      ],
+      "missing": [],
+      "reasons": ["invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "pageLoadMs": {
+      "unit": "ms",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "hostReadyMs": {
+      "unit": "ms",
+      "electron": {
+        "samples": 4,
+        "median": 958.845,
+        "p95": 971.2
+      },
+      "mygo": {
+        "samples": 4,
+        "median": 1767.61,
+        "p95": 1865.02
+      },
+      "comparison": {
+        "absoluteDelta": 808.8,
+        "percentDelta": 84.3
+      },
+      "delta": {
+        "samples": 4,
+        "median": 846.03,
+        "p95": 919.92
+      },
+      "ratio": {
+        "samples": 4,
+        "median": 0.8776726,
+        "p95": 1.0705458
+      },
+      "jitter": {
+        "samples": 4,
+        "median": 97.875,
+        "p95": 201.15
+      },
+      "differences": [
+        {
+          "pair": 4,
+          "electron": 959.93,
+          "mygo": 1576.52,
+          "delta": 616.59,
+          "ratio": 0.6423280864229685
+        },
+        {
+          "pair": 5,
+          "electron": 859.3,
+          "mygo": 1779.22,
+          "delta": 919.9200000000001,
+          "ratio": 1.070545793087397
+        },
+        {
+          "pair": 6,
+          "electron": 957.76,
+          "mygo": 1865.02,
+          "delta": 907.26,
+          "ratio": 0.9472728032074841
+        },
+        {
+          "pair": 7,
+          "electron": 971.2,
+          "mygo": 1756,
+          "delta": 784.8,
+          "ratio": 0.8080724876441515
+        }
+      ],
+      "missing": [],
+      "reasons": ["invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "firstRpcMs": {
+      "unit": "ms",
+      "electron": {
+        "samples": 4,
+        "median": 1557.795,
+        "p95": 1630.63
+      },
+      "mygo": {
+        "samples": 4,
+        "median": 2322.31,
+        "p95": 2428.02
+      },
+      "comparison": {
+        "absoluteDelta": 764.5,
+        "percentDelta": 49.1
+      },
+      "delta": {
+        "samples": 4,
+        "median": 785.415,
+        "p95": 922.28
+      },
+      "ratio": {
+        "samples": 4,
+        "median": 0.49470420000000004,
+        "p95": 0.657241
+      },
+      "jitter": {
+        "samples": 4,
+        "median": 97.1,
+        "p95": 198.67
+      },
+      "differences": [
+        {
+          "pair": 4,
+          "electron": 1569.95,
+          "mygo": 2095.11,
+          "delta": 525.1600000000001,
+          "ratio": 0.3345074683907131
+        },
+        {
+          "pair": 5,
+          "electron": 1403.26,
+          "mygo": 2325.54,
+          "delta": 922.28,
+          "ratio": 0.6572409959665351
+        },
+        {
+          "pair": 6,
+          "electron": 1630.63,
+          "mygo": 2428.02,
+          "delta": 797.3899999999999,
+          "ratio": 0.48900731619067467
+        },
+        {
+          "pair": 7,
+          "electron": 1545.64,
+          "mygo": 2319.08,
+          "delta": 773.4399999999998,
+          "ratio": 0.5004011283351879
+        }
+      ],
+      "missing": [],
+      "reasons": ["invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "outputEchoMs": {
+      "unit": "ms",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "editMs": {
+      "unit": "ms",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "inputEchoMs": {
+      "unit": "ms",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "recoveryRpcMs": {
+      "unit": "ms",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "recoveryTerminalMs": {
+      "unit": "ms",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "recoveryFailures": {
+      "unit": "count",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "duplicateSubscriptions": {
+      "unit": "count",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "downloadBytes": {
+      "unit": "bytes",
+      "electron": {
+        "samples": 4,
+        "median": 261014117,
+        "p95": 261014117
+      },
+      "mygo": {
+        "samples": 4,
+        "median": 108200927,
+        "p95": 108200927
+      },
+      "comparison": {
+        "absoluteDelta": -152813190,
+        "percentDelta": -58.5
+      },
+      "delta": {
+        "samples": 4,
+        "median": -152813190,
+        "p95": -152813190
+      },
+      "ratio": {
+        "samples": 4,
+        "median": -0.5854595,
+        "p95": -0.5854595
+      },
+      "jitter": {
+        "samples": 4,
+        "median": 0,
+        "p95": 0
+      },
+      "differences": [
+        {
+          "pair": 4,
+          "electron": 261014117,
+          "mygo": 108200927,
+          "delta": -152813190,
+          "ratio": -0.5854594830209893
+        },
+        {
+          "pair": 5,
+          "electron": 261014117,
+          "mygo": 108200927,
+          "delta": -152813190,
+          "ratio": -0.5854594830209893
+        },
+        {
+          "pair": 6,
+          "electron": 261014117,
+          "mygo": 108200927,
+          "delta": -152813190,
+          "ratio": -0.5854594830209893
+        },
+        {
+          "pair": 7,
+          "electron": 261014117,
+          "mygo": 108200927,
+          "delta": -152813190,
+          "ratio": -0.5854594830209893
+        }
+      ],
+      "missing": [],
+      "reasons": ["invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "unpackedBytes": {
+      "unit": "bytes",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "installedBytes": {
+      "unit": "bytes",
+      "electron": {
+        "samples": 4,
+        "median": 670408704,
+        "p95": 670408704
+      },
+      "mygo": {
+        "samples": 4,
+        "median": 317902848,
+        "p95": 317902848
+      },
+      "comparison": {
+        "absoluteDelta": -352505856,
+        "percentDelta": -52.6
+      },
+      "delta": {
+        "samples": 4,
+        "median": -352505856,
+        "p95": -352505856
+      },
+      "ratio": {
+        "samples": 4,
+        "median": -0.5258074,
+        "p95": -0.5258074
+      },
+      "jitter": {
+        "samples": 4,
+        "median": 0,
+        "p95": 0
+      },
+      "differences": [
+        {
+          "pair": 4,
+          "electron": 670408704,
+          "mygo": 317902848,
+          "delta": -352505856,
+          "ratio": -0.525807397631878
+        },
+        {
+          "pair": 5,
+          "electron": 670408704,
+          "mygo": 317902848,
+          "delta": -352505856,
+          "ratio": -0.525807397631878
+        },
+        {
+          "pair": 6,
+          "electron": 670408704,
+          "mygo": 317902848,
+          "delta": -352505856,
+          "ratio": -0.525807397631878
+        },
+        {
+          "pair": 7,
+          "electron": 670408704,
+          "mygo": 317902848,
+          "delta": -352505856,
+          "ratio": -0.525807397631878
+        }
+      ],
+      "missing": [],
+      "reasons": ["invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "deltaBytes": {
+      "unit": "bytes",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "fallbackCount": {
+      "unit": "count",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    },
+    "officialAttempts": {
+      "unit": "count",
+      "electron": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "mygo": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "comparison": null,
+      "delta": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "ratio": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "jitter": {
+        "samples": 0,
+        "median": null,
+        "p95": null
+      },
+      "differences": [],
+      "missing": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15],
+      "reasons": ["missing-values", "insufficient-pairs", "invalid-or-incomplete-attribution"],
+      "conclusion": "未能确认"
+    }
+  },
+  "traffic": "未能确认",
+  "allowedRegression": null
+}

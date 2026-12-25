@@ -1,3 +1,5 @@
+import { requireBoundRelayRoute } from '../self-hosted-endpoint'
+import { selfHosted } from '../../distribution'
 import { randomSecureBytes } from '../../platform/random-secure-bytes'
 import type { ConnectionLogSink } from '../../diagnostics/connection/connection-log-types'
 import type { ForegroundNudgeReason } from './connection-state'
@@ -185,8 +187,27 @@ function createSupervisor(
             deviceToken: host.deviceToken
           })
       }),
-    resolveRelay: resolveRelayEndpoint,
-    readBundle: readMobileRelayCredentialBundle,
+    resolveRelay: async (args) => {
+      requireBoundRelayRoute(args.relay, relay)
+      const resolved = await resolveRelayEndpoint({
+        ...args,
+        fetchImpl: selfHosted
+          ? async (url, init) => {
+              const { fetch } = await import('expo/fetch')
+              return fetch(url, { ...init, redirect: 'error', credentials: 'omit' })
+            }
+          : undefined
+      })
+      requireBoundRelayRoute(resolved, relay)
+      return resolved
+    },
+    readBundle: async (hostId) => {
+      const bundle = await readMobileRelayCredentialBundle(hostId)
+      if (bundle) {
+        requireBoundRelayRoute(relay, bundle.relayIdentity)
+      }
+      return bundle
+    },
     writeBundle: writeMobileRelayCredentialBundle,
     setRelayRouting,
     lastGoodPathWasDirectHere,

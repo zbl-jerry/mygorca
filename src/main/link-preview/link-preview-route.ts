@@ -5,6 +5,8 @@ import {
   normalizeNoProxyRules,
   normalizeProxyBypassRules,
   normalizeProxyUrl,
+  PROXY_BYPASS_RULES_MAX_LENGTH,
+  PROXY_URL_MAX_LENGTH,
   type NetworkProxySettings
 } from '../../shared/network/network-proxy'
 import { matchesProxyBypassRules } from '../../shared/network/proxy-bypass-rules'
@@ -12,7 +14,8 @@ import {
   resolveEnvProxyForUrl,
   unbracketHost
 } from '../../shared/network/websocket/env-proxy-websocket-agent'
-import { readNetworkProxySettings } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
+import { readNetworkProxySettings } from '../network/network-proxy-settings-source'
+import { executionHostRequestProxy, ProxySettingsError } from '../network/execution-host-proxy'
 import { getMainHttpClient } from '../network/http-client'
 import {
   isProxySessionApplicationReady,
@@ -24,6 +27,7 @@ import {
   coalescedResolveProxy
 } from '../network/system-proxy-lookup-cache'
 import { parseSystemProxyRule } from '../network/system-proxy-pac-rules'
+import type { PreviewProxyGuard } from './link-preview-proxy-guard'
 
 /**
  * How one preview hop leaves this machine:
@@ -90,7 +94,11 @@ function matchesChromiumBypassRules(url: URL, rawRules: string | null | undefine
   )
 }
 
-export async function linkPreviewRoute(url: URL, signal: AbortSignal): Promise<LinkPreviewRoute> {
+export async function linkPreviewRoute(
+  url: URL,
+  signal: AbortSignal,
+  guard?: PreviewProxyGuard
+): Promise<LinkPreviewRoute> {
   if (signal.aborted) {
     return { kind: 'none' }
   }
@@ -103,7 +111,12 @@ export async function linkPreviewRoute(url: URL, signal: AbortSignal): Promise<L
     return { kind: 'none' }
   }
   if (!proxySession) {
-    const configured = configuredProxyRoute(url, readNetworkProxySettings())
+    const settings = readNetworkProxySettings()
+    guard?.observe(settings)
+    const configured =
+      process.env.ORCA_SELF_HOSTED === '1'
+        ? executionHostPreviewRoute(url, settings, guard?.read)
+        : configuredProxyRoute(url, settings)
     if (configured) {
       return configured.kind === 'proxy' && !client.fetchThroughProxy
         ? { kind: 'none' }
@@ -145,6 +158,46 @@ export async function linkPreviewRoute(url: URL, signal: AbortSignal): Promise<L
     }
     return route
   } catch {
+    return { kind: 'none' }
+  }
+}
+
+function executionHostPreviewRoute(
+  url: URL,
+  settings: NetworkProxySettings | null,
+  system?: PreviewProxyGuard['read']
+): LinkPreviewRoute {
+  const mode = settings?.hostProxyMode ?? (settings?.httpProxyUrl?.trim() ? 'manual' : 'system')
+  if (mode === 'manual') {
+    // Keep exact host bypass rules instead of widening them to subdomains via NO_PROXY.
+    const result =
+      (settings?.httpProxyBypassRules?.length ?? 0) > PROXY_BYPASS_RULES_MAX_LENGTH
+        ? null
+        : configuredProxyRoute(url, settings)
+    if (
+      !result ||
+      result.kind === 'none' ||
+      (result.kind === 'proxy' &&
+        result.proxies?.some((proxy) => proxy.length > PROXY_URL_MAX_LENGTH))
+    ) {
+      console.warn('[link-preview] Invalid manual proxy configuration')
+      return { kind: 'none' }
+    }
+    return result
+  }
+  try {
+    const env = executionHostRequestProxy(settings, [], process.env, system)(url)
+    const kind = envProxyRoute(url, env)
+    if (kind !== 'proxy') {
+      return { kind }
+    }
+    const proxy = firstNonEmptyEnv(env, ENV_PROXY_KEYS[url.protocol] ?? [])
+    return proxy ? { kind, proxies: [proxy] } : { kind: 'none' }
+  } catch (error) {
+    console.warn(
+      '[link-preview] Proxy resolution failed',
+      error instanceof ProxySettingsError ? error.message : 'Unknown proxy error'
+    )
     return { kind: 'none' }
   }
 }

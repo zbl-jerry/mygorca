@@ -7,6 +7,7 @@ import type { LaunchAgentInNewTabRequest } from '@/lib/agent-session/launch/new-
 import type { NativeChatComposerFocusIntent } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
 
 export type LaunchAgentInNewTabArgs = LaunchAgentInNewTabRequest & {
+  claudeEnvProfileId?: string
   requestedSurface?: AgentSessionLaunchRequest['requestedSurface']
   preferredSurface?: AgentSessionLaunchRequest['preferredSurface']
   selectedExecutionHostId?: AgentSessionLaunchRequest['selectedExecutionHostId']

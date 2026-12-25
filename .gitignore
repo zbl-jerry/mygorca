@@ -95,6 +95,8 @@ design-docs/
 # Planning docs stay local; allow durable documentation below.
 docs/**
 !docs/
+!docs/self-hosted/
+!docs/self-hosted/**
 !docs/site/
 !docs/site/**
 !docs/assets/
@@ -168,3 +170,16 @@ ci-shards/
 
 # Local self-hosted cloud service secrets
 cloud/self-hosted/.secrets/
+
+# Disposable Expo workspace for local Android signing
+/.mygorca-android-*/
+
+# Temporary headless hosts contain device keys and private test profiles.
+/.cache/headless-*/
+/.cache/desktop-*/
+/.cache/egress-*/
+/.cache/hostdiag.*/
+/.cache/mygorca-*/
+/.cache/x64-run.*/
+/.cache/profile-*/
+/.cache/pipes.*/

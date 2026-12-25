@@ -45,7 +45,9 @@ export function formatPairingOffer(offer: PairingCreateOfferResult): string {
     lines.push('Scan with Orca Mobile (Pair), or paste this link:', offer.pairingUrl)
   } else {
     lines.push(
-      'Paste this link in Orca: Settings → Remote Orca Servers → Add Server.',
+      offer.endpoint === null
+        ? 'Import this invitation in Mygorca on the local desktop.'
+        : 'Paste this link in Orca: Settings → Remote Orca Servers → Add Server.',
       offer.pairingUrl
     )
     if (offer.webClientUrl) {
@@ -89,7 +91,13 @@ export const PAIR_HANDLERS: Record<string, CommandHandler> = {
   pair: async ({ client, flags, json }) => {
     const mobile = flags.get('mobile') === true
     if (flags.get('relay') === true && !mobile) {
-      throw new RuntimeClientError('invalid_argument', '--relay applies only with --mobile')
+      requirePairingOwner(client)
+      if (flags.has('address') || flags.get('grant-desktop-control') === true) {
+        throw new RuntimeClientError(
+          'invalid_argument',
+          'Runtime Relay pairing cannot include a direct address or desktop control'
+        )
+      }
     }
     if (flags.get('grant-desktop-control') === true && mobile) {
       throw new RuntimeClientError(

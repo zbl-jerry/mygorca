@@ -1,6 +1,6 @@
 import classicIconUrl from '../../../../../../resources/icon.png?url'
-import watercolorIconUrl from '../../../assets/app-icons/orca-watercolor-preview.webp?url'
-import blueIconUrl from '../../../assets/app-icons/orca-blue-preview.webp?url'
+import watercolorIconUrl from '../../../../../../resources/app-icons/orca-watercolor.png?url'
+import blueIconUrl from '../../../../../../resources/app-icons/orca-blue.png?url'
 import {
   CUSTOM_APP_ICON_ID,
   DEFAULT_APP_ICON_ID,

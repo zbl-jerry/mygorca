@@ -1,3 +1,4 @@
+import { permittedHost } from '../self-hosted-endpoint'
 import { abortSignalReason } from '../../../../src/shared/concurrency/abort-signal-reason'
 import { isLinkLocalEndpoint } from '../../../../src/shared/network/link-local-address'
 import { isLoopbackEndpoint } from '../../../../src/shared/network/loopback-address'
@@ -15,7 +16,7 @@ export function skipsDirectEndpoint(host: Pick<HostProfile, 'endpoint' | 'relay'
 
 // Pairing applies the same rule to a Relay offer's direct candidate.
 export function isUnreachableFromPhone(endpoint: string): boolean {
-  return isLinkLocalEndpoint(endpoint) || isLoopbackEndpoint(endpoint)
+  return !permittedHost(endpoint) || isLinkLocalEndpoint(endpoint) || isLoopbackEndpoint(endpoint)
 }
 
 /**

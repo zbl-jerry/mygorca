@@ -28,6 +28,9 @@ export const BOT_CREATE_METHOD = defineMethod({
     )
     let bot
     if (fromShare) {
+      if (process.env.ORCA_SELF_HOSTED === '1') {
+        throw new InvalidArgumentError('Bot sharing is disabled in Mygorca.')
+      }
       bot = await createBotFromShare(botShareCreateDeps(runtime), { ...params, fromShare })
     } else if (fromOffer) {
       if (!runtime.bots.list().some((entry) => entry.id === fromOffer.botId)) {

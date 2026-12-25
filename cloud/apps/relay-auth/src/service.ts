@@ -8,6 +8,7 @@ import { getConnInfo } from '@hono/node-server/conninfo'
 import { isIP } from 'node:net'
 import { exportJWK, generateKeyPair, importPKCS8, importSPKI, SignJWT, exportPKCS8, calculateJwkThumbprint } from 'jose'
 import { z } from 'zod'
+import { installServerSignIn } from './server-sign-in.js'
 import { allowedEmail, upstreamOidc, type UpstreamConfig } from './upstream-oidc.js'
 
 const token = () => randomBytes(32).toString('base64url')
@@ -19,7 +20,7 @@ const machineId = z.string().regex(/^[A-Za-z0-9_-]{16,64}$/).optional()
 const accessTtl = 15 * 60_000
 const refreshTtl = 30 * 86400_000
 
-type Config = { issuer: string; clientId: string; secret: string; email: string; userId: string; upstream?: UpstreamConfig; dataDir: string; signingKey?: string; previousPublicKey?: string; trustProxy?: boolean }
+type Config = { serverClientId?: string; issuer: string; clientId: string; secret: string; email: string; userId: string; upstream?: UpstreamConfig; dataDir: string; signingKey?: string; previousPublicKey?: string; trustProxy?: boolean }
 type Identity = { userId: string; email: string; name: string; avatarUrl?: string }
 type StoredIdentity = { user_id: string | null; email: string | null; name: string | null; email_verified: number | null; avatar_url: string | null }
 type Session = StoredIdentity & { id: string; profile: string; expires: number; revoked: number }
@@ -76,19 +77,21 @@ export async function createService(config: Config) {
     insertSession.run(session.id, session.profile, session.expires, session.revoked, session.user_id, session.email, session.name, session.email_verified, session.avatar_url)
   const upstream = config.upstream && upstreamOidc(config.upstream, `${config.issuer}/v1/desktop/auth/upstream/callback`)
   const encryptionKey = createHash('sha256').update('orca-refresh-replay:').update(config.secret || pem).digest()
-  const seal = (value: string) => {
-    const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', encryptionKey, iv)
+  const approvalKey = createHash('sha256').update('mygorca-server-approval:').update(pem).digest()
+  const seal = (value: string, key = encryptionKey) => {
+    const iv = randomBytes(12), cipher = createCipheriv('aes-256-gcm', key, iv)
     const ciphertext = Buffer.concat([cipher.update(value, 'utf8'), cipher.final()])
     return Buffer.concat([iv, cipher.getAuthTag(), ciphertext]).toString('base64url')
   }
-  const unseal = (value: string) => {
-    const bytes = Buffer.from(value, 'base64url'), decipher = createDecipheriv('aes-256-gcm', encryptionKey, bytes.subarray(0, 12))
+  const unseal = (value: string, key = encryptionKey) => {
+    const bytes = Buffer.from(value, 'base64url'), decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12))
     decipher.setAuthTag(bytes.subarray(12, 28))
     return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString('utf8')
   }
   const purge = () => {
     const now = Date.now()
-    db.prepare('DELETE FROM codes WHERE expires<?').run(now)
+    db.prepare('DELETE FROM codes WHERE expires<=?').run(now)
+    db.prepare('DELETE FROM server_requests WHERE expires<=?').run(now - 300_000)
     db.prepare('DELETE FROM upstream_states WHERE expires<?').run(now)
     db.prepare('DELETE FROM access WHERE expires<?').run(now)
     db.prepare('UPDATE refresh SET successor=NULL WHERE rotated_at<? AND successor IS NOT NULL').run(now - 60_000)
@@ -102,7 +105,7 @@ export async function createService(config: Config) {
   const getSession = (raw: string): Session | undefined => db.prepare('SELECT s.* FROM access a JOIN sessions s ON s.id=a.session WHERE a.hash=? AND a.expires>? AND s.expires>? AND s.revoked=0').get(hash(raw), Date.now(), Date.now()) as Session | undefined
   const bearer = (header?: string) => /^Bearer ([^\s]+)$/.exec(header ?? '')?.[1] ?? ''
   const cloud = (s: Session) => ({ cloudProfileId: s.profile, userId: s.user_id ?? config.userId, email: s.email ?? config.email, ...(s.name ? { displayName: s.name } : {}), ...(s.avatar_url ? { avatarUrl: s.avatar_url } : {}), linkedAt: Date.now() })
-  const info = (s: Session) => ({ cloud: cloud(s), organizations: [], capabilities: { flags: { 'relay.use': true }, refreshedAt: Date.now() } })
+  const info = (s: Session) => ({ cloud: cloud(s), organizations: [], capabilities: { flags: { 'relay.use': true, 'relay.oneLink': true }, refreshedAt: Date.now() } })
   const issue = (s: Session) => {
     const accessToken = token(), refreshToken = token(), expiresAt = Date.now() + accessTtl
     db.prepare('INSERT INTO access VALUES (?,?,?)').run(hash(accessToken), s.id, expiresAt)
@@ -120,9 +123,13 @@ export async function createService(config: Config) {
     try { const u = new URL(parsed.data.redirect_uri); if (u.protocol !== 'http:' || u.hostname !== '127.0.0.1' || !u.port || u.pathname !== '/auth/callback' || u.search || u.hash || u.username || u.password) return null } catch { return null }
     return parsed.data
   }
-  const completeLogin = (params: NonNullable<ReturnType<typeof validAuth>>, identity: Identity) => {
+  const issueCode = (params: Pick<NonNullable<ReturnType<typeof validAuth>>, 'code_challenge' | 'nonce' | 'state' | 'redirect_uri' | 'local_profile_id'>, identity: Identity, expires: number) => {
     const code = token()
-    db.prepare('INSERT INTO codes (hash,challenge,nonce,state,redirect,profile,expires,user_id,email,name,email_verified,avatar_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').run(hash(code), params.code_challenge, params.nonce, params.state, params.redirect_uri, params.local_profile_id, Date.now() + 300_000, identity.userId, identity.email, identity.name, identity.userId.startsWith(`${hash(config.upstream?.issuer ?? '')}:`) ? 1 : 0, identity.avatarUrl ?? null)
+    db.prepare('INSERT INTO codes (hash,challenge,nonce,state,redirect,profile,expires,user_id,email,name,email_verified,avatar_url) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)').run(hash(code), params.code_challenge, params.nonce, params.state, params.redirect_uri, params.local_profile_id, expires, identity.userId, identity.email, identity.name, identity.userId.startsWith(`${hash(config.upstream?.issuer ?? '')}:`) ? 1 : 0, identity.avatarUrl ?? null)
+    return code
+  }
+  const completeLogin = (params: NonNullable<ReturnType<typeof validAuth>>, identity: Identity) => {
+    const code = issueCode(params, identity, Date.now() + 300_000)
     const redirect = new URL(params.redirect_uri); redirect.searchParams.set('code', code); redirect.searchParams.set('state', params.state)
     return redirect.toString()
   }
@@ -146,22 +153,31 @@ export async function createService(config: Config) {
   }
   app.get('/healthz', c => c.json({ ok: true }))
   app.get('/.well-known/jwks.json', c => c.json({ keys }))
+  const startUpstream = async (c: Context, params: object) => {
+    if (!upstream) return fail('invalid_request')
+    const limiter = rate(c, 'authorize', Infinity, 30); if (limiter.limited) { audit('authorize_rate_limited'); return fail('rate_limited', 429) }
+    limiter.failure()
+    db.prepare('DELETE FROM upstream_states WHERE expires<=?').run(Date.now())
+    const pending = db.prepare('SELECT COUNT(*) AS count FROM upstream_states').get() as { count: number }
+    if (pending.count >= 10000) { audit('authorize_capacity'); return fail('upstream_busy', 503) }
+    const state = token(), verifier = token(), nonce = token()
+    try {
+      const url = await upstream.authorize(state, nonce, hash(verifier))
+      const current = db.prepare('SELECT COUNT(*) AS count FROM upstream_states').get() as { count: number }
+      if (current.count >= 10000) { audit('authorize_capacity'); return fail('upstream_busy', 503) }
+      db.prepare('INSERT INTO upstream_states VALUES (?,?,?,?,?)').run(hash(state), JSON.stringify(params), verifier, nonce, Date.now() + 300_000)
+      c.header('Referrer-Policy', 'no-referrer'); return c.redirect(url, 303)
+    } catch { audit('upstream_unavailable'); return fail('upstream_unavailable', 401) }
+  }
+  const approval = installServerSignIn(app, {
+    db, config, token, hash, equal, rate, startUpstream, issueCode,
+    seal: value => seal(value, approvalKey),
+    unseal: value => unseal(value, approvalKey)
+  })
   app.get('/v1/desktop/auth/authorize', async c => {
     const params = validAuth(c.req.query()); if (!params) return fail('invalid_request')
     if (upstream && !(config.upstream?.keepSecretLogin && config.secret && c.req.query('secret_login') === 'true')) {
-      const limiter = rate(c, 'authorize', Infinity, 30); if (limiter.limited) { audit('authorize_rate_limited'); return fail('rate_limited', 429) }
-      limiter.failure()
-      db.prepare('DELETE FROM upstream_states WHERE expires<=?').run(Date.now())
-      const pending = db.prepare('SELECT COUNT(*) AS count FROM upstream_states').get() as { count: number }
-      if (pending.count >= 10000) { audit('authorize_capacity'); return fail('upstream_busy', 503) }
-      const state = token(), verifier = token(), nonce = token()
-      try {
-        const url = await upstream.authorize(state, nonce, hash(verifier))
-        const current = db.prepare('SELECT COUNT(*) AS count FROM upstream_states').get() as { count: number }
-        if (current.count >= 10000) { audit('authorize_capacity'); return fail('upstream_busy', 503) }
-        db.prepare('INSERT INTO upstream_states VALUES (?,?,?,?,?)').run(hash(state), JSON.stringify(params), verifier, nonce, Date.now() + 300_000)
-        c.header('Referrer-Policy', 'no-referrer'); return c.redirect(url, 303)
-      } catch { audit('upstream_unavailable'); return fail('upstream_unavailable', 401) }
+      return startUpstream(c, params)
     }
     c.header('Cache-Control', 'no-store'); c.header('Content-Security-Policy', "default-src 'none'; form-action 'self' http://127.0.0.1:*; base-uri 'none'; frame-ancestors 'none'")
     return c.html('<!doctype html><title>Orca sign in</title><h1>Orca sign in</h1><form method="post"><label>Admin secret <input type="password" name="secret" required autofocus></label><button>Sign in</button></form>')
@@ -184,8 +200,16 @@ export async function createService(config: Config) {
     const state = c.req.query('state'), code = c.req.query('code')
     const row = state && state.length <= 2048 ? db.prepare('DELETE FROM upstream_states WHERE hash=? RETURNING *').get(hash(state)) as { params: string; verifier: string; nonce: string; expires: number } | undefined : undefined
     if (!upstream || !row || row.expires <= Date.now()) { limiter.failure(); audit('callback_invalid_state'); return fail('invalid_grant', 401) }
+    const saved = JSON.parse(row.params)
+    if (saved.serverPage) {
+      if (c.req.query('error') || !code || code.length > 2048 || !approval.matchesBrowser(c, saved)) return fail('invalid_grant', 401)
+      try {
+        const identity = await upstream.exchange(code, row.verifier, row.nonce)
+        return approval.confirm(c, saved.serverPage, identity)
+      } catch { limiter.failure(); return fail('invalid_grant', 401) }
+    }
     let params: NonNullable<ReturnType<typeof validAuth>>
-    try { const parsed = validAuth(JSON.parse(row.params) as Record<string, string>); if (!parsed) throw new Error(); params = parsed } catch { limiter.failure(); audit('callback_invalid_state'); return fail('invalid_grant', 401) }
+    try { const parsed = validAuth(saved); if (!parsed) throw new Error(); params = parsed } catch { limiter.failure(); audit('callback_invalid_state'); return fail('invalid_grant', 401) }
     const reject = (reason: string, cancelled = false) => {
       if (!cancelled) limiter.failure()
       audit(reason)
@@ -218,7 +242,7 @@ export async function createService(config: Config) {
     const input = z.object({ code: str, codeVerifier: z.string().regex(/^[A-Za-z0-9._~-]{43,128}$/), nonce: str, state: str, redirectUri: str, localProfileId: str, machineId }).safeParse(raw)
     if (!input.success) return fail('invalid_request')
     const p = input.data
-    if (!row || row.expires < Date.now() || !equal(row.challenge, hash(p.codeVerifier)) || !equal(row.nonce, p.nonce) || !equal(row.state, p.state) || row.redirect !== p.redirectUri || row.profile !== p.localProfileId) return fail('invalid_grant', 401)
+    if (!row || row.expires <= Date.now() || !equal(row.challenge, hash(p.codeVerifier)) || !equal(row.nonce, p.nonce) || !equal(row.state, p.state) || row.redirect !== p.redirectUri || row.profile !== p.localProfileId) return fail('invalid_grant', 401)
     const s: Session = { id: randomUUID(), profile: randomUUID(), expires: Date.now() + refreshTtl, revoked: 0, user_id: row.user_id, email: row.email, name: row.name, avatar_url: row.avatar_url, email_verified: row.email_verified === null ? null : Number(row.email_verified) }
     if (!identityAllowed(s)) { audit('session_identity_denied'); return fail('invalid_grant', 401) }
     db.exec('BEGIN IMMEDIATE')

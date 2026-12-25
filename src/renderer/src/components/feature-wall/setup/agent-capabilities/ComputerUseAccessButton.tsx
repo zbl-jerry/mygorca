@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { Loader2, MonitorCog } from 'lucide-react'
 import { useState } from 'react'
 import { toast } from 'sonner'
@@ -7,9 +8,13 @@ import { extractIpcErrorMessage } from '@/runtime/errors/ipc-error'
 import { appStoreActions } from '@/store/actions'
 import { COMPUTER_USE_PERMISSION_REFRESH_EVENT } from './use-computer-use-permission-status'
 
-export function ComputerUseAccessButton(): React.JSX.Element {
+export function ComputerUseAccessButton(): React.JSX.Element | null {
   const t = useTranslate()
   const [opening, setOpening] = useState(false)
+
+  if (selfHosted) {
+    return null
+  }
 
   const openPermissions = async (): Promise<void> => {
     setOpening(true)

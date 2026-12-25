@@ -1,79 +1,31 @@
 #!/bin/bash
-# Generate app icons from Icon Composer .icon project
-# Produces: resources/build/icon.icns (macOS), resources/build/icon.png (fallback), resources/icon.png (tray)
+# Optionally refresh the checked-in originals from a Mygorca logo kit.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-PROJECT_DIR="$(dirname "$(dirname "$SCRIPT_DIR")")"
-ICON_SOURCE="$SCRIPT_DIR/icon.icon"
-BUILD_DIR="$PROJECT_DIR/resources/build"
-RESOURCES_DIR="$PROJECT_DIR/resources"
-TMP_DIR=$(mktemp -d)
-
-trap 'rm -rf "$TMP_DIR"' EXIT
-
-MAGICK_BIN=$(command -v magick || true)
-if [ -z "$MAGICK_BIN" ]; then
-  echo "Error: ImageMagick is required to trim the small macOS icon slots." >&2
-  echo "Install with: brew install imagemagick" >&2
-  exit 1
+root="$(cd "$(dirname "$0")/../.." && pwd)"
+resources="$root/resources"
+if [ "$#" -gt 0 ]; then
+  kit="$1"
+  cp "$kit/macos/Mygorca.icns" "$resources/build/icon.icns"
+  cp "$kit/macos/Mygorca.iconset/icon_512x512@2x.png" "$resources/icon-dev-mac.png"
+  cp "$kit/macos/menubar-template-18.png" "$resources/tray/orca-menu-barTemplate.png"
+  cp "$kit/macos/menubar-template-36.png" "$resources/tray/orca-menu-barTemplate@2x.png"
+  cp "$kit/png/mygorca-icon-1024-rounded.png" "$resources/build/icon.png"
+  cp "$kit/png/mygorca-mark-color-1024.png" "$resources/app-icons/orca-watercolor.png"
+  cp "$kit/svg/mygorca-mark-color.svg" "$resources/logo.svg"
+  cp "$kit/web/"{favicon.svg,favicon-32x32.png,apple-touch-icon.png} "$root/src/renderer/brand/"
+  cp "$kit/web/favicon.ico" "$root/docs/site/public/docs/favicon.ico"
+  cp "$kit/png/mygorca-icon-1024-fullbleed.png" "$root/mobile/assets/icon.png"
+  cp "$kit/png/mygorca-mark-color-1024.png" "$root/mobile/assets/splash-icon.png"
+  cp "$kit/png/mygorca-mono-white-1024.png" "$root/mobile/assets/notification-icon.png"
+  cp "$kit/android/adaptive-icon-foreground.png" "$root/mobile/assets/adaptive-icon.png"
+  cp "$kit/android/adaptive-icon-background.png" "$root/mobile/assets/adaptive-icon-background.png"
+  cp "$kit/web/icon-192.png" "$root/mobile/assets/favicon.png"
 fi
 
-echo "Compiling icon from $ICON_SOURCE..."
-
-# Generate .icns using actool (requires Xcode)
-xcrun actool \
-  --compile "$TMP_DIR" \
-  --platform macosx \
-  --minimum-deployment-target 10.12 \
-  --app-icon icon \
-  --output-partial-info-plist "$TMP_DIR/partial.plist" \
-  "$ICON_SOURCE" >/dev/null
-
-if [ ! -f "$TMP_DIR/icon.icns" ]; then
-  echo "Error: actool failed to produce icon.icns" >&2
-  exit 1
-fi
-
-cp "$TMP_DIR/icon.icns" "$BUILD_DIR/icon.icns"
-
-# macOS list views use the small .icns slots directly. Icon Composer keeps the
-# safe-area inset there, so trim only those slots while preserving larger icons.
-ICONSET_DIR="$TMP_DIR/icon.iconset"
-iconutil -c iconset "$BUILD_DIR/icon.icns" -o "$ICONSET_DIR"
-for icon_file in \
-  icon_16x16.png \
-  icon_16x16@2x.png \
-  icon_32x32.png \
-  icon_32x32@2x.png; do
-  case "$icon_file" in
-    icon_16x16.png) icon_size=16 ;;
-    icon_16x16@2x.png | icon_32x32.png) icon_size=32 ;;
-    icon_32x32@2x.png) icon_size=64 ;;
-  esac
-  "$MAGICK_BIN" "$ICONSET_DIR/$icon_file" \
-    -trim +repage \
-    -resize "${icon_size}x${icon_size}" \
-    -background none \
-    -gravity center \
-    -extent "${icon_size}x${icon_size}" \
-    "$ICONSET_DIR/$icon_file"
-done
-iconutil -c icns "$ICONSET_DIR" -o "$BUILD_DIR/icon.icns"
-echo "  -> resources/build/icon.icns"
-
-# Extract PNG fallbacks from the unmodified compiled icon; small-slot trimming is
-# only for the macOS .icns list representations.
-sips -s format png --resampleWidth 1024 "$TMP_DIR/icon.icns" --out "$BUILD_DIR/icon.png" >/dev/null 2>&1
-echo "  -> resources/build/icon.png (1024x1024)"
-
-sips -s format png --resampleWidth 256 "$TMP_DIR/icon.icns" --out "$RESOURCES_DIR/icon.png" >/dev/null 2>&1
-echo "  -> resources/icon.png (256x256)"
-
-# #5357: Windows scales the safe-area-inset 1024px render into undersized taskbar/Open-with icons.
-# Use the repo’s pngjs trim script to remove the inset, re-square with 2% margin and emit multi-size ICO,
-# keeping committed output reproducible without ImageMagick.
-node "$PROJECT_DIR/config/scripts/desktop-distribution/windows/trim-windows-icon-source.mjs"
-echo "  -> resources/build/icon.ico (trimmed, filled multi-size ICO)"
-
-echo "Done! Icons generated in resources/build/ and resources/"
+cp "$resources/build/icon.png" "$resources/icon.png"
+cp "$resources/build/icon.png" "$resources/icon-dev.png"
+cp "$resources/icon-dev-mac.png" "$resources/app-icons/orca-blue.png"
+cp "$resources/app-icons/orca-watercolor.png" "$resources/app-icons/orca-watercolor-mac.png"
+cp "$resources/logo.svg" "$root/docs/site/public/docs/logo.svg"
+node "$root/config/scripts/desktop-distribution/windows/trim-windows-icon-source.mjs"

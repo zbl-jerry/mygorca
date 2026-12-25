@@ -182,6 +182,9 @@ export function configureSharedCloudServices(
   runtime: OrcaRuntimeService,
   options: { userDataPath: string; isPackaged: boolean; getSettings: () => GlobalSettings }
 ): void {
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    return
+  }
   const { userDataPath, isPackaged, getSettings } = options
   runtime.setArtifactService(
     new ArtifactCloudService(

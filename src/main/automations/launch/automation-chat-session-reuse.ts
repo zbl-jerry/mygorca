@@ -1,3 +1,6 @@
+import { isNativeLocalLocation } from '../../../shared/execution-host/execution-host'
+import { guardClaudeProfile } from './automation-claude-profile'
+import { AutomationRunLaunchError } from './automation-launch'
 import type { AutomationRun } from '../../../shared/automations/history/automation-run'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationRunCompletionObservation } from '../observation/run-completion-watcher'
@@ -22,7 +25,8 @@ import { publishChatTabInBackground } from '../../runtime/session-tabs/chat/back
 
 export async function reuseAutomationChat(
   runtime: OrcaRuntimeService,
-  { automation, run, runs, gate }: AutomationChatLaunchRequest
+  { automation, run, runs, gate }: AutomationChatLaunchRequest,
+  freshSessionId?: string
 ): Promise<AutomationChatAgentLaunch | null> {
   let preparationError: { error: unknown } | undefined
   const store = await runtime.openAgentSessionRecordStore().catch((error: unknown) => {
@@ -36,9 +40,12 @@ export async function reuseAutomationChat(
   }
   const host = getStructuredAgentSessionHost()
   const seen = new Set<string>()
-  for (const previous of runs
-    .filter((entry) => entry.automationId === automation.id && entry.id !== run.id)
-    .toSorted((a, b) => automationRunRecency(b) - automationRunRecency(a))) {
+  const candidates = freshSessionId
+    ? [{ sessionKind: 'chat', chatSessionId: freshSessionId }]
+    : runs
+        .filter((entry) => entry.automationId === automation.id && entry.id !== run.id)
+        .toSorted((a, b) => automationRunRecency(b) - automationRunRecency(a))
+  for (const previous of candidates) {
     const id = previous.chatSessionId
     if (previous.sessionKind !== 'chat' || !id || seen.has(id)) {
       continue
@@ -84,7 +91,36 @@ export async function reuseAutomationChat(
       }
       const operationId = automationRunOperationId(run, 'reuse-send')
       const callerKey = rpcCallerOperationKey(AUTOMATION_AGENT_CALLER)
-      gate.check()
+      const profiles = guardClaudeProfile(automation, gate, {
+        chat: id,
+        local: isNativeLocalLocation(current.location)
+      })
+      const refused = () =>
+        new AutomationRunLaunchError(
+          'Verify the Claude automation and chat use the same host, profile and route revision.',
+          target
+        )
+      let expected: string | undefined
+      try {
+        expected = profiles?.automationRoute(automation.id, id)
+        if (expected && !isNativeLocalLocation(current.location)) {
+          throw refused()
+        }
+        await profiles?.bindRun(automation.id, run.id, id, false)
+      } catch {
+        throw refused()
+      }
+      const check = () => {
+        gate.check()
+        try {
+          if (profiles?.automationRoute(automation.id, id) !== expected) {
+            throw refused()
+          }
+        } catch {
+          throw refused()
+        }
+      }
+      check()
       const sent = await host.send(
         { callerKey },
         {
@@ -96,8 +132,8 @@ export async function reuseAutomationChat(
             body: structuredAgentSessionSendBody(automation.prompt, [])
           }),
           // Asked again once a mutation queued ahead of it lets the send run, and as it commits.
-          beforeRun: gate.check,
-          admitting: gate.check,
+          beforeRun: check,
+          admitting: check,
           admitted: () => gate.accept({ ...target })
         }
       )
@@ -120,6 +156,9 @@ export async function reuseAutomationChat(
       throw new Error('send refused')
     } catch (error) {
       gate.check()
+      if (error instanceof AutomationRunLaunchError) {
+        throw error
+      }
       const accepted = await automationRunAcceptedTarget(
         runtime,
         run,

@@ -1,3 +1,4 @@
+import { guardClaudeProfile } from './automation-claude-profile'
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { isFreshNonDoneAgentStatus } from '../../../shared/agent-status/contracts/agent-status-freshness'
 import { getTuiAgentRestSignal } from '../../../shared/agent-status/title/tui-agent-rest-signal'
@@ -70,6 +71,7 @@ export async function sendToReusableSession(
     run: Pick<AutomationRun, 'id'>
     runs: readonly AutomationRun[]
     text: string
+    route?: string
     target: AutomationRepoRunTarget
     gate: AutomationLaunchGate
   },
@@ -182,6 +184,21 @@ export async function sendToReusableSession(
     return null
   }
 
+  const profiles = guardClaudeProfile(automation, request.gate, {
+    terminalRun: session.previous.id
+  })
+  if (request.route) {
+    if (!profiles) {
+      throw new Error('Claude terminal profile store unavailable')
+    }
+    await profiles.bindTerminalRun(
+      automation.id,
+      request.run.id,
+      request.route,
+      session.previous.id
+    )
+    request.gate.check()
+  }
   const delivered = await deliverTerminalAgentLaunchPrompt({
     signal: request.gate.signal,
     runtime,
@@ -190,15 +207,27 @@ export async function sendToReusableSession(
     freshLaunch: false,
     text,
     // Windows cannot prove which agent is foreground; refuse only a proven shell.
-    unprovableHost: 'write-unless-shell'
+    unprovableHost: request.route ? 'refuse' : 'write-unless-shell',
+    assertBeforePromptWrite: () => {
+      request.gate.check()
+      if (request.route) {
+        profiles?.checkTerminalRun(automation.id, request.run.id)
+      } else if (profiles?.automationRoute(automation.id)) {
+        throw new Error('Claude terminal route changed')
+      }
+    }
   })
   if (!delivered) {
     request.gate.check()
+    if (request.route) {
+      profiles?.checkTerminalRun(automation.id, request.run.id)
+    }
     if (
       !runOwnHandle(runtime, session.previous) ||
       (await runtime.readLaunchedAgentForeground(ptyId, automation.agentId)) === 'shell'
     ) {
       request.gate.check()
+      guardClaudeProfile(automation, request.gate)
       return null
     }
     request.gate.check()

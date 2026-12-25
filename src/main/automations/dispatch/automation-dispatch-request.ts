@@ -81,6 +81,10 @@ export async function requestAutomationDispatch(
   expectedTarget: AutomationRunTargetResult
 ): Promise<AutomationRun> {
   const expectedDefinition = structuredClone(definition(automation))
+  const expectedOwner =
+    automation.agentId === 'claude' && run.trigger !== 'manual'
+      ? ctx.store.automationOwnerPrecondition(automation.id)
+      : null
   const expectedDestination = expectedTarget.ok ? destination(expectedTarget) : undefined
   const readRun = (): AutomationRun => {
     if (!ctx.isActive()) {
@@ -183,11 +187,23 @@ export async function requestAutomationDispatch(
       target: launchTarget,
       trackCompletion: ctx.runs.trackCompletion,
       // The status check and the store write share one synchronous step, so a settled run stays settled.
-      transition: (result) => {
+      transition: (result, profileConflict) => {
         const current = readRun()
-        return current.status === 'dispatching'
-          ? { applied: true, run: ctx.runs.updateRun({ runId: run.id, ...result }) }
-          : { applied: false, run: returnDurable(current) }
+        if (current.status !== 'dispatching') {
+          return { applied: false, run: returnDurable(current) }
+        }
+        const conflict = profileConflict?.()
+        if (conflict) {
+          result.error = conflict
+          if (run.trigger !== 'manual' && automation.enabled && resolveCurrentTarget().ok) {
+            ctx.store.updateAutomation(
+              automation.id,
+              { enabled: false },
+              { expectedOwner: expectedOwner ?? undefined }
+            )
+          }
+        }
+        return { applied: true, run: ctx.runs.updateRun({ runId: run.id, ...result }) }
       },
       // A stopped service or a removed automation reads as no longer dispatching.
       isDispatching: () => {

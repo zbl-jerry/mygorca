@@ -1,29 +1,36 @@
 import { basename } from 'node:path'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { RuntimeClientError } from '../../runtime/connection/types'
 
 // A packaged launcher and a shared tool process publish ORCA_CLI_COMMAND as their executable's path.
 function compatibilityCommand(
   raw: string | undefined
-): 'orca' | 'orca-ide' | 'orca-dev' | undefined {
+): 'orca' | 'orca-ide' | 'orca-dev' | 'mygorca' | undefined {
   const name = basename((raw ?? '').trim().replaceAll('\\', '/'))
     .replace(/\.(exe|cmd)$/i, '')
     .toLowerCase()
-  return name === 'orca' || name === 'orca-ide' || name === 'orca-dev' ? name : undefined
+  return name === 'orca' || name === 'orca-ide' || name === 'orca-dev' || name === 'mygorca'
+    ? name
+    : undefined
 }
 
-export function resolveCompatibilityCliCommand(): 'orca' | 'orca-ide' | 'orca-dev' {
+export function resolveCompatibilityCliCommand(): 'orca' | 'orca-ide' | 'orca-dev' | 'mygorca' {
   return (
     compatibilityCommand(process.env.ORCA_CLI_COMMAND) ??
-    (process.platform === 'linux' ? 'orca-ide' : 'orca')
+    (isSelfHostedBuild() ? 'mygorca' : process.platform === 'linux' ? 'orca-ide' : 'orca')
   )
 }
 
-export function resolvePackagedWindowsCompatibilityCommand(): 'orca' | 'orca-ide' | undefined {
+export function resolvePackagedWindowsCompatibilityCommand():
+  | 'orca'
+  | 'orca-ide'
+  | 'mygorca'
+  | undefined {
   if (process.env.ORCA_WINDOWS_PACKAGED_CLI_LAUNCHER !== '1') {
     return undefined
   }
   const command = compatibilityCommand(process.env.ORCA_CLI_COMMAND)
-  if (command === 'orca' || command === 'orca-ide') {
+  if (command === 'orca' || command === 'orca-ide' || command === 'mygorca') {
     return command
   }
   throw new RuntimeClientError(
@@ -55,6 +62,13 @@ export function isDevCliInvocation(): boolean {
 // Orca terminals advertise their shim via ORCA_CLI_COMMAND, dev launchers are `orca-dev`, and
 // SSH/headless Node CLIs stay `orca`.
 export function resolveInvokedCliCommand(): string {
+  if (isSelfHostedBuild()) {
+    const configured = process.env.ORCA_CLI_COMMAND?.trim()
+    if (configured) {
+      return basename(configured.replaceAll('\\', '/')).replace(/\.(exe|cmd)$/i, '')
+    }
+    return 'mygorca'
+  }
   if (process.platform !== 'linux') {
     return 'orca'
   }

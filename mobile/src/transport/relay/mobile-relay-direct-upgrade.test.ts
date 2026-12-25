@@ -7,6 +7,8 @@ import type { MobileRelayDirectUpgradeJournal } from './mobile-relay-direct-upgr
 import { MobileRelayDirectUpgradeController } from './mobile-relay-direct-upgrade-controller'
 import { upgradeDirectMobileRelay } from './mobile-relay-direct-upgrade'
 
+const distribution = vi.hoisted(() => ({ selfHosted: false }))
+vi.mock('../../distribution', () => distribution)
 vi.mock('react-native', () => ({ Platform: { OS: 'ios' } }))
 vi.mock('expo-crypto', () => ({
   getRandomBytes: (n: number) => new Uint8Array(n).fill(7),
@@ -49,6 +51,7 @@ function harness(sendRequest: (method: string, params?: unknown) => Promise<RpcR
   let state: ConnectionState = 'connected'
   let journal: MobileRelayDirectUpgradeJournal | null = null
   let savedRelay: typeof relay | null = null
+  let savedIdentity: unknown
   let upgrades = 0
   const listeners = new Set<(next: ConnectionState) => void>()
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stub only implements methods used by controller/upgrade
@@ -70,7 +73,7 @@ function harness(sendRequest: (method: string, params?: unknown) => Promise<RpcR
           readJournal: async () => journal,
           writeJournal: async (n) => void (journal = n),
           clearJournal: async () => void (journal = null),
-          writeBundle: noop,
+          writeBundle: async (bundle) => void (savedIdentity = bundle.relayIdentity),
           setRelayRouting: async (_id, n) => void (savedRelay = n),
           deleteBundle: noop,
           randomBytes: (n) => new Uint8Array(n).fill(5)
@@ -83,13 +86,56 @@ function harness(sendRequest: (method: string, params?: unknown) => Promise<RpcR
     controller,
     journal: () => journal,
     savedRelay: () => savedRelay,
+    savedIdentity: () => savedIdentity,
     upgrades: () => upgrades,
     setState
   }
 }
 describe('MobileRelayDirectUpgradeController + upgradeDirectMobileRelay', () => {
   beforeEach(() => vi.useFakeTimers())
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    distribution.selfHosted = false
+    vi.useRealTimers()
+  })
+  it('binds an interrupted private upgrade to the initial director and relay host', async () => {
+    distribution.selfHosted = true
+    const original = { ...relay, cellUrl: relay.directorUrl }
+    let route = original
+    const h = harness(async (method, params) => {
+      if (method !== 'pairing.getEndpoints') {
+        throw new Error('install reply lost')
+      }
+      const reqId = prop(params, 'installReqId')
+      return ok({
+        v: 1,
+        relay: route,
+        installStatus: reqId
+          ? { v: 1, reqId, state: 'committed', result: receipt(reqId) }
+          : undefined
+      })
+    })
+    await h.controller.start()
+    const pin = { directorUrl: 'https://d.test', relayHostId: 'relay_host_0001x' }
+    const journal = h.journal()
+    expect(journal?.relayIdentity).toEqual(pin)
+    for (route of [
+      { ...original, directorUrl: 'https://other.test', cellUrl: 'https://other.test' },
+      { ...original, relayHostId: 'relay_host_0002x' }
+    ]) {
+      h.controller.nudge('focus')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(h.journal()).toEqual(journal)
+      expect(h.savedRelay()).toBeNull()
+      expect(h.savedIdentity()).toBeUndefined()
+    }
+    route = original
+    h.controller.nudge('focus')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(h.savedIdentity()).toEqual(pin)
+    expect(h.savedRelay()).toEqual(original)
+    expect(h.journal()).toBeNull()
+    h.controller.stop()
+  })
   it('throttles null-relay polls without writing a journal, retries once after cooldown across inactive blips, and upgrades on app-resume', async () => {
     let relayAvailable = false
     const calls: string[] = []

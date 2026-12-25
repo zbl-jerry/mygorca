@@ -11,8 +11,8 @@ import { UsageWorktreeHistory } from '../../usage/worktree-attribution/usage-wor
 import { readUsageWorktreeCatalog } from '../../usage/worktree-attribution/usage-worktree-metadata'
 
 export type OrcadUsageClients = {
-  claudeUsage: AutomationUsageClient
-  codexUsage: AutomationUsageClient
+  claudeUsage?: AutomationUsageClient
+  codexUsage?: AutomationUsageClient
 }
 
 /** This host computes usage for its own transcripts; the service starts on first use, so idle hosts pay nothing. */
@@ -22,6 +22,9 @@ export function installOrcadUsageService(
   registerCleanup: (cleanup: BackendServiceCleanup) => void
 ): OrcadUsageClients {
   // Built now so worktrees removed before the first usage read stay in the Orca scope.
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    return {}
+  }
   const worktrees = new UsageWorktreeHistory(
     store,
     join(userDataPath, 'orca-usage-worktree-history.json')

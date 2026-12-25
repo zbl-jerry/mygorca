@@ -14,6 +14,21 @@ import { beginStructuredAgentSessionProvisionalLaunch } from '@/lib/agent-sessio
 import { structuredLaunchTerminalFromOutcome } from '@/lib/agent-session/launch/structured-launch-terminal-outcome'
 import type { NativeChatComposerFocusIntent } from '@/components/native-chat/composer/focus/native-chat-composer-focus-intent'
 
+export function supportsClaudeProfileRoute(
+  args: LaunchAgentInNewTabArgs,
+  plan?: AgentSessionLaunchPlan
+): boolean {
+  return (
+    args.agent === 'claude' &&
+    plan?.agent === 'claude' &&
+    plan.route === 'structured-native-chat' &&
+    !!args.selectedExecutionHostId &&
+    args.selectedExecutionHostId === plan.executionHostId &&
+    !plan.resumeFrom &&
+    !plan.forkFrom
+  )
+}
+
 type StructuredFromNewTab = {
   surface: AgentLaunchSurface
   pasteDraftAfterLaunch: false
@@ -23,6 +38,7 @@ type StructuredFromNewTab = {
 
 /** Ask the owning host to admit chat before publication; refusal falls back to the caller’s configured surface or a terminal where the CLI is installed. */
 export function launchStructuredAgentFromNewTab(args: {
+  claudeEnvProfileId?: string
   plan: AgentSessionLaunchPlan
   worktreeId: string
   groupId?: string
@@ -39,10 +55,16 @@ export function launchStructuredAgentFromNewTab(args: {
     plan,
     hooks: {},
     ...(args.focusIntent ? { focusIntent: args.focusIntent } : {}),
-    target: { worktreeId: args.worktreeId },
+    target: {
+      worktreeId: args.worktreeId,
+      ...(args.claudeEnvProfileId ? { claudeEnvProfileId: args.claudeEnvProfileId } : {})
+    },
     ...(args.groupId ? { targetGroupId: args.groupId } : {}),
     ...(args.onHostDeclined ? { declinedOpensCallerSurface: true as const } : {}),
     onHostDeclined: (_target, activate) => {
+      if (args.claudeEnvProfileId) {
+        return { opened: false, refusal: 'The host declined this Claude profile chat.' }
+      }
       if (args.onHostDeclined) {
         return args.onHostDeclined()
       }

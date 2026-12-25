@@ -5,6 +5,8 @@ import type { DetectedWorktreeListResult, Worktree } from '../../../../../shared
 import {
   callRuntimeEnvelope,
   callRuntimeResult,
+  resolveWebExecutionHost,
+  assertEnvironmentPairing,
   withRuntimeWorktreeOwner
 } from '../../runtime/client/web-runtime-calls'
 import type {
@@ -12,7 +14,7 @@ import type {
   WebRuntimeResultCaller
 } from '../../runtime/client/web-runtime-calls'
 import {
-  assertActiveEnvironment,
+  manuallyDisconnectedEnvironmentIds,
   requireActiveEnvironment,
   webRuntimeState
 } from '../../runtime/client/web-runtime-session'
@@ -25,25 +27,33 @@ export async function listAllRuntimeDetectedWorktrees(
   useCache = true,
   expectedEnvironmentId = requireActiveEnvironment().id
 ): Promise<Worktree[]> {
-  if (
-    useCache &&
-    webRuntimeState.cachedDetectedWorktrees &&
-    Date.now() - webRuntimeState.cachedDetectedWorktrees.loadedAt < 5_000
-  ) {
-    return webRuntimeState.cachedDetectedWorktrees.worktrees
+  const hostId = toRuntimeExecutionHostId(expectedEnvironmentId)
+  const environment = resolveWebExecutionHost(hostId)
+  const revision = environment.pairingRevision ?? environment.createdAt
+  if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
+    throw new Error('runtime_manually_disconnected')
   }
-
-  assertActiveEnvironment(expectedEnvironmentId)
-  const repos = (await callResult<{ repos: Repo[] }>('repo.list')).repos
+  const cached = webRuntimeState.cachedDetectedWorktrees.get(expectedEnvironmentId)
+  if (useCache && cached && cached.revision === revision && Date.now() - cached.loadedAt < 5_000) {
+    return cached.worktrees
+  }
+  const repos = (
+    await callResult<{ repos: Repo[] }>('repo.list', undefined, undefined, undefined, hostId)
+  ).repos
+  assertEnvironmentPairing(expectedEnvironmentId, revision)
   const detectedLists = await Promise.all(
     repos.map((repo) =>
       callRuntimeDetectedWorktrees(repo.id, expectedEnvironmentId, callResult, callEnvelope)
     )
   )
   const worktrees = detectedLists.flatMap((result) => result.worktrees)
-  assertActiveEnvironment(expectedEnvironmentId)
+  assertEnvironmentPairing(expectedEnvironmentId, revision)
   if (useCache) {
-    webRuntimeState.cachedDetectedWorktrees = { loadedAt: Date.now(), worktrees }
+    webRuntimeState.cachedDetectedWorktrees.set(expectedEnvironmentId, {
+      loadedAt: Date.now(),
+      worktrees,
+      revision
+    })
   }
   return worktrees
 }
@@ -54,12 +64,13 @@ export async function callRuntimeDetectedWorktrees(
   callResult: WebRuntimeResultCaller = callRuntimeResult,
   callEnvelope: WebRuntimeEnvelopeCaller = callRuntimeEnvelope
 ): Promise<DetectedWorktreeListResult> {
-  assertActiveEnvironment(expectedEnvironmentId)
   const hostId = toRuntimeExecutionHostId(expectedEnvironmentId)
   const response = await callEnvelope<DetectedWorktreeListResult>(
     'worktree.detectedList',
     { repo: repoId, acceptRepoCatalogKind: true },
-    15_000
+    15_000,
+    undefined,
+    hostId
   )
   if (response.ok) {
     return {
@@ -73,11 +84,12 @@ export async function callRuntimeDetectedWorktrees(
     throw new Error(response.error.message)
   }
 
-  assertActiveEnvironment(expectedEnvironmentId)
   const legacy = await callResult<{ worktrees: Worktree[] }>(
     'worktree.list',
     { repo: repoId, limit: WEB_RUNTIME_WORKTREE_LIST_LIMIT },
-    15_000
+    15_000,
+    undefined,
+    hostId
   )
   return toLegacyDetectedWorktreeResult(
     repoId,

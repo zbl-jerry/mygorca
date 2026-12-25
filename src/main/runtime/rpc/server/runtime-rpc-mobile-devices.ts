@@ -3,7 +3,6 @@ import type {
   RelayRevokeOutboxItem
 } from '../../mobile-cloud-relay/pairing/relay-revoke-outbox'
 import {
-  indexDeviceChildren,
   isPairedMobileDevice,
   isSupersededMobileTokenRow,
   type DeviceEntry,
@@ -27,6 +26,7 @@ import type {
 import { RuntimeRpcRequestAdmission } from './runtime-rpc-request-admission'
 import { droppedDelegatedPhones, mayMintDelegatedDevices } from './pairing/delegated-mobile-devices'
 import { hostsRuntimeChildren } from './pairing/wsl-orcad-runtime-children'
+import { planDeviceRevocations } from './pairing/plan-device-revocations'
 import { prepareRelayRevocations } from './pairing/relay-pairing-server-switch'
 import { settleRemovedPairedClient } from '../../orchestration/federation/client-asks/client-ask-queue'
 import { sharedHostPhoneGrants } from '../../../ipc/runtime-environments/requests/runtime-environment-shared-hosts'
@@ -35,7 +35,6 @@ import { forgetDesktopBrowserBridgeDevice } from '../../desktop-browser-bridge/d
 
 // Why: below dispatch so a caller-bound RPC context can revoke and mint mobile devices.
 export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
-  private onPushUnregisterQueued?: () => void
   private relayPhonesChangeQueued = false
   protected readonly accountPhones = new AccountPhoneSessions({
     phoneOf: (deviceId) => this.deviceRegistry?.getDevice(deviceId)?.accountPhone,
@@ -126,64 +125,39 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
     return device?.scope === 'runtime' && this.revokeDevicesNow([device])
   }
 
-  protected revokeDevicesNow(roots: readonly DeviceEntry[]): boolean {
+  protected revokeDevicesNow(roots: readonly DeviceEntry[], acknowledgeSelf = false): boolean {
     const registry = this.deviceRegistry
     if (!registry || roots.length === 0) {
       return registry !== null
     }
-    const allDevices = registry.listDevices({ fresh: true })
-    const childrenByDeviceId = indexDeviceChildren(allDevices)
-    const plan: DeviceEntry[] = []
-    const revokedIds = new Set<string>()
-    const remaining = [...roots]
-    const expandRevocations = (): void => {
-      for (let index = 0; index < remaining.length; index++) {
-        const device = remaining[index]
-        if (!revokedIds.has(device.deviceId)) {
-          revokedIds.add(device.deviceId)
-          plan.push(device)
-          for (const child of childrenByDeviceId.get(device.deviceId) ?? []) {
-            remaining.push(child)
-          }
-        }
-      }
-    }
-    expandRevocations()
-    // Hidden mobile bearer anchors have no separate UI row; revoking their last fork cleans up the anchor, Relay binding, and push registration.
-    for (const device of allDevices) {
-      if (
-        !revokedIds.has(device.deviceId) &&
-        isSupersededMobileTokenRow(device, allDevices) &&
-        allDevices
-          .filter(
-            (candidate) =>
-              candidate.scope === 'mobile' &&
-              candidate.credentialKind === 'device-key' &&
-              candidate.ephemeral !== true &&
-              candidate.forkedFrom === device.deviceId
-          )
-          .every((fork) => revokedIds.has(fork.deviceId))
-      ) {
-        remaining.push(device)
-        expandRevocations()
-      }
-    }
+    const { plan, revokedIds } = planDeviceRevocations(roots, registry.listDevices({ fresh: true }))
     // Keep cleanup facts in the registry if the Relay outbox cannot accept the revoke.
     for (const device of plan) {
       // Any device Relay admits (a phone, or a computer paired over Relay) loses its credential there.
-      if (device.relayBinding && !this.queueRelayDeviceRevoke(device.relayBinding)) {
+      if (
+        device.relayBinding &&
+        !this.queueRelayDeviceRevoke(device.relayBinding, acknowledgeSelf)
+      ) {
         return false
       }
       if (device.scope === 'mobile') {
         const { deviceId } = device
-        this.queuePushUnregister(deviceId, device.pushRegistration?.registrationId)
+        this.queuePushUnregister(deviceId, device.pushRegistration)
         // Its keys to agents shared with this computer's account end on their hosts too.
         void sharedHostPhoneGrants().then((phones) => phones?.forgetPhone(deviceId))
       }
     }
     registry.removeDevices(revokedIds)
-    for (const deviceId of revokedIds) {
-      this.mobileSocketWiring?.terminateDeviceConnections(deviceId)
+    const disconnect = () => {
+      for (const deviceId of revokedIds) {
+        this.mobileSocketWiring?.terminateDeviceConnections(deviceId)
+      }
+    }
+    // The registry already refuses further calls. Flush the retiring socket's acknowledgement first.
+    if (acknowledgeSelf) {
+      setImmediate(disconnect)
+    } else {
+      disconnect()
     }
     for (const device of plan) {
       const { deviceId } = device
@@ -304,23 +278,25 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
   }
 
   /** Best-effort: a failed enqueue must never block the revoke the user asked for. */
-  protected queuePushUnregister(deviceId: string, registrationId: string | undefined): void {
-    if (!registrationId) {
+  protected queuePushUnregister(
+    deviceId: string,
+    registration: DeviceEntry['pushRegistration']
+  ): void {
+    if (!registration) {
       return
     }
     try {
-      this.pushUnregisterOutbox.enqueue({ registrationId, deviceId })
-      this.onPushUnregisterQueued?.()
+      this.pushUnregisterOutbox.enqueue({
+        registrationId: registration.registrationId,
+        gatewayOrigin: registration.gatewayOrigin,
+        deviceId
+      })
     } catch (error) {
       console.error('[runtime] Failed to persist a push token cleanup:', error)
     }
   }
 
-  setOnPushUnregisterQueued(callback: (() => void) | null): void {
-    this.onPushUnregisterQueued = callback ?? undefined
-  }
-
-  protected queueRelayDeviceRevoke(binding: RelayDeviceBinding): boolean {
+  protected queueRelayDeviceRevoke(binding: RelayDeviceBinding, acknowledgeSelf = false): boolean {
     let item: RelayRevokeOutboxItem
     try {
       item = this.relayRevokeOutbox.enqueue(binding)
@@ -328,10 +304,17 @@ export class RuntimeRpcMobileDevices extends RuntimeRpcRequestAdmission {
       console.error('[runtime] Failed to persist Relay device cleanup:', error)
       return false
     }
-    try {
-      this.mobileRelayPairingProvider?.onDeviceRevokeQueued(item)
-    } catch (error) {
-      console.warn('[runtime] Failed to notify Relay cleanup worker:', error)
+    const notify = () => {
+      try {
+        this.mobileRelayPairingProvider?.onDeviceRevokeQueued(item)
+      } catch (error) {
+        console.warn('[runtime] Failed to notify Relay cleanup worker:', error)
+      }
+    }
+    if (acknowledgeSelf) {
+      setImmediate(notify)
+    } else {
+      notify()
     }
     return true
   }

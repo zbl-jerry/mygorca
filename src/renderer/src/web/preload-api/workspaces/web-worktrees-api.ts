@@ -1,3 +1,7 @@
+import {
+  toRuntimeExecutionHostId,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
 import { pickApprovedSetupHashes } from '../../../../../shared/worktree/creation/approved-setup-hashes'
 import { ORCA_SIDEBAR_INPUTS_IS_MAIN } from '../../../../../shared/sidebar-list/feed/sidebar-inputs-switch'
 import type { Worktree, WorkspaceAttachment } from '../../../../../shared/worktree/types'
@@ -20,13 +24,10 @@ import {
   getRemoteRuntimeStatus,
   callRuntimeResult,
   callRuntimeResultWithOwner,
+  resolveWebExecutionHost,
   withRuntimeWorktreeOwner
 } from '../../runtime/client/web-runtime-calls'
-import {
-  invalidateRuntimeWorktreeCaches,
-  requireActiveEnvironment,
-  assertActiveEnvironment
-} from '../../runtime/client/web-runtime-session'
+import { invalidateRuntimeWorktreeCaches } from '../../runtime/client/web-runtime-session'
 import { callRuntimeDetectedWorktrees } from './web-runtime-worktree-catalog'
 import { createWebWorktreeRemovalCalls } from './web-worktree-removal-calls'
 import { noopUnsubscribe } from '../web-storage'
@@ -164,10 +165,9 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
         isCrossRepository,
         ...(wakeWslDistro ? { wakeWslDistro } : {})
       }),
-    // Each workspace sleeps on the paired host, which runs its terminals, chats and VM.
     sleep: async ({ targets, markChatsAsleep }) =>
       Promise.all(
-        targets.map(async ({ worktreeId }) => {
+        targets.map(async ({ worktreeId, terminalHost }) => {
           emitWebWorkspaceSleep({ worktreeId, phase: 'started' })
           const ended = (slept: boolean): void =>
             emitWebWorkspaceSleep({
@@ -185,7 +185,11 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
                 markChatsAsleep: markChatsAsleep === true
               },
               // Why: the host stops the workspace's chats too, which can take up to two minutes.
-              WEB_WORKSPACE_SLEEP_TIMEOUT_MS
+              WEB_WORKSPACE_SLEEP_TIMEOUT_MS,
+              undefined,
+              terminalHost.kind === 'environment'
+                ? toRuntimeExecutionHostId(terminalHost.environmentId)
+                : 'local'
             )
             ended(true)
             return {
@@ -210,21 +214,26 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
       throw new Error('Forgetting a workspace is unavailable in paired web clients.')
     },
     forceDeletePreservedBranch: ({ worktreeId, branchName, expectedHead, hostId }) =>
-      callRuntimeResult<ForceDeleteWorktreeBranchResult>('worktree.forceDeleteBranch', {
-        worktree: toRuntimeWorktreeSelector(worktreeId),
-        branchName,
-        expectedHead,
-        ...(hostId ? { hostId } : {})
-      }),
-    updateMeta: async ({ worktreeId, updates }) => {
+      callRuntimeResult<ForceDeleteWorktreeBranchResult>(
+        'worktree.forceDeleteBranch',
+        {
+          worktree: toRuntimeWorktreeSelector(worktreeId),
+          branchName,
+          expectedHead,
+          ...(hostId && !hostId.startsWith('runtime:') ? { hostId } : {})
+        },
+        undefined,
+        undefined,
+        hostId?.startsWith('ssh:') ? undefined : hostId
+      ),
+    updateMeta: async ({ worktreeId, updates, executionHostId }) => {
+      executionHostId = toRuntimeExecutionHostId(resolveWebExecutionHost(executionHostId).id)
       if (updates.linkedItems !== undefined) {
-        await assertAttachmentWriteSupported(updates)
+        await assertAttachmentWriteSupported(updates, executionHostId)
       }
       const legacySelection = getLegacyWorkspaceReviewSelectionUpdates(updates)
       if (legacySelection !== updates) {
-        const environmentId = requireActiveEnvironment().id
-        const status = await getRemoteRuntimeStatus()
-        assertActiveEnvironment(environmentId)
+        const status = await getRemoteRuntimeStatus(executionHostId)
         if (!status.capabilities?.includes(WORKTREE_LINKED_ITEMS_RUNTIME_CAPABILITY)) {
           updates = legacySelection
         }
@@ -233,10 +242,12 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
         Object.hasOwn(updates, 'pushTarget') && updates.pushTarget === undefined
           ? { ...updates, pushTarget: null }
           : updates
-      const owned = await callRuntimeResultWithOwner<{ worktree: Worktree }>('worktree.set', {
-        worktree: toRuntimeWorktreeSelector(worktreeId),
-        ...rpcUpdates
-      })
+      const owned = await callRuntimeResultWithOwner<{ worktree: Worktree }>(
+        'worktree.set',
+        { worktree: toRuntimeWorktreeSelector(worktreeId), ...rpcUpdates },
+        undefined,
+        executionHostId
+      )
       return withRuntimeWorktreeOwner(owned.result.worktree, owned.hostId)
     },
     listLineage: async () =>
@@ -282,11 +293,10 @@ export function createWorktreesApi(): NonNullable<Partial<PreloadApi>['worktrees
 }
 
 async function assertAttachmentWriteSupported(
-  updates: { linkedItems?: WorkspaceAttachment[] } & WorkspaceAttachmentMutation
+  updates: { linkedItems?: WorkspaceAttachment[] } & WorkspaceAttachmentMutation,
+  executionHostId?: ExecutionHostId
 ): Promise<void> {
-  const environmentId = requireActiveEnvironment().id
-  const status = await getRemoteRuntimeStatus()
-  assertActiveEnvironment(environmentId)
+  const status = await getRemoteRuntimeStatus(executionHostId)
   if (
     !status.capabilities?.includes(WORKTREE_LINKED_ITEMS_RUNTIME_CAPABILITY) ||
     (updates.linkedItemsBase !== undefined &&

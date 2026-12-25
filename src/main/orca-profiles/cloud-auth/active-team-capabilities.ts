@@ -85,6 +85,9 @@ export function getActiveTeamProfileScope():
 }
 
 export function getActiveAgentCliPolicy(): AgentCliPolicy {
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    return 'off'
+  }
   const cloud = active?.profile.cloud
   const session = getActiveCloudSession()
   if (

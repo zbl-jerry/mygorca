@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { withShortcutHint } from '@/lib/keyboard/with-shortcut-hint'
 import { PanelsTopLeft } from 'lucide-react'
@@ -105,7 +106,7 @@ export function StatusBarSurface({
       }}
     >
       {!isPairedWebClientWindow() ? <PluginStatusBarItems alignment="left" /> : null}
-      <StatusBarUsageArea controller={controller} />
+      {!selfHosted && <StatusBarUsageArea controller={controller} />}
 
       {/* Why: attention segments shrink only after usage reaches its minimum, then scroll instead of
           compressing; the row's padding keeps edge badges and focus rings inside the scroll box. */}

@@ -1,3 +1,4 @@
+import { pushConfigured } from '../distribution'
 import { ensureDesktopNotificationChannel } from './foreground-delivery/desktop-notification-channel'
 import {
   createHostPushSupportCompletion,
@@ -42,7 +43,7 @@ type RegistrationRecords = { registered: Set<string>; pending: Set<string> }
 const hostsById = new Map<string, HostPushState>()
 
 export function getHostPushSupported(hostId: string): boolean | null {
-  return hostsById.get(hostId)?.supported ?? null
+  return pushConfigured ? (hostsById.get(hostId)?.supported ?? null) : false
 }
 export function getHostPushSupportCompletion(
   hostId: string,
@@ -190,13 +191,16 @@ async function reconcileHost(hostId: string): Promise<void> {
 
 function enqueueReconcile(hostId: string): Promise<void> {
   const state = hostState(hostId)
-  const run = state.chain
+  if (!pushConfigured) {
+    // Foreground alerts still need a live completion tied to this connection.
+    state.supported = false
+    state.connection.support?.complete(false)
+    return state.chain
+  }
+  state.chain = state.chain
     .then(() => (hostsById.get(hostId) === state ? reconcileHost(hostId) : undefined))
-    .catch(() => {
-      console.warn('[push] Failed to reconcile notification registration')
-    })
-  state.chain = run
-  return run
+    .catch(() => console.warn('[push] Failed to reconcile notification registration'))
+  return state.chain
 }
 
 async function reconcileAllHosts(): Promise<void> {
@@ -270,8 +274,8 @@ export async function unregisterPushForRemovedHost(hostId: string): Promise<() =
   // Retire ownership before waiting for earlier RPCs to settle.
   hostsById.delete(hostId)
   state?.connection.support?.retire()
-  state?.capabilityProbeStop?.()
   if (state) {
+    state.capabilityProbeStop?.()
     state.capabilityProbeStop = null
   }
   await state?.chain
@@ -294,6 +298,9 @@ export async function unregisterPushForRemovedHost(hostId: string): Promise<() =
 
 // Provider token rollover invalidates delivery, so refresh every connected host immediately.
 export function startPushTokenSync(): () => void {
+  if (!pushConfigured) {
+    return () => {}
+  }
   // Opening or returning to the app resets the iOS icon badge so handled or stale counts clear.
   let stopAppState: (() => void) | undefined
   if (Platform.OS === 'ios') {

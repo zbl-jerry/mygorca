@@ -1,6 +1,10 @@
 import { getAppEnvironment, hasAppEnvironment } from '../app-lifecycle/app-environment'
+import { isSelfHostedBuild } from '../self-hosted/feature-policy'
 
 export function getOrcaCliCommandNameForPlatform(platform: NodeJS.Platform): string {
+  if (isSelfHostedBuild()) {
+    return platform === 'win32' ? 'mygorca.cmd' : 'mygorca'
+  }
   if (platform === 'linux') {
     return 'orca-ide'
   }
@@ -12,10 +16,10 @@ export function getOrcaCliCommandNameForPlatform(platform: NodeJS.Platform): str
 
 /** The GNOME-conflict `orca-ide` rename is desktop-only: SSH relays and headless Orca servers put plain `orca` on PATH. */
 export function skipsLinuxOrcaCliRename(isRemote: boolean | undefined): boolean {
-  if (isRemote) {
+  if (isSelfHostedBuild() || isRemote) {
     return true
   }
   // Only a headless server publishes its own launcher; Windows ones (WSL launches) keep the rename.
   const launcher = hasAppEnvironment() ? getAppEnvironment().getCliLauncherPath?.() : null
-  return launcher?.endsWith('/orca') ?? false
+  return (launcher?.endsWith('/orca') || launcher?.endsWith('/mygorca')) ?? false
 }

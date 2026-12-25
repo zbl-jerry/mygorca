@@ -1,3 +1,5 @@
+import { hostClaudeProfiles } from '../../claude/claude-env-profiles'
+import { refuseManagedClaudeResume } from '../../claude/claude-terminal-route'
 import { forEachWithConcurrency } from '../../../shared/concurrency/map-with-concurrency'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { isRuntimePathAbsolute } from '../../../shared/file-access/cross-platform-path'
@@ -58,8 +60,31 @@ export async function assertLegacyAiVaultResumeCommandAllowed(
   if (invocations.length === 0) {
     return
   }
+  for (const invocation of invocations) {
+    if (invocation.provider === 'claude') {
+      refuseManagedClaudeResume(invocation.target)
+    }
+  }
   await ensureStructuredAgentSessionHostUnlessRefused(ensureHost)
-  const blocked = resumeCommandOwners(invocations).filter(
+  const owners = resumeCommandOwners(invocations)
+  for (const { forkSource, target } of invocations) {
+    if (!forkSource) {
+      continue
+    }
+    const profiles = hostClaudeProfiles()
+    if (
+      profiles &&
+      owners.some(
+        (owner) =>
+          owner.provider === 'claude' &&
+          (!target || owner.providerSessionId.toLowerCase() === target.toLowerCase()) &&
+          profiles.resolve(owner.sessionId)
+      )
+    ) {
+      throw new Error('Open this managed Claude conversation in a chat to keep its profile.')
+    }
+  }
+  const blocked = owners.filter(
     (ownership) =>
       terminalResumeBlocked(ownership) &&
       invocations.some((invocation) => resumesOwnedSession(invocation, ownership))

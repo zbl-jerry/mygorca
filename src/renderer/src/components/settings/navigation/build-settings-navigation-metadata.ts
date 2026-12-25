@@ -1,3 +1,4 @@
+import { availableSettingsSection } from '@/lib/self-hosted'
 import {
   getRuntimeEnvironmentsSearchEntry,
   getWebRuntimeEnvironmentsSearchEntry
@@ -127,14 +128,16 @@ export function buildSettingsNavigationMetadata(
     // Directly above Projects, as bots sit above the projects in the sidebar.
     ...buildBotSettingsSections(options),
     ...buildProjectSettingsSections(options, reposById, t)
-  ].map((section) => {
-    const page = getSettingsPageDefinition(section.id)
-    const pageTitle =
-      page &&
-      (page.id !== 'skills-mcp' || skillsPageAvailable) &&
-      t(page.titleKey, page.titleDefault)
-    return pageTitle && pageTitle !== section.title
-      ? { ...section, searchKeywords: [...(section.searchKeywords ?? []), pageTitle] }
-      : section
-  })
+  ]
+    .filter(availableSettingsSection)
+    .map((section) => {
+      const page = getSettingsPageDefinition(section.id)
+      const pageTitle =
+        page &&
+        (page.id !== 'skills-mcp' || skillsPageAvailable) &&
+        t(page.titleKey, page.titleDefault)
+      return pageTitle && pageTitle !== section.title
+        ? { ...section, searchKeywords: [...(section.searchKeywords ?? []), pageTitle] }
+        : section
+    })
 }

@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { Globe } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
@@ -16,7 +17,7 @@ export function buildCmdJBrowserNavigationAction(
   t: Translate = translate
 ): CmdJQuickAction | null {
   const input = query.trim()
-  if (!input || isCmdJPaletteQueryTooLarge(input)) {
+  if (selfHosted || !input || isCmdJPaletteQueryTooLarge(input)) {
     return null
   }
   // Why listed domains only: Cmd+J has no file rows to outrank a dotted name such as `App.vue`.

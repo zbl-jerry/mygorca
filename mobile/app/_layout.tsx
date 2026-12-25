@@ -1,3 +1,4 @@
+import { selfHosted, pushConfigured } from '../src/distribution'
 import { startAndroidForegroundPushPresentation } from '../src/notifications/foreground-delivery/android-foreground-push'
 import { registerPushDismissalTask } from '../src/notifications/dismissal/push-background-dismissal'
 import { readNativeNotificationData } from '../src/notifications/payload-identity/native-notification-data'
@@ -38,7 +39,11 @@ import { usePairingLinks } from '../src/navigation/use-pairing-links'
 import { readWorkspaceRouteExecutionHost } from '../src/navigation/route-param-reader'
 import { consumeInitialLaunchIntent } from '../src/navigation/initial-launch-intent'
 import { recoverMobileRelayPairing } from '../src/pairing/mobile-relay-pairing-recovery'
-import { appUpdateChecker, isRetiredGithubAndroidApp } from '../src/app-update/app-update-runtime'
+import {
+  appUpdateChecker,
+  canCheckForAppUpdates,
+  isRetiredGithubAndroidApp
+} from '../src/app-update/app-update-runtime'
 import { AppMoveScreen } from '../src/app-move/AppMoveScreen'
 import { SideSafeArea } from '../src/layout/side-safe-area'
 import { useBelowTopBarGestureResponseDistance } from '../src/navigation/below-top-bar-gesture-response-distance'
@@ -88,7 +93,9 @@ void ensureDesktopNotificationChannel().catch(() => {})
 subscribeMobileUiLanguage(() => {
   void ensureDesktopNotificationChannel().catch(() => {})
 })
-void registerPushDismissalTask().catch(() => {})
+if (pushConfigured) {
+  void registerPushDismissalTask().catch(() => {})
+}
 
 // Register before scheduling so foreground delivery uses the same suppression policy.
 Notifications.setNotificationHandler({
@@ -159,7 +166,7 @@ export default function RootLayout() {
   // Re-register rolled APNs/FCM tokens with every paired host or delivery silently stops.
   useEffect(() => startPushTokenSync(), [])
   // Cold start, then foreground and timer checks on the desktop updater's cadence.
-  useEffect(() => appUpdateChecker.start(), [])
+  useEffect(() => (selfHosted && !canCheckForAppUpdates ? undefined : appUpdateChecker.start()), [])
   useEffect(() => startAndroidForegroundPushPresentation(), [])
   useEffect(() => startJsStallWatch(), [])
 
@@ -339,7 +346,7 @@ export default function RootLayout() {
             {isRetiredGithubAndroidApp ? <AppMoveScreen /> : null}
           </NativeScreenErrorBoundary>
           {/* Outside the boundary: it asks over the recovery screen a failed render leaves. */}
-          <MobileCrashReportPrompt />
+          {!selfHosted && <MobileCrashReportPrompt />}
         </View>
       </OrcaQueryProvider>
     </RpcClientProvider>

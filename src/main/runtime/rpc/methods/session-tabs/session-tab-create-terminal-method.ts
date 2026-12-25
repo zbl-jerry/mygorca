@@ -1,3 +1,10 @@
+import { managedTerminalCommand } from '../../../../claude/claude-profile-terminal-command'
+import { assertTuiAgentLaunchEnabled } from '../../../../agent-launch/disabled-agent-launch-refusal'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  getRepoExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
+import { isPersonRpcCaller } from '../../callers/rpc-caller-identity'
 import { selectsInList } from '../../../../bots/team-share/teammate-rules'
 import { terminalCreateFeatureRequirement } from '../../startup/agent-launch-feature-requirement'
 import { terminalImageViewerSupported } from '../../../terminal/launch/terminal-image-viewer-env'
@@ -19,6 +26,44 @@ export const SESSION_TAB_CREATE_TERMINAL_METHOD = defineLayoutWriteMethod({
   handler: async (params, context) => {
     const { runtime, signal, clientKind, clientCapabilities } = context
     const tabTarget = await resolveSessionTabTarget(params, context)
+    if (params.claudeProfile) {
+      const workspace = await runtime.resolveTerminalWorkspaceLaunchScope(
+        params.worktree,
+        undefined,
+        { readOnly: true }
+      )
+      if (
+        !isPersonRpcCaller(context) ||
+        context.orchestrationCaller ||
+        context.callerScope?.kind === 'bot-share' ||
+        tabTarget.person !== 'owner' ||
+        workspace.connectionId ||
+        (workspace.repo && getRepoExecutionHostId(workspace.repo) !== LOCAL_EXECUTION_HOST_ID) ||
+        (workspace.folderWorkspace?.executionHostId &&
+          workspace.folderWorkspace.executionHostId !== LOCAL_EXECUTION_HOST_ID) ||
+        params.command !== undefined ||
+        params.cwd ||
+        params.env ||
+        params.envToDelete ||
+        params.agent ||
+        params.shell ||
+        params.launchAgent ||
+        params.launchConfig ||
+        params.launchToken ||
+        params.sourceChatFork ||
+        params.resumeProviderSession ||
+        params.agentPrompt ||
+        params.startupCommandDelivery
+      ) {
+        throw new Error('Invalid managed Claude terminal')
+      }
+      assertTuiAgentLaunchEnabled('claude', runtime.getClientSettings().disabledTuiAgents)
+      params.command = managedTerminalCommand(
+        params.claudeProfile.id,
+        params.claudeProfile.revision
+      )
+      params.launchAgent = 'claude'
+    }
     if (params.command && parseResumeInvocations(params.command).length > 0) {
       const workspace = await runtime
         .resolveTerminalWorkspaceLaunchScope?.(params.worktree, undefined, { readOnly: true })

@@ -324,10 +324,10 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: ^2.1.6
-        version: 2.1.11(hono@4.13.24)
+        version: 2.1.11(hono@4.13.26)
       hono:
         specifier: ^4.13.17
-        version: 4.13.24
+        version: 4.13.26
       jose:
         specifier: ^6.2.16
         version: 6.3.1

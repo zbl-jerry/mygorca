@@ -5,6 +5,7 @@
     "version": "0.0.82",
     "orientation": "default",
     "icon": "./assets/icon.png",
+    "web": { "favicon": "./assets/favicon.png" },
     "userInterfaceStyle": "automatic",
     "scheme": "orca",
     "newArchEnabled": true,
@@ -80,7 +81,7 @@
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#111111"
+        "backgroundImage": "./assets/adaptive-icon-background.png"
       },
       "usesCleartextTraffic": true,
       "allowBackup": false,

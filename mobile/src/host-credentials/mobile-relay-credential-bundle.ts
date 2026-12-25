@@ -1,3 +1,9 @@
+import { selfHosted } from '../distribution'
+import {
+  RelayIdentitySchema,
+  relayIdentity,
+  requireBoundRelayRoute
+} from '../transport/self-hosted-endpoint'
 import { Platform } from 'react-native'
 import * as z from 'zod'
 import type { DeviceCredentialInstalled } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
@@ -43,6 +49,7 @@ export const MobileRelayCredentialBundleSchema = z
     v: z.literal(1),
     hostId: z.string().min(1),
     deviceToken: z.string().min(1),
+    relayIdentity: RelayIdentitySchema.optional(),
     current: ResumeCredentialSchema,
     grace: ResumeCredentialSchema.optional(),
     pending: z
@@ -77,8 +84,10 @@ export function promotePairingJournalCredential(args: {
   ) {
     throw new Error('relay credential install result does not match pairing journal')
   }
+  requireBoundRelayRoute(journal.metadata.relay, journal.secrets.relayIdentity)
   return MobileRelayCredentialBundleSchema.parse({
     v: 1,
+    ...(selfHosted ? { relayIdentity: relayIdentity(journal.metadata.relay) } : {}),
     hostId: journal.metadata.host.id,
     deviceToken: journal.secrets.deviceToken,
     current: {

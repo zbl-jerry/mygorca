@@ -23,6 +23,8 @@ import type { PluginLanguagePackRegistration } from '../../../shared/plugins/art
 import { withTimeout } from '../../../shared/concurrency/promise-timeout-fallback'
 import { supportedIntlLocale } from './intl-locale-support'
 import { createOrcaI18n } from '../../../shared/i18n/orca-i18n-instance'
+import { selfHosted } from '../lib/self-hosted'
+import { MYGORCA_BRAND_POST_PROCESSOR_NAME, mygorcaBrandPostProcessor } from './self-hosted-brand'
 
 // Fetch catalogs as data: Chromium caches rejected module imports for the document's lifetime.
 const NON_DEFAULT_LOCALE_URLS: Record<Exclude<SupportedUiLocale, 'en'>, string> = {
@@ -72,8 +74,11 @@ const orcaI18n = createOrcaI18n({
   loadCatalog: loadLocaleCatalog,
   // Inline defaults cover most English; sync:localization-runtime-catalog retains plural/dynamic/edited entries. en.json remains the translator source for lazy catalogs.
   englishResources: enRuntimeRequired,
-  modules: [initReactI18next],
-  initOptions: { react: { useSuspense: false } }
+  modules: selfHosted ? [initReactI18next, mygorcaBrandPostProcessor] : [initReactI18next],
+  initOptions: {
+    react: { useSuspense: false },
+    ...(selfHosted ? { postProcess: [MYGORCA_BRAND_POST_PROCESSOR_NAME] } : {})
+  }
 })
 
 export const i18n = orcaI18n.i18n

@@ -1,3 +1,4 @@
+import { hasMygo } from '../mygo'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import { noopUnsubscribe } from '../web-storage'
 
@@ -21,7 +22,13 @@ function onWebWindowActiveChanged(callback: (active: boolean) => void): () => vo
 export function createWebUiNativeWindowApi() {
   return {
     // Why: a paired web client has no OS sleep signal; occlusion-driven visibilitychange already covers wake recovery.
-    onSystemResumed: () => noopUnsubscribe,
+    onSystemResumed: (cb: () => void) => {
+      if (!hasMygo()) {
+        return noopUnsubscribe
+      }
+      window.addEventListener('mygorca-resumed', cb)
+      return () => window.removeEventListener('mygorca-resumed', cb)
+    },
     syncWindowChrome: () => {},
     setMarkdownEditorFocused: () => {},
     setRichMarkdownContextMenuTarget: () => {},

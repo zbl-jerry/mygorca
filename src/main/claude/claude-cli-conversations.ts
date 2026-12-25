@@ -52,9 +52,7 @@ function opensClaudeResumePicker(options: readonly string[]): boolean {
   })
 }
 
-export function parseClaudeResumeArgs(
-  args: readonly string[]
-): StructuredAgentResumeInvocation | null {
+function claudeOptions(args: readonly string[]): string[] {
   // Flags and session IDs compare without case, including -C.
   const required = agentRequiredValueOptions('claude')
   const folded: string[] = []
@@ -66,6 +64,26 @@ export function parseClaudeResumeArgs(
       i++
     }
   }
+  return folded
+}
+
+export function claudeForkSource(args: readonly string[]): StructuredAgentResumeInvocation | null {
+  if (!args.some((token) => token.toLowerCase() === '--fork-session')) {
+    return null
+  }
+  const folded = claudeOptions(args)
+  return folded.includes('--fork-session')
+    ? resumeInvocationFromOptions(folded, {
+        targetless: ['-c', '--continue'],
+        markers: ['--resume', '-r']
+      })
+    : null
+}
+
+export function parseClaudeResumeArgs(
+  args: readonly string[]
+): StructuredAgentResumeInvocation | null {
+  const folded = claudeOptions(args)
   if (folded.includes('--fork-session')) {
     // Forks avoid a second writer unless --session-id explicitly chooses the output conversation.
     return resumeInvocationFromOptions(folded, {

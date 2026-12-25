@@ -10,7 +10,7 @@ vi.mock('node:fs', async (importOriginal) => {
   return { ...original, readFileSync: vi.fn(original.readFileSync) }
 })
 
-const OUTBOX_FILENAME = 'mobile-push-unregister-outbox.json'
+const OUTBOX_FILENAME = 'mobile-push-gateway-deletes.json'
 
 function userDataDir(): string {
   return mkdtempSync(join(tmpdir(), 'orca-push-outbox-'))

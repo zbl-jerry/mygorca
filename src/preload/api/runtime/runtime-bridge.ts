@@ -16,21 +16,29 @@ import type { RuntimeRpcResponse } from '../../../shared/remote-runtime/rpc/runt
 import type { RuntimeEnvironmentSubscriptionHandle } from '../../runtime/runtime-environment-subscriptions'
 import type { PreloadApi } from '../../api-types'
 
+function requireLocalRuntime(args: { executionHost?: string }): void {
+  if (args.executionHost !== undefined && args.executionHost !== 'local') {
+    throw new Error('Use runtimeEnvironments for non-local desktop requests')
+  }
+}
+
 export const runtimeApi = {
   syncAgentStatus: (batch: RendererStatusPublication): Promise<RendererStatusAck> =>
     ipcRenderer.invoke('runtime:syncAgentStatus', batch),
   syncWindowGraph: (graph: RuntimeRendererSyncWindowGraph): Promise<RuntimeSyncWindowGraphResult> =>
     ipcRenderer.invoke('runtime:syncWindowGraph', graph),
   getStatus: (): Promise<RuntimeStatus> => ipcRenderer.invoke('runtime:getStatus'),
-  call: (args: {
-    method: string
-    params?: unknown
-    orchestration?: { contractVersion: number; requestId: string }
-  }): Promise<RuntimeRpcResponse<unknown>> => ipcRenderer.invoke('runtime:call', args),
+  call: async (
+    args: Parameters<PreloadApi['runtime']['call']>[0]
+  ): Promise<RuntimeRpcResponse<unknown>> => {
+    requireLocalRuntime(args)
+    return ipcRenderer.invoke('runtime:call', args)
+  },
   subscribe: async (
-    args: { method: string; params?: unknown },
+    args: Parameters<PreloadApi['runtime']['subscribe']>[0],
     callback: (response: RuntimeRpcResponse<unknown>) => void
   ): Promise<RuntimeEnvironmentSubscriptionHandle> => {
+    requireLocalRuntime(args)
     const subscriptionId = `desktop-${crypto.randomUUID()}`
     const channel = `runtime:subscription:${subscriptionId}`
     const listener = (_event: Electron.IpcRendererEvent, response: RuntimeRpcResponse<unknown>) =>

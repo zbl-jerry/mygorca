@@ -7,3 +7,14 @@ export function mobilePushTokenDigest(
 ): string {
   return createHash('sha256').update(`${input.platform}\0${input.token}`).digest('base64url')
 }
+
+/** Only hosts using the same gateway can suppress a duplicate push for this phone. */
+export function pushCoverageDigest(registration: {
+  tokenDigest?: string
+  gatewayOrigin?: string
+}): string | undefined {
+  const { tokenDigest, gatewayOrigin } = registration
+  return gatewayOrigin && tokenDigest
+    ? createHash('sha256').update(`${gatewayOrigin}\0${tokenDigest}`).digest('base64url')
+    : tokenDigest
+}

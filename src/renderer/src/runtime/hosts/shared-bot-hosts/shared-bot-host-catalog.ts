@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 // The agents shared with this Orca account, as main publishes them. Each is a host the app reaches by
 // its environment id, as a paired server (main signs in there with the share's key).
 import { useSyncExternalStore } from 'react'
@@ -277,7 +278,7 @@ export function agentHomeOwnerHostId(
 /** The one gate on every sharing entry: true only once this account's Orca Cloud answered its shares
  *  route, so an older cloud (or none, or a paired web window) never offers sharing that would fail. */
 export function readTeamSharingOffered(): boolean {
-  return sharing === true
+  return !selfHosted && sharing === true
 }
 
 export function useTeamSharingOffered(): boolean {

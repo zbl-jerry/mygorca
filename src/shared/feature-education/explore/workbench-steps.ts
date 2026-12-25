@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../self-hosted/feature-policy'
 // Match agents-orchestration-steps so Explore Orca renders both step sequences through the same rail/body.
 
 export type WorkbenchStepId = 'terminal' | 'editor' | 'browser'
@@ -35,5 +36,7 @@ export const WORKBENCH_STEPS: readonly WorkbenchStep[] = [
 ] as const
 
 export function getWorkbenchSteps(): readonly WorkbenchStep[] {
-  return WORKBENCH_STEPS
+  return isSelfHostedBuild()
+    ? WORKBENCH_STEPS.filter((step) => step.id !== 'browser')
+    : WORKBENCH_STEPS
 }

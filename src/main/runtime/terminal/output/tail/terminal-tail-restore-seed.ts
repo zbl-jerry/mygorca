@@ -1,11 +1,12 @@
 import { sliceTailAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
-import { normalizeTerminalChunk } from '../terminal-ansi-normalization'
+import { normalizeTerminalChunk, parseAnsiControlSequence } from '../terminal-ansi-normalization'
 import {
   EMPTY_TAIL_LINE_RING,
   EMPTY_TRANSCRIPT_LINE_RING,
   type TerminalLineRing
 } from './terminal-line-ring'
 import { appendNormalizedToTailBuffer } from './terminal-tail-buffer'
+import { MAX_TAIL_LINES } from './terminal-tail-limits'
 import { appendCompletedTerminalTranscript } from './terminal-tail-state'
 import type { RetainedTailRedrawCursor } from './terminal-tail-redraw-buffer'
 
@@ -93,6 +94,40 @@ export function applyRestoredTerminalTailSeedToTargets(
   return seedAttachedToPty
 }
 
+// SerializeAddon skips trailing blank rows and moves down and left before restoring column one.
+function restoreTrailingBlankRows(text: string): string {
+  // oxlint-disable-next-line no-control-regex -- final CUP, column one.
+  const cursor = /\x1b\[\d+;1H$/.exec(text)
+  if (!cursor) {
+    return text
+  }
+  let move: RegExpExecArray | undefined
+  // oxlint-disable-next-line no-control-regex -- the serializer's final CUD/CUB pair.
+  for (const match of text.matchAll(/\x1b\[([1-9]\d{0,3})B\x1b\[[1-9]\d*D/g)) {
+    move = match
+  }
+  if (!move || Number(move[1]) > MAX_TAIL_LINES) {
+    return text
+  }
+  // Only pen, mode and saved-cursor controls may intervene before the absolute cursor restore.
+  let index = move.index + move[0].length
+  while (index < cursor.index) {
+    const control = text[index] === '\x1b' ? parseAnsiControlSequence(text, index) : null
+    if (!control || control.endIndex >= cursor.index) {
+      return text
+    }
+    const allowed =
+      control.kind === 'csi'
+        ? 'mhlrH'.includes(control.final)
+        : text.startsWith('\x1b7', index) || text.startsWith('\x1b]8;', index)
+    if (!allowed) {
+      return text
+    }
+    index = control.endIndex + 1
+  }
+  return text.slice(0, move.index) + '\n'.repeat(Number(move[1]))
+}
+
 export function buildRestoredTerminalTailSeed(text: string): RestoredTerminalTailSeed | null {
   let bounded = text
   let sliced = false
@@ -105,9 +140,7 @@ export function buildRestoredTerminalTailSeed(text: string): RestoredTerminalTai
     }
     sliced = true
   }
-  // Why: the live-path pipeline, so seeded records equal what streaming the
-  // same bytes through onPtyData would have produced.
-  const normalized = normalizeTerminalChunk(bounded)
+  const normalized = normalizeTerminalChunk(restoreTrailingBlankRows(bounded))
   const tail = appendNormalizedToTailBuffer(
     EMPTY_TAIL_LINE_RING,
     '',

@@ -1,3 +1,4 @@
+import { bundledSkillAvailable } from '../../../shared/self-hosted/feature-policy'
 import { basename, dirname, join } from 'node:path'
 import type { DiscoveredSkill } from '../../../shared/skills/discovery/skills'
 import { BUNDLED_SKILL_SOURCES } from '../bundled-skill-install/bundled-skill-sources'
@@ -6,6 +7,17 @@ import {
   classifyBundledSkillPath
 } from '../bundled-skill-install/bundled-skill-classification'
 import { nativeBundledSkillFilesystem } from '../bundled-skill-install/bundled-skill-filesystem'
+
+export function isOmittedBundledSkill(name: string | null, markdown: string): boolean {
+  if (!name || bundledSkillAvailable({ name })) {
+    return false
+  }
+  return BUNDLED_SKILL_SOURCES.some(
+    (source) =>
+      (source.name === name || source.aliases?.includes(name)) &&
+      source.releasedDigests.includes(bundledSkillTextDigest(Buffer.from(markdown, 'utf8')))
+  )
+}
 
 /** Former generic names identify Orca only when their bytes match a shipped version. */
 export function bundledSkillDiscoveryName(

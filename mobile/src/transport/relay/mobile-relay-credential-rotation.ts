@@ -1,3 +1,5 @@
+import { selfHosted } from '../../distribution'
+import { requireBoundRelayRoute } from '../self-hosted-endpoint'
 import { randomSecureBytes } from '../../platform/random-secure-bytes'
 import type {
   DeviceResumeConfirmed,
@@ -48,7 +50,8 @@ export async function rotateMobileRelayCredential(args: {
   const { installed, relay } = await installRelayResumeCredential(
     args.client,
     pending,
-    bundle.current.hash
+    bundle.current.hash,
+    selfHosted ? (route) => requireBoundRelayRoute(route, bundle.relayIdentity) : undefined
   )
   const next = MobileRelayCredentialBundleSchema.parse({
     ...bundle,

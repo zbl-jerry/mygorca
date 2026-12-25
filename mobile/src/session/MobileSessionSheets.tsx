@@ -110,6 +110,10 @@ export const MobileSessionSheets = memo(function MobileSessionSheets({
         visible={showCreateTabDrawer}
         workspaceName={worktreeName}
         agentOptions={createTabAgentOptions}
+        claudeProfiles={controller.createTabClaudeProfiles}
+        onCreateClaudeChat={(claudeEnvProfileId) =>
+          void handleCreateTerminal('claude', { claudeEnvProfileId })
+        }
         surfaceChoice={createTabAgentSurfaceChoice}
         agentStatusRow={createTabAgentStatusRow}
         bot={controller.botNewTabActions}

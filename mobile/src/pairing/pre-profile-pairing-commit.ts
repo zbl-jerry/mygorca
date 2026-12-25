@@ -20,9 +20,12 @@ import {
   promotePairingJournalCredential,
   type writeMobileRelayCredentialBundle
 } from '../host-credentials/mobile-relay-credential-bundle'
-import type {
-  clearMobileRelayPairingJournal,
-  saveMobileRelayPairingJournal
+import {
+  discardSupersededRelayPairing,
+  finishRelayPairingPublication,
+  type updateMobileRelayPairingJournal,
+  type clearMobileRelayPairingJournal,
+  type saveMobileRelayPairingJournal
 } from './mobile-relay-pairing-journal-store'
 import type { PairingRelayLogger } from '../diagnostics/connection/pairing-relay-log'
 import type { recordHostDescriptorFromStatus } from '../host-descriptors/host-descriptor-recorder'
@@ -35,6 +38,7 @@ type PairingCommitDependencies = {
   activateDeviceKey: typeof activateHostDeviceKey
   savePairedHost: typeof savePairedHost
   saveJournal: typeof saveMobileRelayPairingJournal
+  updateJournal: typeof updateMobileRelayPairingJournal
   clearJournal: typeof clearMobileRelayPairingJournal
   writeCredentialBundle: typeof writeMobileRelayCredentialBundle
   recordDescriptorFromStatus: typeof recordHostDescriptorFromStatus
@@ -91,6 +95,12 @@ export async function commitDirectPairingResult(args: {
       })
   })
   assertPairingActive(args.isDisposed)
+  if (!args.journalId) {
+    await discardSupersededRelayPairing(args.hostId, args.offer.publicKeyB64, () =>
+      assertPairingActive(args.isDisposed)
+    )
+    assertPairingActive(args.isDisposed)
+  }
   await commitPairedHostWithDeviceKey({
     host: { ...directHost(args.offer, args.hostId, args.hostName, args.now), deviceToken },
     registeredKey,
@@ -146,7 +156,7 @@ export async function commitRelayPairingResult(args: {
     activateDeviceKey: args.dependencies.activateDeviceKey,
     savePairedHost: args.dependencies.savePairedHost
   })
-  await args.dependencies.clearJournal(updatedJournal.metadata.journalId)
+  await finishRelayPairingPublication(updatedJournal.metadata.journalId, args.dependencies)
   recordWinnerDescriptor(args.dependencies.recordDescriptorFromStatus, args.hostId, args.status)
   return { hostId: args.hostId }
 }

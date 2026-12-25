@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { createOrcaSessionId } from '../../../shared/agent-session/identity/orca-session-address'
+import { guardClaudeProfile } from './automation-claude-profile'
 import { automationCanonicalLaunchSetup } from '../../../shared/automations/launch/automation-canonical-launch-setup'
 import { automationLaunchInputs } from '../../../shared/automations/launch/automation-launch-choices'
 import type { Automation } from '../../../shared/automations/automation-definition'
@@ -72,6 +75,18 @@ async function launchChat(
     automationCanonicalLaunchSetup(automation)
   )
   const operationId = automationRunOperationId(run, 'fresh-launch')
+  const profiles = guardClaudeProfile(automation, gate)
+  let sessionId
+  try {
+    if (profiles?.automationRoute(automation.id)) {
+      sessionId = createOrcaSessionId(randomUUID)
+      await profiles.bindRun(automation.id, run.id, sessionId, true)
+    }
+  } catch {
+    throw new AutomationRunLaunchError(
+      'Confirm the Claude profile and route for this automation before running it.'
+    )
+  }
   gate.check()
   try {
     const result = await launchAgentOnHost(
@@ -83,7 +98,10 @@ async function launchChat(
           ? { sessionOptions: {}, chatOptions: views.chatSessionOptions }
           : {}),
         presentation: 'background',
-        prompt: { text: automation.prompt, delivery: 'submit' },
+        // A structured refusal can open a terminal. Only send after verifying the published chat.
+        ...(sessionId
+          ? { sessionId }
+          : { prompt: { text: automation.prompt, delivery: 'submit' as const } }),
         target:
           automation.workspaceMode === 'existing'
             ? { kind: 'existing', worktree: `id:${automation.workspaceId}` }
@@ -115,6 +133,23 @@ async function launchChat(
         signal: gate.signal
       }
     )
+    if (sessionId) {
+      if (result.outcome.kind !== 'structured' || result.outcome.sessionId !== sessionId) {
+        throw new AutomationRunLaunchError('The authorized Claude chat did not open.', published)
+      }
+      const sent = await reuseAutomationChat(
+        runtime,
+        {
+          ...request,
+          automation: { ...automation, workspaceId: result.worktreeId }
+        },
+        sessionId
+      )
+      if (!sent) {
+        throw new AutomationRunLaunchError('The authorized Claude chat is unavailable.', published)
+      }
+      return sent
+    }
     if (result.prompt?.outcome !== 'journaled' && result.prompt?.outcome !== 'handed-to-terminal') {
       throw new AutomationRunLaunchError(
         `${tuiAgentDisplayName(automation.agentId)} started, but Orca could not confirm this run's prompt. Open the run before trying again.`,
@@ -124,6 +159,9 @@ async function launchChat(
     return publishedLaunchTarget(runtime, result)
   } catch (error) {
     gate.check()
+    if (error instanceof AutomationRunLaunchError) {
+      throw error
+    }
     if (
       error instanceof Error &&
       ('code' in error

@@ -82,6 +82,7 @@ type Chat = {
   working: boolean
   workReads?: number
   operationRow?: unknown
+  afterSnapshot?: () => void
   turnEnded?: () => void
   failureDetail?: string | Error
 }
@@ -89,7 +90,11 @@ type Chat = {
 function observeAfterRestart(chat: Chat, sentByRun: boolean) {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: only the host reads the observer calls
   setStructuredAgentSessionHost({
-    automationRun: async () => chat.snapshot,
+    automationRun: async () => {
+      const snapshot = chat.snapshot
+      chat.afterSnapshot?.()
+      return snapshot
+    },
     queuedSendAnswer: async () => null,
     journalReads: async () => ({
       requestFailure: async () => {
@@ -220,6 +225,34 @@ it('keeps a launched Chat run on its receipt: a failed or expired one stays disp
     expect(settled.status).toBe('dispatch_failed')
     expect(settled.error).toMatch(/could not confirm this run's prompt/)
   }
+})
+
+it('rereads a launched chat when the turn completes during the initial snapshot', async () => {
+  const messageId = 'accepted-prompt'
+  const complete = chatWith(messageId, 'success')
+  const chat: Chat = {
+    snapshot: { ...complete, items: [] },
+    working: false,
+    operationRow: {
+      outcome: {
+        status: 'succeeded',
+        launch: {
+          worktreeId: 'ws-1',
+          receipt: { mode: 'structured', preferred: 'structured', reason: '', detail: '' },
+          outcome: { kind: 'structured', sessionId: 'chat-1', handle: 'chat-1' },
+          prompt: { outcome: 'journaled', delivery: 'submit', messageId }
+        }
+      }
+    },
+    afterSnapshot: () => {
+      chat.afterSnapshot = undefined
+      chat.snapshot = complete
+      chat.turnEnded?.()
+    }
+  }
+  const result = await observeAfterRestart(chat, false)
+  expect(result.status).toBe('completed')
+  expect(result.outputSnapshot?.content.trim()).toBe('Report sent.')
 })
 
 it("keeps a failed turn's provider words behind the run's Details unless its Output already has them", async () => {

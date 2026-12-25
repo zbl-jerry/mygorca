@@ -1,3 +1,5 @@
+import { canCheckForAppUpdates } from '../src/app-update/app-update-runtime'
+import { selfHosted } from '../src/distribution'
 import { useRef, useState } from 'react'
 import { Linking, Platform } from 'react-native'
 import { useRouter } from 'expo-router'
@@ -29,6 +31,9 @@ export default function NativeAboutRoute() {
       openExternal={(url) => Linking.openURL(url)}
       versionLabel={getVersionLabel()}
       onVersionPress={() => {
+        if (selfHosted) {
+          return
+        }
         versionTaps.current += 1
         if (versionTaps.current >= CRASH_TEST_TAPS) {
           versionTaps.current = 0
@@ -36,7 +41,7 @@ export default function NativeAboutRoute() {
         }
       }}
     >
-      <SettingsAppUpdateSection />
+      {(!selfHosted || canCheckForAppUpdates) && <SettingsAppUpdateSection />}
       <MobileCrashTestSheet visible={crashTest} onClose={() => setCrashTest(false)} />
     </AboutScreen>
   )

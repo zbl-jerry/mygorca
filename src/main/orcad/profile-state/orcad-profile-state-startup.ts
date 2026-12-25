@@ -1,3 +1,4 @@
+import { setNetworkProxySettingsSource } from '../../network/network-proxy-settings-source'
 import { createProfileStateStoreForStartup } from '../../persistence/profile-state/startup/profile-state-startup-authority'
 import type { ProfileStateStoreFactoryResult } from '../../persistence/profile-state/startup/profile-state-store-factory'
 import { ensureActiveOrcaProfile } from '../../orca-profiles/profile-index-store'
@@ -90,6 +91,9 @@ export async function createOrcadProfileStateStartup(
     migrated: result.migrated
   }
   try {
+    if (process.env.ORCA_SELF_HOSTED === '1') {
+      setNetworkProxySettingsSource(() => result.store.getSettings())
+    }
     await initializeTeamCapabilities(userDataPath, profile.profile, result.store)
     // Before any scan, sweep or restore reads a project's drive: only a known WSL letter is gated.
     await classifyProjectDrives(result.store)

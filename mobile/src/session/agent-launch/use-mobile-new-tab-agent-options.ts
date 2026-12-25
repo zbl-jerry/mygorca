@@ -13,6 +13,7 @@ import {
   type MobileDetectedAgents
 } from './mobile-agent-launch-queries'
 import { useMobileNewTabChatAvailability } from './mobile-workspace-chat-availability-query'
+import { mobileClaudeProfileChoices } from './mobile-new-tab-settings-operations'
 import { newTabAgentOptionsFrom } from './mobile-new-tab-agent-loader'
 import type { MobileNewTabAgentOption } from './mobile-new-tab-agent-options'
 import type { MobileNewTabAgentLoadState } from './mobile-agent-load-state'
@@ -57,6 +58,7 @@ export function useMobileNewTabAgentOptions(args: {
 }): {
   loadState: MobileNewTabAgentLoadState
   options: MobileNewTabAgentOption[]
+  claudeProfiles: { id: string; name: string }[]
   surfaceChoice: NewTabAgentSurfaceChoice | null
 } {
   const { client, connState, hostId, open } = args
@@ -260,5 +262,23 @@ export function useMobileNewTabAgentOptions(args: {
   )
   const waitingForAvailability =
     loadState === 'loaded' && options.length === 0 && waitingForChatAvailability
-  return { loadState: waitingForAvailability ? 'loading' : loadState, options, surfaceChoice }
+  // A relay's settings.get belongs to the paired desktop, not the executing server.
+  const claudeProfiles = useMemo(
+    () =>
+      connected &&
+      structuredHost &&
+      target.exec === 'local' &&
+      !client.requestRoute?.(undefined).intermediary &&
+      surfaces?.selected !== 'terminal' &&
+      options.some((option) => option.agent === 'claude' && !option.cliOnly)
+        ? mobileClaudeProfileChoices(settings.data?.settings)
+        : [],
+    [client, connected, structuredHost, target.exec, surfaces, options, settings.data]
+  )
+  return {
+    loadState: waitingForAvailability ? 'loading' : loadState,
+    options,
+    surfaceChoice,
+    claudeProfiles
+  }
 }

@@ -10,6 +10,14 @@ import { stripPlaintextTokensForDisk } from './device-token-hash'
 import { isMissingFileError, quarantineCorruptRegistry } from './device-registry-corruption'
 import { readDeviceRegistryFile, type DeviceRegistryFileRead } from './device-registry-file-read'
 
+// Older hosts send any pushRegistration to their current gateway, even after a rollback.
+function deviceForDisk(device: DeviceEntry) {
+  const { pushRegistration, ...rest } = device
+  return pushRegistration?.gatewayOrigin
+    ? { ...rest, gatewayPushRegistration: pushRegistration }
+    : device
+}
+
 // Phones recheck auth on every frame and request; one stat a second bounds a disk revoke's lag.
 const EXTERNAL_EDIT_CHECK_INTERVAL_MS = 1000
 // Another writer landed between our read and rename: re-read and re-merge, a few times at most.
@@ -138,12 +146,12 @@ export class DeviceRegistryWriter {
         options.onPublished?.(prepared.persisted)
       }
       if (options.durable) {
-        writeDurableSecureJsonFile(this.registryPath, prepared.persisted, {
+        writeDurableSecureJsonFile(this.registryPath, prepared.persisted.map(deviceForDisk), {
           shouldPublish,
           onPublished
         })
       } else {
-        writeSecureJsonFile(this.registryPath, prepared.persisted, {
+        writeSecureJsonFile(this.registryPath, prepared.persisted.map(deviceForDisk), {
           durable: 'compatible',
           shouldPublish,
           onPublished
@@ -184,25 +192,29 @@ export class DeviceRegistryWriter {
         continue
       }
       const result: { outcome: 'published' | 'stale' | 'conflict' } = { outcome: 'conflict' }
-      await writeSecureFileAsync(this.registryPath, JSON.stringify(prepared.persisted, null, 2), {
-        durable: 'compatible',
-        shouldPublish: () => {
-          if (!options.isValid()) {
-            result.outcome = 'stale'
-            return false
+      await writeSecureFileAsync(
+        this.registryPath,
+        JSON.stringify(prepared.persisted.map(deviceForDisk), null, 2),
+        {
+          durable: 'compatible',
+          shouldPublish: () => {
+            if (!options.isValid()) {
+              result.outcome = 'stale'
+              return false
+            }
+            if (readRawRegistry(this.registryPath) !== prepared.snapshot) {
+              result.outcome = 'conflict'
+              return false
+            }
+            return true
+          },
+          onPublished: () => {
+            result.outcome = 'published'
+            this.readStamp = null
+            options.onPublished(prepared.persisted)
           }
-          if (readRawRegistry(this.registryPath) !== prepared.snapshot) {
-            result.outcome = 'conflict'
-            return false
-          }
-          return true
-        },
-        onPublished: () => {
-          result.outcome = 'published'
-          this.readStamp = null
-          options.onPublished(prepared.persisted)
         }
-      })
+      )
       if (result.outcome === 'published' || result.outcome === 'stale') {
         return result.outcome
       }

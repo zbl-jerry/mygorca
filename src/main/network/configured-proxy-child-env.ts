@@ -1,10 +1,11 @@
+import { applyHostProxy } from './execution-host-proxy'
 import {
   buildConfiguredProxyEnv,
   getProxyBypassRulesFromEnvironment,
   normalizeNoProxyRules,
   PROXY_ENV_KEYS
 } from '../../shared/network/network-proxy'
-import { readNetworkProxySettings } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
+import { readNetworkProxySettings } from './network-proxy-settings-source'
 
 export const GO_NET_HTTP_UNSUPPORTED_PROXY_PROTOCOLS = new Set(['socks:', 'socks4:'])
 const PROXY_URL_KEYS = new Set(PROXY_ENV_KEYS.map((key) => key.toLowerCase()))
@@ -99,6 +100,11 @@ export function withConfiguredProxyEnv(
   settings = readNetworkProxySettings(),
   platform: NodeJS.Platform = process.platform
 ): NodeJS.ProcessEnv | undefined {
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    const child = { ...(env ?? process.env) }
+    applyHostProxy(child, settings)
+    return child
+  }
   const proxyEnv = buildConfiguredProxyEnv(settings)
   const proxyUrl = proxyEnv.HTTPS_PROXY
   if (!proxyUrl || GO_NET_HTTP_UNSUPPORTED_PROXY_PROTOCOLS.has(new URL(proxyUrl).protocol)) {

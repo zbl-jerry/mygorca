@@ -75,18 +75,38 @@ export async function attachOrcadRuntimeServices(args: {
     getSettings: () => store.getSettings()
   })
   // Agents here set Google up through a paired desktop's browser or this host's engine; their key and secret stay here.
-  const { installGoogleSetupHostWatch } = await import('../../google/google-setup-host-watch')
-  const { runtimeBrowserEngineWorktreeIdForTab } =
-    await import('../../runtime/browser/installation/runtime-browser-commands-factory')
-  const { onRuntimeBrowserEngineTabsChanged } =
-    await import('../../runtime/browser/installation/runtime-browser-engine-tab-events')
-  registerCleanup(
-    installGoogleSetupHostWatch(runtime, {
-      getWorktreeIdForTab: runtimeBrowserEngineWorktreeIdForTab,
-      onTabsChanged: onRuntimeBrowserEngineTabsChanged,
-      engineDownloadsDir: () => getAppEnvironment().getPath('downloads')
-    })
-  )
+  if (process.env.ORCA_SELF_HOSTED !== '1') {
+    const { installGoogleSetupHostWatch } = await import('../../google/google-setup-host-watch')
+    const { runtimeBrowserEngineWorktreeIdForTab } =
+      await import('../../runtime/browser/installation/runtime-browser-commands-factory')
+    const { onRuntimeBrowserEngineTabsChanged } =
+      await import('../../runtime/browser/installation/runtime-browser-engine-tab-events')
+    registerCleanup(
+      installGoogleSetupHostWatch(runtime, {
+        getWorktreeIdForTab: runtimeBrowserEngineWorktreeIdForTab,
+        onTabsChanged: onRuntimeBrowserEngineTabsChanged,
+        engineDownloadsDir: () => getAppEnvironment().getPath('downloads')
+      })
+    )
+  } else {
+    // Reclaim JSC/bmalloc pages after startup and initial client hydration bursts.
+    const bunGlobal = globalThis as { Bun?: { gc?: (sync?: boolean) => void } }
+    if (typeof bunGlobal.Bun?.gc === 'function') {
+      const trim = () => {
+        try {
+          bunGlobal.Bun?.gc?.(true)
+        } catch {}
+      }
+      const startupTimer = setTimeout(trim, 12_000)
+      startupTimer.unref?.()
+      const settleTimer = setTimeout(trim, 35_000)
+      settleTimer.unref?.()
+      registerCleanup(() => {
+        clearTimeout(startupTimer)
+        clearTimeout(settleTimer)
+      })
+    }
+  }
   // A headless host dials its own paired servers; one removed by `orca environment rm` must stop.
   const { watchRemovedRuntimeEnvironmentTransports } =
     await import('../../ipc/runtime-environments/catalog/runtime-environment-removed-transports')
@@ -110,6 +130,9 @@ export async function startOrcadHostSearchAndModels(
   })
   getAppEnvironment().onWillQuit(() => sessionSearch?.dispose())
 
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    return sessionSearch
+  }
   const { startAgentStateRulesLiveUpdates } =
     await import('../../runtime/agent-state-rules/agent-state-rules-live-update')
   startAgentStateRulesLiveUpdates(store, (rules) =>

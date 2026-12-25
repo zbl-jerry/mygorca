@@ -8,6 +8,9 @@ import { useMountedRef } from '@/hooks/useMountedRef'
 import { Button } from '../../ui/button'
 import { Label } from '../../ui/label'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
+import { selfHosted } from '@/lib/self-hosted'
+import { ClaudeProfilesSection } from './ClaudeProfilesSection'
+import { ExternalToolsSection } from './ExternalToolsSection'
 import { AdvancedNetworkSettingsSection } from './network/AdvancedNetworkSettingsSection'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { Switch } from '@/components/ui/switch'
@@ -24,7 +27,22 @@ type AdvancedPaneProps = {
   updateSettings: (updates: Partial<GlobalSettings>) => void
 }
 
-export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): React.JSX.Element {
+export function AdvancedPane(props: AdvancedPaneProps): React.JSX.Element {
+  if (selfHosted && isWebClientLocation()) {
+    return (
+      <div className="space-y-10">
+        <SettingsGroup title="Host proxy">
+          <AdvancedNetworkSettingsSection {...props} />
+        </SettingsGroup>
+        <ClaudeProfilesSection />
+        <ExternalToolsSection />
+      </div>
+    )
+  }
+  return <DesktopAdvancedPane {...props} />
+}
+
+function DesktopAdvancedPane({ settings, updateSettings }: AdvancedPaneProps): React.JSX.Element {
   const t = useTranslate()
   const searchQuery = useAppStoreKey('settingsSearchQuery')
   const authStatus = useAppStoreKey('orcaProfileAuthStatus')

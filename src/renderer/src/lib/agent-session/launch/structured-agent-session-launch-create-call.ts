@@ -11,6 +11,7 @@ import {
 } from '../../../../../shared/agent-session/failures/agent-session-definitive-refusal'
 import { readAgentSessionRefusalReference } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import { readAgentSessionErrorRefusal } from '../../../../../shared/agent-session/failures/agent-session-write-failure'
+import { readClaudeEnvProfiles } from '@/runtime/native-chat/host-capabilities/claude-env-profiles'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
 import { useAppStore } from '@/store/index'
 import { isAgentCliUpdateAgent } from '../../../../../shared/agent-launch/installation/agent-cli-update'
@@ -159,6 +160,20 @@ export async function launchStructuredAgentSession(
     onHostSeed?.(hostSeed)
   }
   await requireHostPermission(intent)
+  if (intent.params.claudeEnvProfileId) {
+    const profiles = await readClaudeEnvProfiles(intent.target)
+    if (!profiles.some((profile) => profile.id === intent.params.claudeEnvProfileId)) {
+      const message = 'The selected Claude profile is unavailable on this host.'
+      if (priorCreateOutcomeUnknown) {
+        throw new StructuredAgentSessionCreateUnknownOutcomeError(
+          message,
+          'agent_session_operation_unknown'
+        )
+      }
+      abandonStructuredAgentSessionLaunchIntent(intent)
+      throw new StructuredAgentSessionCreateRefusalError(message)
+    }
+  }
   if (!intent.createPrepared) {
     let supported = false
     let takesExplicitOptions = false

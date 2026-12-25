@@ -1,3 +1,4 @@
+import { prepareClaudeReservation } from '../../../runtime/session-tabs/chat/structured-session-claude-profile'
 import { launchAccountFencedError } from '../providers/structured-agent-session-adapter-errors'
 import { readForkMarker, withForkMarker } from '../publication/history/agent-session-fork-marker'
 import {
@@ -159,8 +160,9 @@ export async function performAttach(
     let replayed = false
     try {
       const reserved = await withAgentSessionCreatePhase('reserve_owner', input.recordPhase, () =>
-        lock.commit(() =>
-          store.reserveOwner(
+        lock.commit(async () => {
+          await prepareClaudeReservation(store, params)
+          return store.reserveOwner(
             reserveRequestFor({
               sessionId,
               params,
@@ -171,7 +173,7 @@ export async function performAttach(
               models: input.models
             })
           )
-        )
+        })
       )
       record = reserved.record
       replayed = reserved.disposition === 'replayed'

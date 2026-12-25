@@ -49,6 +49,23 @@ const DESKTOP_BOOKKEEPING_METHODS: ReadonlySet<string> = new Set([
 // Exempt messages are small; a bigger one is treated as use rather than parsed twice.
 const EXEMPT_MESSAGE_MAX_CHARS = 16 * 1024
 
+export function isIdleExemptSocketMessage(
+  socket: CapabilityHolder,
+  plaintext: string,
+  streamingMethods: ReadonlySet<string>
+): boolean {
+  const mygo = process.env.ORCA_SELF_HOSTED === '1' && process.env.MYGORCA_CONTROL === '1'
+  if (!mygo) {
+    if (isIdlePassiveSocket(socket)) {
+      return true
+    }
+    if (!isIdlePassiveControlSocket(socket)) {
+      return false
+    }
+  }
+  return isIdleExemptControlMessage(plaintext, (method) => streamingMethods.has(method), mygo)
+}
+
 /**
  * Whether a passive socket's message is not use: the bookkeeping above, requests the desktop
  * tagged background, and every streaming method but a person's browser view (a subscription would
@@ -56,7 +73,8 @@ const EXEMPT_MESSAGE_MAX_CHARS = 16 * 1024
  */
 export function isIdleExemptControlMessage(
   plaintext: string,
-  isStreamingMethod: (method: string) => boolean
+  isStreamingMethod: (method: string) => boolean,
+  mygo = false
 ): boolean {
   if (plaintext.length > EXEMPT_MESSAGE_MAX_CHARS) {
     return false
@@ -73,6 +91,13 @@ export function isIdleExemptControlMessage(
   const { method } = request
   if (typeof method !== 'string') {
     return false
+  }
+  // MyGo keeps both views subscribed for the window lifetime. Never trust client idle hints for updates.
+  if (mygo) {
+    return (
+      (method === 'layout.subscribe' || method === 'runtime.clientEvents.subscribe') &&
+      isStreamingMethod(method)
+    )
   }
   // The desktop tagged it background traffic (a poll); a user's own requests carry no tag.
   return (

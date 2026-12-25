@@ -17,6 +17,7 @@ import {
   ORCA_SCRUB_SAFE_LAUNCH_ENV,
   ORCA_SCRUB_SAFE_PANE_ENV
 } from '../../../../shared/agent-hook-listener/transport/agent-hook-scrub-safe-env'
+import { PROXY_ENVIRONMENT_KEYS } from '../../../../shared/network/network-proxy'
 import { ORCA_STRUCTURED_SESSION_ENV } from '../../../../shared/agent-launch/environment/structured-session-marker'
 import { withCliRuntimeOnPath } from '../../../../shared/shell/command-resolution/node-cli-command-resolution'
 import { withCliRuntimeOnPathAsync } from '../../../../shared/shell/command-resolution/node-cli-command-async-resolution'
@@ -44,6 +45,18 @@ export const STRUCTURED_CHILD_ENV_TO_DELETE: readonly string[] = [
   ORCA_SCRUB_SAFE_LAUNCH_ENV,
   ...AGENT_HOOK_RUNTIME_ENV_KEYS
 ]
+
+export function structuredChildEnvToDelete(part: {
+  env: Record<string, string>
+  inheritedEnvToDelete: readonly string[]
+}): string[] {
+  const keys = [...STRUCTURED_CHILD_ENV_TO_DELETE, ...part.inheritedEnvToDelete]
+  // A later project or process merge must not restore proxy aliases the host left out.
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    keys.push(...PROXY_ENVIRONMENT_KEYS.filter((key) => !Object.hasOwn(part.env, key)))
+  }
+  return keys
+}
 
 export type SealedStructuredSessionChild = {
   env: Record<string, string>

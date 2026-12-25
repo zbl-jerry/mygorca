@@ -137,13 +137,15 @@ function advanceRedirect(
 export async function fetchWithNodeEnvProxy(
   input: string | URL,
   init?: RequestInit,
-  env: Record<string, string | undefined> = process.env,
+  env: Record<string, string | undefined> | ((target: URL) => Record<string, string>) = process.env,
   beforeSend?: () => void
 ): Promise<Response> {
-  if (!hasEnvProxy(env)) {
+  const initialEnv = typeof env === 'function' ? env(new URL(input)) : env
+  // A dynamic route can require a proxy after an entirely direct first hop.
+  if (typeof env !== 'function' && !hasEnvProxy(initialEnv)) {
     return directFetchWithOsTrust(input, init, beforeSend)
   }
-  const initialResolved = resolveHttpProxy(input, env)
+  const initialResolved = resolveHttpProxy(input, initialEnv)
   const redirectMode = init?.redirect ?? 'follow'
   if (!initialResolved && redirectMode !== 'follow') {
     return directFetchWithOsTrust(input, init, beforeSend)
@@ -219,7 +221,7 @@ export async function fetchWithNodeEnvProxy(
       location,
       isStreamBody
     ))
-    resolved = resolveHttpProxy(currentUrl, env)
+    resolved = resolveHttpProxy(currentUrl, typeof env === 'function' ? env(currentUrl) : env)
     redirects = 1
   } else {
     const request = init ? new Request(input, { ...init, signal: undefined }) : new Request(input)
@@ -292,6 +294,6 @@ export async function fetchWithNodeEnvProxy(
       location!,
       false
     ))
-    resolved = resolveHttpProxy(currentUrl, env)
+    resolved = resolveHttpProxy(currentUrl, typeof env === 'function' ? env(currentUrl) : env)
   }
 }

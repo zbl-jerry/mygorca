@@ -1,3 +1,4 @@
+import { pushConfigured } from '../../distribution'
 import { useEffect, useRef, useState } from 'react'
 import { loadHostCatalog } from '../../host-catalog/host-store'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -23,6 +24,9 @@ export function useRemotePushCapableHosts(): RemotePushHostSupport {
   const probesRef = useRef(new Map<string, { client: RpcClient; stop: () => void }>())
 
   useEffect(() => {
+    if (!pushConfigured) {
+      return
+    }
     let cancelled = false
     void loadHostCatalog()
       .then((hosts) => {

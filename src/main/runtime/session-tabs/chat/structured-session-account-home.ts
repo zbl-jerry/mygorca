@@ -102,7 +102,7 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
       '',
       beforeFirstTurn ? 'catalog' : purpose
     )
-    const launchEnv = this.structuredAgentLaunchEnv(provider, this.requireStore().getSettings())
+    const launchEnv = this.accountHomeEnv(provider)
     return (await read?.({ launchEnv, location })) ?? null
   }
 
@@ -151,7 +151,7 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
       provider === 'codex' && location.wslDistro === null
         ? normalizeCodexRuntimeSelection(this.requireStore().getSettings()).host
         : undefined
-    const launchEnv = this.structuredAgentLaunchEnv(provider, this.requireStore().getSettings())
+    const launchEnv = this.accountHomeEnv(provider)
     const home = (await prepare?.({ launchEnv, location })) ?? null
     if (named) {
       return named.prepared(home)
@@ -314,7 +314,7 @@ export abstract class OrcaRuntimeWithStructuredSessionAccountHome extends OrcaRu
     }
     // Read and catalog lookups still await the initial host account push (null = no agent prep).
     await this.accounts.prepareHostAgentLaunch(purpose === 'launch' ? agent : null)
-    const launchEnv = this.structuredAgentLaunchEnv(agent, this.requireStore().getSettings())
+    const launchEnv = this.accountHomeEnv(agent)
     return resolveAccountHome(
       { launchEnv, location: scope?.location ?? null },
       scope?.permissionMode

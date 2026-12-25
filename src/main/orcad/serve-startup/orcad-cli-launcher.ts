@@ -10,6 +10,7 @@ import { nodeFileContentsEqual } from '../../../shared/file-content/node-file-co
 import { buildUnixCliLauncher } from '../../cli/launchers/cli-dev-launcher'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
 import { isBunAotExecutable } from '../../../shared/runtime/bun-compiled-executable'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import {
   isBunCompiledExecutable,
   resolveOrcadInstallRoot,
@@ -48,8 +49,18 @@ export async function prepareOrcadCliLauncher(): Promise<void> {
     aotRuntime ? 'bun-aot' : isBunCompiledExecutable() ? 'bun-compiled' : 'node'
   )
   await mkdir(binDir, { recursive: true })
-  // Older clients type the Linux desktop `orca-ide claude-teams` into server terminals.
-  const names = process.platform === 'linux' ? ['orca', 'orca-ide'] : ['orca']
+  const selfHosted = isSelfHostedBuild()
+  // Self-hosted builds expose only `mygorca` so they never collide with an installed official `orca`.
+  const names = selfHosted
+    ? ['mygorca']
+    : process.platform === 'linux'
+      ? ['orca', 'orca-ide']
+      : ['orca']
+  if (selfHosted) {
+    for (const stale of ['orca', 'orca-ide']) {
+      await rm(join(binDir, stale), { force: true }).catch(() => {})
+    }
+  }
   for (const name of names) {
     const path = join(binDir, name)
     const current = await readFile(path, 'utf8').catch(() => null)
@@ -58,7 +69,7 @@ export async function prepareOrcadCliLauncher(): Promise<void> {
     }
     await chmod(path, 0o700)
   }
-  launcherPath = join(binDir, 'orca')
+  launcherPath = join(binDir, selfHosted ? 'mygorca' : 'orca')
 }
 
 export function buildWindowsCliLauncherConfig(
@@ -87,9 +98,10 @@ async function prepareWindowsLauncher(
   if (!existsSync(source)) {
     return null
   }
-  const path = join(binDir, 'orca.exe')
+  const exeName = isSelfHostedBuild() ? 'mygorca.exe' : 'orca.exe'
+  const path = join(binDir, exeName)
   await mkdir(binDir, { recursive: true })
-  await removeRetiredLaunchers(binDir)
+  await removeRetiredLaunchers(binDir, exeName)
   const binary = await readFile(source)
   if (!(await nodeFileContentsEqual(path, binary).catch(() => false))) {
     try {
@@ -113,11 +125,11 @@ async function prepareWindowsLauncher(
   return path
 }
 
-async function removeRetiredLaunchers(binDir: string): Promise<void> {
+async function removeRetiredLaunchers(binDir: string, exeName: string): Promise<void> {
   const names = await readdir(binDir).catch(() => [])
   await Promise.all(
     names
-      .filter((name) => name.startsWith('orca.exe.') && name.endsWith(RETIRED_LAUNCHER_SUFFIX))
+      .filter((name) => name.startsWith(`${exeName}.`) && name.endsWith(RETIRED_LAUNCHER_SUFFIX))
       // Running retired images remain until a later cleanup.
       .map((name) => rm(join(binDir, name), { force: true }).catch(() => {}))
   )

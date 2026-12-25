@@ -1,3 +1,4 @@
+import { bundledSkillAvailable } from '../../../shared/self-hosted/feature-policy'
 import type {
   BundledSkillInstallResult,
   BundledSkillPlan
@@ -18,7 +19,7 @@ function withDefaults(input: BundledSkillServiceInput): BundledSkillExecuteInput
   return {
     ...input,
     filesystem: input.filesystem ?? nativeBundledSkillFilesystem,
-    sources: input.sources ?? BUNDLED_SKILL_SOURCES
+    sources: (input.sources ?? BUNDLED_SKILL_SOURCES).filter(bundledSkillAvailable)
   }
 }
 

@@ -5,7 +5,8 @@ import type { MobileRelayPairingProvider } from './runtime-rpc-pairing-types'
 /** Relay pairing calls answer only for the socket that asked, so a phone can confirm only its own credential. */
 export function socketPairingRpcContext(
   provider: MobileRelayPairingProvider | null,
-  socket: AuthenticatedMobileSocket | undefined
+  socket: AuthenticatedMobileSocket | undefined,
+  retireRelaySelf?: () => boolean
 ): PairingRpcContext | undefined {
   if (!provider || !socket) {
     return undefined
@@ -16,6 +17,7 @@ export function socketPairingRpcContext(
     transport: socket.transport
   })
   return {
+    retireRelaySelf,
     getEndpoints: (params) => provider.getEndpoints(context(), params),
     provisionRelay: (params) => provider.provisionRelay(context(), params)
   }

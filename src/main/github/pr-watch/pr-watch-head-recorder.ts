@@ -1,4 +1,4 @@
-import type { PREventDeliveryTrigger } from './pr-event-delivery'
+import type { PREventDeliveryTrigger } from './pr-event-delivery-trigger'
 import type { PRWatchServiceDeps } from './pr-watch-types'
 
 export function createPRWatchHeadRecorder(

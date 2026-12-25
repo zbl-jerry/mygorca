@@ -1,3 +1,4 @@
+import { hasMygo } from '@/web/preload-api/mygo'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
@@ -43,6 +44,14 @@ export function MobileSettingsPane({
     useAppStoreKey('orcaProfileAuthStatus', canPhonesSignInToOpen) &&
     remoteEnvironmentId === null &&
     !isPairedWebClientWindow()
+
+  if (hasMygo()) {
+    return (
+      <SettingsGroup>
+        <MobilePane />
+      </SettingsGroup>
+    )
+  }
 
   return (
     <div className="space-y-10">

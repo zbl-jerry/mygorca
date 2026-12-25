@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { Suspense, useState } from 'react'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
 import { useAppStore } from '@/store/index'
@@ -62,6 +63,19 @@ export function renderAdvancedSettingsSection(
   const { model, navigation, view } = context
   const serverName = getSettingsHostServerName(model, t)
   const title = t('auto.components.settings.Settings.1c87f8d024', 'Advanced')
+  if (!model.showDesktopOnlySettings && selfHosted) {
+    return (
+      <SettingsSection
+        id="advanced"
+        title={title}
+        searchEntries={navigation.getSectionSearchEntries('advanced')}
+      >
+        {view.isSectionMounted('advanced') && (
+          <AdvancedPane settings={model.settings} updateSettings={model.updateSettings} />
+        )}
+      </SettingsSection>
+    )
+  }
   return model.showDesktopOnlySettings ? (
     <SettingsSection
       id="advanced"

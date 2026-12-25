@@ -1,5 +1,5 @@
+import { RuntimeRpcDesktopRelayOffers } from './runtime-rpc-desktop-relay-offers'
 import type { MobilePairingConnectionMode } from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
-import { withTestRelayInvite } from './pairing/runtime-relay-test-invite'
 import { NETWORK_EXPOSURE_FAILED_GUIDANCE } from './pairing/network/network-exposure-guidance'
 import { createOwnerPairingAdminContext } from './pairing/pairing-offer-requests'
 import {
@@ -22,8 +22,6 @@ import type { AuthenticatedMobileSocket } from '../mobile/mobile-socket-wiring'
 import type { AccountPhone, DeviceEntry } from './pairing/device-entry'
 import type { RuntimePairingReach } from '../../../../shared/remote-runtime/pairing/runtime-pairing-reach'
 import type { PairingAdminRpcContext, RpcContext } from '../core'
-import { RuntimeRpcBotShareOffers } from './runtime-rpc-bot-share-offers'
-import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
 import {
   DEVICE_REGISTRY_UNAVAILABLE_GUIDANCE,
   RELAY_PAIRING_REQUEST_SUPERSEDED,
@@ -33,10 +31,7 @@ import {
   type PairingOfferUnavailable
 } from './runtime-rpc-pairing-types'
 
-// How long an automatic mint waits for an on-demand Relay install before reporting it missing.
-const RELAY_PROVIDER_INSTALL_WAIT_MS = 15_000
-
-export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
+export class RuntimeRpcMobilePairing extends RuntimeRpcDesktopRelayOffers {
   protected override ownerPairingAdmin(): PairingAdminRpcContext {
     return createOwnerPairingAdminContext({
       server: this,
@@ -288,21 +283,6 @@ export class RuntimeRpcMobilePairing extends RuntimeRpcBotShareOffers {
       console.error('[runtime] Failed to persist the pairing connection mode:', error)
       return false
     }
-  }
-
-  /** Test-only, dev builds (runtime-relay-endpoint.ts): a paired-desktop offer with a Relay invite. */
-  withTestRelayInvite<T extends { pairingUrl: string; deviceId: string }>(offer: T) {
-    return withTestRelayInvite(offer, {
-      provider: async () => {
-        const install = this.mobileRelayPairingProviderInstaller
-        if (!this.mobileRelayPairingProvider && install) {
-          await withTimeout(install(), RELAY_PROVIDER_INSTALL_WAIT_MS, undefined)
-        }
-        return this.mobileRelayPairingProvider
-      },
-      bind: (deviceId, binding) => this.setRelayDeviceBinding(deviceId, binding),
-      retain: (deviceId, binding) => this.queueOrRetainRelayDeviceRevoke(deviceId, binding)
-    })
   }
 
   protected relayPairingRequestSuperseded(): PairingOfferUnavailable {

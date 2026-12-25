@@ -17,9 +17,15 @@ export const PairingCreateOfferParamsSchema = lazyZodSchema(() =>
       callerTerminalHandle: z.string().min(1).max(256).optional()
     })
     .strict()
-    .refine((params) => params.scope === 'mobile' || params.relay !== true, {
-      message: 'relay applies only to mobile pairing'
-    })
+    .refine(
+      (params) =>
+        params.scope === 'mobile' ||
+        !params.relay ||
+        (!params.grantDesktopControl && !params.address),
+      {
+        message: 'Runtime Relay pairing cannot include a direct address or desktop control'
+      }
+    )
     .refine((params) => params.scope === 'runtime' || params.grantDesktopControl !== true, {
       message: 'desktop control can be granted only to a runtime client'
     })

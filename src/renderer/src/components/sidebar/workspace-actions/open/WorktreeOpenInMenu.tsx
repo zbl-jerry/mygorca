@@ -20,6 +20,7 @@ import { OpenInApplicationIcon } from '@/lib/files/os-open/open-in-app-catalog'
 import { getExternalEditorOpenCapability } from '@/lib/files/os-open/external-editor-open-capability'
 import {
   getWorkspaceEditorSshHost,
+  mygoWorkspaceOwnerMismatch,
   type WorkspaceEditorSshHost
 } from '@/components/file-actions/workspace-editor-ssh-target'
 import type { WorkspaceOwnerRef } from '@/lib/workspace/ownership/resolve-owner'
@@ -145,6 +146,12 @@ export async function openWorktreePath(args: {
   command?: string
   subject?: 'workspace' | 'path'
 }): Promise<void> {
+  if (
+    mygoWorkspaceOwnerMismatch(useAppStore.getState(), args.workspace, args.runtimeEnvironmentId)
+  ) {
+    showLocalPathOpenBlockedToast()
+    return
+  }
   const owner = getLocalPathOpenOwnerForRoute({
     connectionId: args.connectionId,
     runtimeEnvironmentId: args.runtimeEnvironmentId,
@@ -238,7 +245,12 @@ export function WorktreeOpenInMenuItems({
     'settings',
     (settings) => settings?.openInApplications ?? NO_OPEN_IN_APPLICATIONS
   )
-  const runtimeSshHost = useAppStore(useShallow((s) => getWorkspaceEditorSshHost(s, workspace)))
+  const { runtimeSshHost, mismatch } = useAppStore(
+    useShallow((s) => ({
+      runtimeSshHost: getWorkspaceEditorSshHost(s, workspace),
+      mismatch: mygoWorkspaceOwnerMismatch(s, workspace, runtimeEnvironmentId)
+    }))
+  )
   const fileManagerLabel = getLocalFileManagerLabel()
   const entries = getWorktreeOpenInEntries(openInApplications, fileManagerLabel)
 
@@ -249,7 +261,7 @@ export function WorktreeOpenInMenuItems({
           entry,
           connectionId,
           runtimeEnvironmentId,
-          ownerUnresolved,
+          ownerUnresolved || mismatch,
           runtimeSshHost,
           t
         )

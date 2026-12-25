@@ -8,7 +8,7 @@ import {
   ORCAD_SERVER_BUILD_TARGET,
   ORCAD_BUNDLE_PLUGINS,
   ORCAD_EXTERNAL_MODULES,
-  ORCAD_CHILD_ENTRY_POINTS,
+  shippedOrcadChildEntries,
   ORCAD_COMMONJS_MODULE_OPTIONS
 } from './orcad-entry-build.mjs'
 import {
@@ -25,7 +25,7 @@ function buildForkedChildren(outdir) {
   return build({
     ...ORCAD_COMMONJS_MODULE_OPTIONS,
     // The runtime resolves each child by basename beside orcad.js.
-    entryPoints: Object.values(ORCAD_CHILD_ENTRY_POINTS).map((entry) => join(ROOT, entry)),
+    entryPoints: shippedOrcadChildEntries().map((entry) => join(ROOT, entry)),
     entryNames: '[name]',
     bundle: true,
     platform: 'node',

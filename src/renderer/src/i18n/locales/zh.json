@@ -1646,6 +1646,11 @@
       "confirm": "切换服务器",
       "pushUrl": "推送网关 URL（可选）",
       "pushUrlPlaceholder": "https://push.example.com",
+      "environmentOwned": "登录服务和中继由环境变量指定。",
+      "environmentInvalid": "请检查环境变量中的服务器地址和客户端 ID，然后重启应用。",
+      "relayBlocked": "团队已停用中继。",
+      "signInDetail": "登录自建服务器后，即可通过中继连接手机。",
+      "privatePushHint": "留空时将关闭推送，除非宿主已通过环境变量设置推送网关。网关必须与移动应用的 Firebase 项目一致。",
       "pushUrlHint": "留空则使用 Orca 官方推送网关。必须与移动端应用内嵌的 Firebase 项目一致。",
       "pushSuccess": "推送网关：已连接",
       "pushFailure": "推送网关：连接失败"
@@ -17964,6 +17969,9 @@
           "relay-note": "配对仍可通过 Orca Relay 进行 — 允许后只是额外获得更快的本地连接"
         },
         "MobileRelayMintFailureNotice": {
+          "customCertificate": "无法验证中继服务器的证书。",
+          "customRateLimited": "请稍等一分钟再重试。",
+          "customSettings": "请检查中继服务器设置和登录状态。",
           "retryingTitle": "正在重试 Orca Relay…",
           "unavailableTitle": "此桌面端无法使用 Orca Relay",
           "title": "无法创建 Relay 配对码",

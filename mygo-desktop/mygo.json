@@ -1,0 +1,8 @@
+{
+  "name": "Mygorca",
+  "identifier": "com.mygorca.desktop",
+  "version": "1.4.214.1",
+  "urlSchemes": ["mygorca"],
+  "macos": { "icon": "../resources/build/icon.icns" },
+  "out": "build"
+}

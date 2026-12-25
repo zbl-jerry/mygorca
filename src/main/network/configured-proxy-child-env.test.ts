@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { setNetworkProxySettingsSource } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
+import { setNetworkProxySettingsSource } from './network-proxy-settings-source'
 import { withConfiguredProxyEnv } from './configured-proxy-child-env'
 
 const SETTINGS_PROXY = 'http://proxy.example:3128'

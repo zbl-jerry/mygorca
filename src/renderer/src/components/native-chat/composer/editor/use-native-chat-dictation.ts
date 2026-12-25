@@ -1,3 +1,5 @@
+import { selfHosted } from '@/lib/self-hosted'
+import { useExternalVoice } from './use-external-voice'
 import { useCallback, useState, type RefObject } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { dispatchDictationControl } from '../../../dictation/dictation-control-events'
@@ -13,6 +15,7 @@ export function useNativeChatDictation(
   startHoldDictation: () => void
   stopHoldDictation: () => void
 } {
+  const external = useExternalVoice(textareaRef, disabled)
   const [dictationPressed, setDictationPressed] = useState(false)
   const dictationState = useAppStoreKey('dictationState')
   const voiceSettings = useAppStoreKey('settings', (settings) => settings?.voice)
@@ -43,6 +46,9 @@ export function useNativeChatDictation(
     setDictationPressed(false)
     dispatchDictationControl('stop')
   }, [])
+  if (selfHosted) {
+    return external
+  }
   return {
     dictationDisabled,
     isDictating,

@@ -1,3 +1,4 @@
+import { claudeForkSource } from '../../claude/claude-cli-conversations'
 import {
   sessionHistoryBinaryNames,
   type StructuredAgentResumeInvocation,
@@ -214,6 +215,7 @@ export function ownershipMatchesResumePath(
 }
 
 export type ResumeInvocation = StructuredAgentResumeInvocation & {
+  forkSource?: true
   provider: StructuredAgentId
   history: StructuredAgentSessionHistory
   /** Command index within a compound shell line (0 for the first command or argv array). */
@@ -242,7 +244,7 @@ export function resumesOwnedSession(
   invocation: ResumeInvocation,
   ownership: StructuredProviderSessionOwnership
 ): boolean {
-  if (invocation.provider !== ownership.provider) {
+  if (invocation.forkSource || invocation.provider !== ownership.provider) {
     return false
   }
   // A targetless resume could open any owned session, so require a provably different target.
@@ -283,15 +285,17 @@ export function parseResumeInvocations(command: string | readonly string[]): Res
       const resumeArgs = history.parseResumeAfterTerminator
         ? args
         : args.slice(0, agentArgTerminatorIndex(registration.definition.agent, args))
+      const provider = registration.definition.agent
+      const context = { provider, history, commandIndex: index, launcherWords }
+      if (provider === 'claude') {
+        const source = claudeForkSource(resumeArgs)
+        if (source) {
+          invocations.push({ ...context, ...source, forkSource: true })
+        }
+      }
       const invocation = history.parseResumeArgs(resumeArgs)
       if (invocation) {
-        invocations.push({
-          ...invocation,
-          provider: registration.definition.agent,
-          history,
-          commandIndex: index,
-          launcherWords
-        })
+        invocations.push({ ...context, ...invocation })
       }
     }
   }

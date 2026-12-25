@@ -80,12 +80,7 @@ export function MilestonesMenuItemContent({
         useAppStore.getState().openModal('setup-guide', { telemetrySource: 'help_menu' })
       }
     >
-      <img
-        src={logo}
-        alt=""
-        aria-hidden="true"
-        className="size-3.5 object-contain invert opacity-55 dark:invert-0"
-      />
+      <img src={logo} alt="" aria-hidden="true" className="size-3.5 object-contain" />
       {t('auto.components.sidebar.SidebarSettingsHelpMenu.f8a2c91d4e', 'Milestones')}
       {progress === 'badge' ? (
         <span className="ml-auto rounded-full bg-muted px-1.5 text-[10px] leading-4 text-muted-foreground tabular-nums">

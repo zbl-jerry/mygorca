@@ -35,7 +35,10 @@ export type AutomationLaunchContext<Target extends RunTarget = RunTarget> = {
   target: Target
   dispatcher: AutomationMainLauncher<Target>
   /** Write only while this dispatch still owns a dispatching run; throws AutomationDispatchCancelledError once the service or automation is gone. */
-  transition: (result: Omit<AutomationDispatchResult, 'runId'>) => {
+  transition: (
+    result: Omit<AutomationDispatchResult, 'runId'>,
+    profileConflict?: () => string | undefined
+  ) => {
     applied: boolean
     run: Promise<AutomationRun>
   }
@@ -133,21 +136,24 @@ export async function runAutomationLaunch<Target extends RunTarget>(
           keptProviderRelayUnreachableWithin(error) ||
           (error instanceof BotSessionRefusedError &&
             wireRefusalIsTransientStartFailure(error.data.refusal)))
-      const failed = ctx.transition({
-        status: refusal ? 'skipped_unavailable' : 'dispatch_failed',
-        workspaceId: automation.workspaceId,
-        ...(error instanceof AutomationRunLaunchError ? error.target : {}),
-        // A partial start produced the agent's terminal or session before failing, so it
-        // counts as launched at the dispatch-start time.
-        ...(error instanceof AutomationRunLaunchError && openedAgent(error.target)
-          ? { launchedAt: dispatchedAt }
-          : {}),
-        ...(retryableStart
-          ? { notStarted: true as const, retryableStartFailure: true as const }
-          : {}),
-        ...(automation.surface === 'chat' ? { dispatchedAt, precheckResult } : {}),
-        ...(refusal ?? (expired ? handOff.failure : { error: describeDispatchError(error) }))
-      })
+      const failed = ctx.transition(
+        {
+          status: refusal ? 'skipped_unavailable' : 'dispatch_failed',
+          workspaceId: automation.workspaceId,
+          ...(error instanceof AutomationRunLaunchError ? error.target : {}),
+          // A partial start produced the agent's terminal or session before failing, so it
+          // counts as launched at the dispatch-start time.
+          ...(error instanceof AutomationRunLaunchError && openedAgent(error.target)
+            ? { launchedAt: dispatchedAt }
+            : {}),
+          ...(retryableStart
+            ? { notStarted: true as const, retryableStartFailure: true as const }
+            : {}),
+          ...(automation.surface === 'chat' ? { dispatchedAt, precheckResult } : {}),
+          ...(refusal ?? (expired ? handOff.failure : { error: describeDispatchError(error) }))
+        },
+        refusal || expired ? undefined : gate.profileConflict
+      )
       return expired ? timedOut(ctx, failed) : failed.run
     }
     launch = accepted
@@ -168,12 +174,15 @@ export async function runAutomationLaunch<Target extends RunTarget>(
     })
     const { error } = await launch.delivery
     if (error !== null) {
-      return ctx.transition({
-        status: 'dispatch_failed',
-        ...launchRunTarget,
-        launchedAt: dispatchedAt,
-        error
-      }).run
+      return ctx.transition(
+        {
+          status: 'dispatch_failed',
+          ...launchRunTarget,
+          launchedAt: dispatchedAt,
+          error
+        },
+        gate.profileConflict
+      ).run
     }
   }
   const updated = ctx.transition({

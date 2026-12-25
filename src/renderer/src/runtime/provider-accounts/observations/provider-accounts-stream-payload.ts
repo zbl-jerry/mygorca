@@ -47,3 +47,29 @@ export function readPausedAccounts(switching: unknown): PausedAccounts | null | 
   const parsed = PausedAccountsSchema.safeParse(switching.pausedAccounts)
   return parsed.success ? parsed.data : undefined
 }
+
+export function emptyClaudeAccountsState(): ClaudeRateLimitAccountsState {
+  return { accounts: [], activeAccountId: null, activeAccountIdsByRuntime: { host: null, wsl: {} } }
+}
+
+export function emptyCodexAccountsState(): CodexRateLimitAccountsState {
+  return { accounts: [], activeAccountId: null, activeAccountIdsByRuntime: { host: null, wsl: {} } }
+}
+
+export function emptyProviderAccountsSnapshot(): ProviderAccountsSnapshot {
+  return { claude: emptyClaudeAccountsState(), codex: emptyCodexAccountsState(), rateLimits: null }
+}
+
+export function watchEmptyAccounts(handlers: ProviderAccountsHandlers) {
+  let closed = false
+  queueMicrotask(() => {
+    if (!closed) {
+      handlers.onSnapshot(emptyProviderAccountsSnapshot())
+    }
+  })
+  return {
+    close: () => {
+      closed = true
+    }
+  }
+}

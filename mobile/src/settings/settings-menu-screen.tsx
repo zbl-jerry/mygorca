@@ -1,3 +1,4 @@
+import { selfHosted } from '../distribution'
 import type { ReactNode } from 'react'
 import { useRouter } from 'expo-router'
 import { DefaultAgentViewCard } from './default-agent-view-card'
@@ -43,13 +44,21 @@ export default function SettingsMenuScreen({
     >
       {accountItem ? <MobileSettingsSection first items={[accountItem]} /> : null}
       <MobileSettingsSection first={!accountItem} items={hosts} />
-      <MobileSettingsSection items={looks} />
+      <MobileSettingsSection
+        items={selfHosted ? looks.filter((item) => !['voice'].includes(item.id)) : looks}
+      />
       <SettingsSection>
         <DefaultAgentViewCard />
       </SettingsSection>
-      <MobileSettingsSection items={surfaces} />
+      <MobileSettingsSection
+        items={selfHosted ? surfaces.filter((item) => !['browser'].includes(item.id)) : surfaces}
+      />
       {children}
-      <MobileSettingsSection items={help} />
+      <MobileSettingsSection
+        items={
+          selfHosted ? help.filter((item) => !['support', 'privacyPolicy'].includes(item.id)) : help
+        }
+      />
     </SettingsScreen>
   )
 }

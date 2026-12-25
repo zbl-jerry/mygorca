@@ -4,7 +4,6 @@ import { MOBILE_WEB_APP_DEPENDENCY_PATH } from '../../mobile-web-app/mobile-web-
 import { existsSync, realpathSync } from 'node:fs'
 import { basename, dirname, extname, join, resolve } from 'node:path'
 import { createRequire } from 'node:module'
-import { fileURLToPath } from 'node:url'
 import * as esbuild from 'esbuild'
 import {
   MOBILE_WEB_BUNDLE_ENTRYPOINT,
@@ -57,7 +56,7 @@ import {
   sharedModulesToMerge
 } from './mobile-web-app-chunk-grouping.mjs'
 
-const projectDir = fileURLToPath(new URL('../../../..', import.meta.url))
+const projectDir = resolve(import.meta.dirname, '../../../..')
 const mobileDir = join(projectDir, 'mobile')
 const defaultAppDir = join(mobileDir, 'app')
 const entryPoint = join(mobileDir, 'web-entry', 'index.tsx')
@@ -367,6 +366,7 @@ export function mobileWebAppBuildOptions(
       global: 'globalThis',
       __DEV__: 'false',
       'process.env.NODE_ENV': '"production"',
+      'process.env.ORCA_SELF_HOSTED': JSON.stringify(process.env.ORCA_SELF_HOSTED ?? ''),
       'process.env.EXPO_OS': '"web"',
       'process.env.EXPO_ROUTER_IMPORT_MODE': '"sync"',
       // Named on the page an older iPhone gets instead of the app.

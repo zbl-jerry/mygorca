@@ -1,3 +1,4 @@
+import { PROXY_ENVIRONMENT_KEYS } from '../../../../shared/network/network-proxy'
 import { agentModelCatalogStore } from '../../../native-chat/agent-model-catalog/agent-model-catalog-store'
 import {
   createWindowsAppPathSnapshot,
@@ -81,6 +82,11 @@ export function structuredAgentBaseEnvironment(input: {
     delete base[pathKey]
   }
   // The user's per-agent overlay, applied later, owns any deliberate session values.
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    for (const key of PROXY_ENVIRONMENT_KEYS) {
+      delete base[key]
+    }
+  }
   stripInheritedAgentSessionEnv(base, { platform })
   inheritWindowsDiscoveryPath(input.shellEnv, base, platform)
   if (

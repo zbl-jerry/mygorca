@@ -1,7 +1,8 @@
 import {
-  isTestRelayRuntimeDevice,
-  runtimeRelayPairingTestSwitchOn
-} from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
+  isBoundRuntimeRelayDevice,
+  mayRenewRuntimeRelay
+} from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
+import { isTestRelayRuntimeDevice } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
 import type { RuntimeDeviceGrant } from '../callers/rpc-method-permission'
 import type { DeviceRegistry } from './pairing/device-registry'
 import type { BotShareDeviceStore } from './pairing/bot-share-device-store'
@@ -60,6 +61,7 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     const device = this.deviceRegistry?.getDevice(deviceId)
     return (
       device?.scope === 'mobile' ||
+      isBoundRuntimeRelayDevice(device) ||
       isTestRelayRuntimeDevice(device) ||
       (this.botShareDevices?.get(deviceId) ?? null) !== null
     )
@@ -95,20 +97,17 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       this.deviceRegistry?.getMobilePairingConnectionMode(deviceId) !== 'local-only'
         ? phone
         : null) ??
-      // Test-only: a paired desktop takes a Relay binding in a dev build (runtime-relay-endpoint.ts).
-      (phone?.scope === 'runtime' && runtimeRelayPairingTestSwitchOn() ? phone : null)
+      (mayRenewRuntimeRelay(phone, binding) ? phone : null)
     if (!current) {
       return false
     }
     if (
       current.relayBinding &&
       (current.relayBinding.relayHostId !== binding.relayHostId ||
-        current.relayBinding.ownerIdentityKey !== binding.ownerIdentityKey)
+        current.relayBinding.ownerIdentityKey !== binding.ownerIdentityKey) &&
+      !this.queueRelayDeviceRevoke(current.relayBinding)
     ) {
-      // Switching account/host must durably revoke the old cloud credential family even while that account is offline.
-      if (!this.queueRelayDeviceRevoke(current.relayBinding)) {
-        return false
-      }
+      return false
     }
     const updated =
       (share

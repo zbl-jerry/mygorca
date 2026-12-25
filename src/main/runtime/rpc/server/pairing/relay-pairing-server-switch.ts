@@ -12,7 +12,10 @@ export function prepareRelayRevocations(
   }
   const devices = registry
     .listDevices({ fresh: true })
-    .filter((device) => device.scope === 'mobile' && device.relayBinding)
+    .filter(
+      (device) =>
+        (device.scope === 'mobile' || device.pairingReach === 'relay') && device.relayBinding
+    )
   if (!previousDirector) {
     if (
       outbox.hasUnscopedBindings() ||

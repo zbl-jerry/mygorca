@@ -11,7 +11,10 @@ import {
 } from '@/components/ui/context-menu'
 import { getRouteForLocalPathOpenOwner } from '@/lib/files/os-open/local-path-open-guard'
 import { OpenInApplicationIcon } from '@/lib/files/os-open/open-in-app-catalog'
-import { getWorkspaceEditorSshHost } from '@/components/file-actions/workspace-editor-ssh-target'
+import {
+  getWorkspaceEditorSshHost,
+  mygoWorkspaceOwnerMismatch
+} from '@/components/file-actions/workspace-editor-ssh-target'
 import { NO_OPEN_IN_APPLICATIONS } from '@/lib/files/os-open/open-in-application-selection'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { OpenInApplication } from '../../../../shared/ui-chrome/ui-chrome-types'
@@ -39,6 +42,9 @@ export function OpenInContextSubmenu({
   )
   const openInRoute = useMemo(() => getRouteForLocalPathOpenOwner(owner), [owner])
   const workspace = useMemo(() => (workspaceId ? { workspaceId } : null), [workspaceId])
+  const mismatch = useAppStateValue((s) =>
+    mygoWorkspaceOwnerMismatch(s, workspace, openInRoute.runtimeEnvironmentId)
+  )
   const runtimeSshHost = useAppStateValue(
     useShallow((s) => getWorkspaceEditorSshHost(s, workspace))
   )
@@ -73,7 +79,7 @@ export function OpenInContextSubmenu({
             { ...application, target: 'external-editor' },
             openInRoute.connectionId,
             openInRoute.runtimeEnvironmentId,
-            openInRoute.ownerUnresolved,
+            openInRoute.ownerUnresolved || mismatch,
             runtimeSshHost,
             t
           )

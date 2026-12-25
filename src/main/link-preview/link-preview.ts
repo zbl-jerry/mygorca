@@ -5,10 +5,10 @@ import {
 } from '../../shared/browser/link-preview'
 import { MAX_TIMER_DELAY_MS } from '../../shared/concurrency/timer-delay'
 import { unrefTimer } from '../../shared/timers/unref-timer'
-import { readNetworkProxySettings } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
 import { REMOTE_RPC_MAX_CONTENT_BYTES } from '../../shared/remote-runtime/rpc/remote-rpc-content-budget'
 import { withImageFetchSlot } from './link-preview-image-fetch-slots'
-import { fetchLinkPreviewResource } from './link-preview-page-fetch'
+import { fetchLinkPreviewResource, type LinkPreviewFetchContext } from './link-preview-page-fetch'
+import { PreviewProxyGuard, previewProxyKey } from './link-preview-proxy-guard'
 import { decodeHtmlBody, readLinkPreviewMetadata } from './link-preview-page-metadata'
 
 const DEADLINE_MS = 5_000
@@ -35,7 +35,12 @@ const FAVICON_TYPES = new Set([
 const DOCUMENT_IMAGE_TYPES = new Set([...IMAGE_TYPES, 'image/svg+xml'])
 const UNAVAILABLE: LinkPreviewResult = { kind: 'unavailable' }
 
-type CacheEntry<T> = { promise: Promise<T>; expiresAt: number; bytes: number }
+type CacheEntry<T> = {
+  proxyGuard: PreviewProxyGuard
+  promise: Promise<T>
+  expiresAt: number
+  bytes: number
+}
 type Cache<T> = {
   entries: Map<string, CacheEntry<T>>
   bytes: number
@@ -51,8 +56,7 @@ const newCache = <T>(): Cache<T> => ({
 // Document images get their own budget, so a README's badges never evict chat link previews.
 const pageCache = newCache<LinkPreviewResult>()
 const imageCache = newCache<string | null>()
-let lastProxyUrl = ''
-let lastProxyBypass = ''
+let lastProxyKey: string | undefined
 
 function clearExpiryTimer<T>(cache: Cache<T>): void {
   if (cache.expiryTimer !== null) {
@@ -103,20 +107,6 @@ function scheduleExpiry<T>(cache: Cache<T>): void {
   unrefTimer(cache.expiryTimer)
 }
 
-/** Drops cached previews and images when the proxy settings change, since they decide what loads. */
-function clearCachesOnProxyChange(): void {
-  const proxySettings = readNetworkProxySettings()
-  const proxyUrl = proxySettings?.httpProxyUrl ?? ''
-  const proxyBypass = proxySettings?.httpProxyBypassRules ?? ''
-  if (proxyUrl === lastProxyUrl && proxyBypass === lastProxyBypass) {
-    return
-  }
-  lastProxyUrl = proxyUrl
-  lastProxyBypass = proxyBypass
-  clearCache(pageCache)
-  clearCache(imageCache)
-}
-
 function clearCache<T>(cache: Cache<T>): void {
   clearExpiryTimer(cache)
   cache.entries.clear()
@@ -147,17 +137,29 @@ function evictOldest<T>(cache: Cache<T>, keep: string): void {
 function cachedLoad<T>(
   cache: Cache<T>,
   key: string,
-  load: () => Promise<T>,
+  load: (context: LinkPreviewFetchContext) => Promise<T>,
   size: (value: T) => number | null,
   unavailableTtlMs = UNAVAILABLE_TTL_MS
 ): Promise<T> {
+  const started = performance.now()
+  const proxyKey = previewProxyKey()
+  if (lastProxyKey !== proxyKey) {
+    lastProxyKey = proxyKey
+    clearCache(pageCache)
+    clearCache(imageCache)
+  }
+  const proxyGuard = new PreviewProxyGuard(proxyKey)
   const cached = cache.entries.get(key)
-  if (cached && cached.expiresAt > Date.now()) {
+  if (cached && cached.expiresAt > Date.now() && proxyGuard.canReuse(cached.proxyGuard)) {
     return cached.promise
   }
   removeCacheEntry(cache, key)
+  // The deadline covers validation and the wait for an image slot.
+  const remaining = DEADLINE_MS - Math.ceil(performance.now() - started)
+  const signal = remaining > 0 ? AbortSignal.timeout(remaining) : AbortSignal.abort()
   const entry: CacheEntry<T> = {
-    promise: load().then((value) => {
+    proxyGuard,
+    promise: load({ signal, proxyGuard }).then((value) => {
       const bytes = size(value)
       entry.expiresAt = Date.now() + (bytes === null ? unavailableTtlMs : PAGE_TTL_MS)
       if (cache.entries.get(key) === entry) {
@@ -187,11 +189,10 @@ export function getLinkPreview(request: LinkPreviewRequest): Promise<LinkPreview
   if (!key) {
     return Promise.resolve(UNAVAILABLE)
   }
-  clearCachesOnProxyChange()
   return cachedLoad(
     pageCache,
     key,
-    () => loadLinkPreview(key).catch(() => UNAVAILABLE),
+    (context) => loadLinkPreview(key, context).catch(() => UNAVAILABLE),
     (result) => (result.kind === 'page' ? linkPreviewSize(result.preview) : null)
   )
 }
@@ -204,17 +205,13 @@ export function getLinkPreviewImage(url: string): Promise<string | null> {
   if (!key?.startsWith('https:')) {
     return Promise.resolve(null)
   }
-  clearCachesOnProxyChange()
   return cachedLoad(
     imageCache,
     key,
-    () => {
-      // The deadline covers the wait for a slot too, so a queue of dead hosts can't hold one back.
-      const signal = AbortSignal.timeout(DEADLINE_MS)
-      return withImageFetchSlot(signal, () =>
-        fetchImageDataUrl(key, DOCUMENT_IMAGE_TYPES, MAX_DOCUMENT_IMAGE_BYTES, signal, true)
-      ).catch(() => null)
-    },
+    (context) =>
+      withImageFetchSlot(context.signal, () =>
+        fetchImageDataUrl(key, DOCUMENT_IMAGE_TYPES, MAX_DOCUMENT_IMAGE_BYTES, context, true)
+      ).catch(() => null),
     (dataUrl) => dataUrl?.length ?? null,
     // A failed image is not remembered, so the phone's Retry fetches it again.
     0
@@ -231,13 +228,15 @@ function cacheKey(raw: string): string | null {
   }
 }
 
-async function loadLinkPreview(url: string): Promise<LinkPreviewResult> {
-  const signal = AbortSignal.timeout(DEADLINE_MS)
+async function loadLinkPreview(
+  url: string,
+  context: LinkPreviewFetchContext
+): Promise<LinkPreviewResult> {
   const page = await fetchLinkPreviewResource(url, {
     kind: 'page',
     mimeTypes: PAGE_TYPES,
     maxBytes: MAX_PAGE_BYTES,
-    signal
+    ...context
   })
   if (!page) {
     return UNAVAILABLE
@@ -248,9 +247,9 @@ async function loadLinkPreview(url: string): Promise<LinkPreviewResult> {
   }
   const [imageDataUrl, faviconDataUrl] = await Promise.all([
     metadata.imageUrl
-      ? fetchImageDataUrl(metadata.imageUrl, IMAGE_TYPES, MAX_IMAGE_BYTES, signal)
+      ? fetchImageDataUrl(metadata.imageUrl, IMAGE_TYPES, MAX_IMAGE_BYTES, context)
       : null,
-    fetchFaviconDataUrl(metadata.iconHref, page.url, signal)
+    fetchFaviconDataUrl(metadata.iconHref, page.url, context)
   ])
   return {
     kind: 'page',
@@ -268,7 +267,7 @@ async function loadLinkPreview(url: string): Promise<LinkPreviewResult> {
 function fetchFaviconDataUrl(
   href: string,
   pageUrl: URL,
-  signal: AbortSignal
+  context: LinkPreviewFetchContext
 ): Promise<string | null> {
   const inline = /^data:([^;,]+)[;,]/i.exec(href)
   if (inline) {
@@ -282,21 +281,21 @@ function fetchFaviconDataUrl(
   } catch {
     return Promise.resolve(null)
   }
-  return fetchImageDataUrl(iconUrl, FAVICON_TYPES, MAX_FAVICON_BYTES, signal)
+  return fetchImageDataUrl(iconUrl, FAVICON_TYPES, MAX_FAVICON_BYTES, context)
 }
 
 async function fetchImageDataUrl(
   url: string,
   mimeTypes: ReadonlySet<string>,
   maxBytes: number,
-  signal: AbortSignal,
+  context: LinkPreviewFetchContext,
   httpsOnly = false
 ): Promise<string | null> {
   const image = await fetchLinkPreviewResource(url, {
     kind: 'image',
     mimeTypes,
     maxBytes,
-    signal,
+    ...context,
     httpsOnly
   })
   return image && image.body.length > 0

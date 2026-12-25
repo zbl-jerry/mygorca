@@ -1,13 +1,15 @@
 import {
   PairingGetEndpointsResultSchema,
-  type DeviceResumeConfirmed
+  type DeviceResumeConfirmed,
+  type MobileRelayEndpoint
 } from '../../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
 import { settleMobileRuntimeCapabilities } from '../connection/mobile-runtime-capability-negotiation'
+import { requireBoundRelayRoute } from '../self-hosted-endpoint'
 import type { RpcResponse } from '../rpc/rpc-wire-types'
 
 // Pipelines capability advertisement (counter 1) ahead of pairing.getEndpoints (counter 2) so post-auth RPCs observe capabilities in FIFO order.
 export async function confirmMobileRelayResume(args: {
-  relayHostId: string
+  relay: MobileRelayEndpoint
   resumeConfirmReqId: string
   hostId?: string
   isClosed: () => boolean
@@ -34,15 +36,19 @@ export async function confirmMobileRelayResume(args: {
     throw new Error(response.error.code)
   }
   const result = PairingGetEndpointsResultSchema.parse(response.result)
-  if (!result.resumeConfirmation || result.relay?.relayHostId !== args.relayHostId) {
+  if (
+    result.resumeConfirmation?.reqId !== args.resumeConfirmReqId ||
+    result.relay?.relayHostId !== args.relay.relayHostId
+  ) {
     throw new Error('relay resume confirmation missing')
   }
+  requireBoundRelayRoute(result.relay, args.relay)
   await capsPromise
   return result.resumeConfirmation
 }
 
 export function createMobileRelayResumeConfirmationTracker(args: {
-  relayHostId: string
+  relay: MobileRelayEndpoint
   resumeConfirmReqId: string
   hostId?: string
   isClosed: () => boolean
@@ -78,7 +84,6 @@ export function createMobileRelayResumeConfirmationTracker(args: {
         args.onError(error instanceof Error ? error : new Error(String(error)))
       }
     },
-    isStarted: () => started,
     getConfirmation: () => confirmation,
     whenConfirmed: () => promise,
     cancel: () => settle(null)

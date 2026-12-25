@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+
 export function resolveOrchestrationCliExecutable(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform
@@ -5,6 +7,9 @@ export function resolveOrchestrationCliExecutable(
   const configured = env.ORCA_CLI_COMMAND?.trim()
   if (configured) {
     return configured
+  }
+  if (isSelfHostedBuild()) {
+    return 'mygorca'
   }
   if (env.ORCA_DEV_REPO_ROOT) {
     return 'orca-dev'

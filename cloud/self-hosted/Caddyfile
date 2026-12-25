@@ -17,7 +17,7 @@
 		respond 404
 	}
 
-	@auth path /v1/desktop/auth/* /.well-known/jwks.json /healthz
+	@auth path /v1/server-sign-in/* /v1/desktop/auth/* /.well-known/jwks.json /healthz
 	handle @auth {
 		reverse_proxy relay-auth:8080
 	}

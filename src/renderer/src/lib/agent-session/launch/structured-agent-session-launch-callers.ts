@@ -18,6 +18,7 @@ import type { StructuredAgentSessionCreateGate } from './structured-agent-sessio
 export type StructuredAgentLaunchOptions = StructuredLaunchPromptOptions & {
   /** The user action this start serves; only a re-delivery of it joins its chat. */
   requestId: string
+  claudeEnvProfileId?: string
   /** Background launches never ask host publication to select their tab. */
   activate?: boolean
   /** The caller keeps the prompt's text if it does not go out (notes), so no composer gets it. */

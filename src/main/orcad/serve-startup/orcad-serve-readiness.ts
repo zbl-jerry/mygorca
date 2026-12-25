@@ -1,6 +1,7 @@
-import type { ServeReadiness } from '../../server/serve-readiness'
+import type { openMygoControl as OpenMygoControl } from '../mygo-control'
+import { ServeReadinessPublisher, type ServeReadiness } from '../../server/serve-readiness'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
-import { buildServePairingReadiness } from '../../server/serve-pairing-readiness'
+import { buildServePairingReadiness, servePublishMode } from '../../server/serve-pairing-readiness'
 import type { OrcadHealth } from '../diagnostics/orcad-health'
 import type { OrcadOptions } from './orcad-start-contract'
 
@@ -18,4 +19,22 @@ export async function buildOrcadServeReadiness(input: {
     // Deployers inspect readiness health to reject hosts whose terminal daemon is unavailable.
     health: await input.collectHealth()
   }
+}
+
+export async function publishOrcad(
+  options: OrcadOptions,
+  ports: Readonly<Parameters<typeof OpenMygoControl>>,
+  registerCleanup: (fn: () => void) => void
+): Promise<void> {
+  if (
+    process.env.MYGORCA_CONTROL === '1' &&
+    process.env.ORCA_SELF_HOSTED === '1' &&
+    options.bind === '127.0.0.1' &&
+    options.json &&
+    options.webClientRoot
+  ) {
+    const { openMygoControl } = await import('../mygo-control')
+    registerCleanup(await openMygoControl(...ports))
+  }
+  await new ServeReadinessPublisher().publish(ports[0], servePublishMode(options))
 }

@@ -1,3 +1,4 @@
+import { selfHosted } from '../distribution'
 import { useState, type ReactNode } from 'react'
 import { useHostUpdateToast } from '../host-update-notice/HostUpdateNotice'
 import {
@@ -173,7 +174,9 @@ export function MobileBotSettingsTab(props: {
   }
   // In the desktop's order within each group: Access is Connectors, Who can ask, Tools, then Skills.
   const sharedFrom = useBotSharedFromSettings(props, { banner: offlineBanner, page, setPage })
-  const features = [sharedFrom, schedule, connectors, whoCanAsk, knows, sharing]
+  const features = selfHosted
+    ? [schedule, connectors, whoCanAsk, knows]
+    : [sharedFrom, schedule, connectors, whoCanAsk, knows, sharing]
 
   const upload = async (png: string): Promise<boolean> => {
     if (!props.client) {

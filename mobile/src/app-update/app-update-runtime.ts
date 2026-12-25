@@ -1,7 +1,10 @@
+import { selfHosted } from '../distribution'
 import Constants from 'expo-constants'
 import * as Linking from 'expo-linking'
 import { useSyncExternalStore } from 'react'
-import { AppState, Platform } from 'react-native'
+import { privateAndroidUpdateSource, savePrivateApk } from './private-android-update-source'
+import { translate } from '../i18n/mobile-i18n'
+import { Alert, AppState, Platform } from 'react-native'
 import { OrcaPlayStorePresence } from '../../modules/orca-play-store-presence/src'
 import {
   loadAppUpdatePreferences,
@@ -30,6 +33,11 @@ export const isGooglePlayInstall =
 
 /** The channel that installed this binary. */
 function resolveAppUpdateSource(): AppUpdateSource | null {
+  if (selfHosted) {
+    return Platform.OS === 'android' && !isGooglePlayInstall
+      ? privateAndroidUpdateSource(Constants.expoConfig?.extra?.mygorcaAndroidUpdateUrl)
+      : null
+  }
   if (Platform.OS === 'android') {
     if (isGooglePlayInstall) {
       return null
@@ -52,7 +60,9 @@ export const canCheckForAppUpdates = appUpdateSource !== null
 
 export const appUpdateChecker = createAppUpdateChecker({
   source: appUpdateSource,
-  installedVersion: installedAppVersion,
+  installedVersion: selfHosted
+    ? (Constants.expoConfig?.android?.versionCode?.toString() ?? null)
+    : installedAppVersion,
   now: () => Date.now(),
   setTimer: (run, delayMs) => setTimeout(run, delayMs),
   clearTimer: (handle) => clearTimeout(handle),
@@ -73,7 +83,33 @@ export function useAppUpdateState(): AppUpdateState {
   return useSyncExternalStore(appUpdateChecker.subscribe, appUpdateChecker.getSnapshot)
 }
 
-/** Opens the update the check found: the GitHub release (Android) or App Store (iOS). */
+let savingApk = false
 export function openAppUpdate(url: string): void {
+  if (selfHosted) {
+    const update = appUpdateChecker.getSnapshot().available
+    if (!update || update.url !== url || savingApk) {
+      return
+    }
+    savingApk = true
+    void savePrivateApk(url, update.version)
+      .then((saved) => {
+        if (saved) {
+          Alert.alert(
+            'Mygorca',
+            translate(
+              'appUpdate.apkSaved',
+              'Open the saved APK in your file manager to install the update.'
+            )
+          )
+        }
+      })
+      .catch(() =>
+        Alert.alert('Mygorca', translate('appUpdate.apkFailed', 'Could not save the APK.'))
+      )
+      .finally(() => {
+        savingApk = false
+      })
+    return
+  }
   void Linking.openURL(url).catch(() => {})
 }

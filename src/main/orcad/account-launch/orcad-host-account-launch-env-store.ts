@@ -48,6 +48,9 @@ export function restoreOrcadHostAccountLaunchEnv(
   isWslHost: () => boolean = isWslHostOrcadProcess
 ): void {
   // Why only a WSL host: only there does a desktop push accounts into account folders in this distro.
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    return
+  }
   const wslHost = isWslHost()
   runtime.restoreHostAccountLaunchEnv(
     readOrcadHostAccountLaunchEnv(userDataPath),

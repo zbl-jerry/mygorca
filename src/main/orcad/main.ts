@@ -72,6 +72,23 @@ function failStartup(error: unknown): void {
 if (process.argv.includes('--orcad-smoke-load-check')) {
   // Activation loads lazily at startup; load it here so the guard still covers its graph.
   void import('../backend/core-runtime-activation').then(() => process.exit(0), failStartup)
+} else if (
+  process.env.ORCA_SELF_HOSTED === '1' &&
+  process.argv[2] === '--mygorca-update-snapshot'
+) {
+  void import('./mygo-update-snapshot')
+    .then(({ holdUpdateSnapshot }) => holdUpdateSnapshot())
+    .then(
+      () => process.exit(0),
+      () => failStartup(new Error('Offline update snapshot unavailable'))
+    )
+} else if (
+  process.env.ORCA_SELF_HOSTED === '1' &&
+  ['--claude-profiles', '--claude-profile-run'].includes(process.argv[2])
+) {
+  void import('./claude-profile-command')
+    .then(({ runClaudeProfileCommand }) => runClaudeProfileCommand())
+    .catch(failStartup)
 } else if (process.argv[2] === '--orcad-structured-provider-load-check') {
   // One-shot launch and stop commands must skip server startup and preflights.
   void import('./native-runtime/orcad-structured-provider-smoke')

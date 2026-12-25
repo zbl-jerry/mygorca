@@ -51,7 +51,10 @@ export function callerScopeOf(device: DeviceEntry, hasUpgradeOrigin = false): Rp
         ...(hasUpgradeOrigin || device.ephemeral || device.delegatedBrowser
           ? { browser: true }
           : {}),
-        ...(isTestRelayRuntimeDevice(device) ? { relayCredentialSelf: true as const } : {})
+        ...((device.pairingReach === 'relay' && device.delegatedBrowser && device.relayBinding) ||
+        isTestRelayRuntimeDevice(device)
+          ? { relayCredentialSelf: true as const }
+          : {})
       }
 }
 

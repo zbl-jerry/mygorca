@@ -54,6 +54,7 @@ export class WebRuntimeRequestRegistry {
       responseTimeoutMs?: number
       signal?: AbortSignal
       expectedConnectionEpoch?: number
+      expectedRuntimeId?: string
       onDispatched?: () => void
     }
   ): Promise<RuntimeRpcResponse<unknown>> {
@@ -107,6 +108,7 @@ export class WebRuntimeRequestRegistry {
           deviceToken: this.options.deviceToken,
           method,
           params,
+          expectedRuntimeId: callOptions?.expectedRuntimeId,
           ...orchestrationEnvelope
         })
       ) {

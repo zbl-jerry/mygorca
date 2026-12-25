@@ -62,6 +62,8 @@ type MobileStructuredAgentCreateResult = Exclude<
 
 /** A chat starts fresh, forks a native chat, or resumes a provider conversation. */
 type CreateSource = {
+  claudeEnvProfileId?: string
+  beforeSend?: () => void
   forkFrom?: StructuredAgentSessionForkSource
   resumeFrom?: StructuredAgentSessionResumeSource
 }
@@ -71,22 +73,6 @@ type CreateSource = {
 export type MobileStructuredResumePreflight = {
   providerSessionId: string
   closingPaneKeys?: string[]
-}
-
-function createParamsFor(
-  agent: TuiAgent,
-  worktree: string,
-  source: CreateSource,
-  tabPlacement: StructuredAgentSessionCreateParams['tabPlacement']
-): StructuredAgentSessionCreateParams {
-  return structuredAgentSessionCreateParams({
-    sessionId: createOrcaSessionId(randomV4Uuid),
-    worktree,
-    agent,
-    ...source,
-    ...(tabPlacement ? { tabPlacement } : {}),
-    randomUuid: randomV4Uuid
-  })
 }
 
 function unknownCreateResult(agent: TuiAgent, error: unknown): MobileStructuredAgentCreateResult {
@@ -181,13 +167,13 @@ async function createSupportRefusal(
 export async function createMobileStructuredAgentSession(
   client: RpcClient,
   worktreeId: string,
-  agent: TuiAgent
+  agent: TuiAgent,
+  profile?: { claudeEnvProfileId: string; beforeSend: () => void }
 ): Promise<MobileStructuredAgentLaunchResult> {
   const worktree = `id:${worktreeId}`
-  return (
-    (await createSupportRefusal(client, worktree, agent)) ??
-    requestStructuredAgentSessionCreate(client, worktree, agent)
-  )
+  // Explicit chats bypass the host's default-surface preference, as forks do.
+  const refusal = profile ? null : await createSupportRefusal(client, worktree, agent)
+  return refusal ?? requestStructuredAgentSessionCreate(client, worktree, agent, profile)
 }
 
 /** Asks the host whether a chat may take over a terminal's conversation, before anything closes. */
@@ -240,27 +226,34 @@ async function requestStructuredAgentSessionCreate(
   client: RpcClient,
   worktree: string,
   agent: TuiAgent,
-  source: CreateSource = {},
+  { beforeSend, ...source }: CreateSource = {},
   tabPlacement?: StructuredAgentSessionCreateParams['tabPlacement']
 ): Promise<MobileStructuredAgentCreateResult> {
   const { forkFrom, resumeFrom } = source
-  const params = createParamsFor(agent, worktree, source, tabPlacement)
+  const params = structuredAgentSessionCreateParams({
+    sessionId: createOrcaSessionId(randomV4Uuid),
+    worktree,
+    agent,
+    ...source,
+    ...(tabPlacement ? { tabPlacement } : {}),
+    randomUuid: randomV4Uuid
+  })
   rememberMobileCreatedStructuredSession(params.envelope.sessionId, worktree)
   let response
   let priorCreateOutcomeUnknown = false
-  try {
-    response = await structuredAgentSessionCreate.request(client, params, {
+  const request = () =>
+    structuredAgentSessionCreate.request(client, params, {
       timeoutMs: 15_000,
-      budgetSpansConnect: true
+      budgetSpansConnect: true,
+      ...(beforeSend ? { beforeSend, failWhenDisconnected: true } : {})
     })
+  try {
+    response = await request()
   } catch {
     priorCreateOutcomeUnknown = true
     // Replay the durable envelope once so a lost acknowledgement cannot create a sibling.
     try {
-      response = await structuredAgentSessionCreate.request(client, params, {
-        timeoutMs: 15_000,
-        budgetSpansConnect: true
-      })
+      response = await request()
     } catch (retryError) {
       // A second transport error cannot disprove the first attempt committed.
       return unknownCreateResult(agent, retryError)

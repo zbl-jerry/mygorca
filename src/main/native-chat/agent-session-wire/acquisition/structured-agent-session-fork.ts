@@ -1,3 +1,5 @@
+import { chatCreationKey } from '../../../claude/claude-env-profile-validation'
+import { hostClaudeProfiles } from '../../../claude/claude-env-profiles'
 import {
   admitStructuredAgentSessionFork,
   type StructuredAgentSessionForkInput
@@ -32,6 +34,9 @@ export async function prepareStructuredAgentSessionFork(
     fail,
     throughItemId
   } = await admitStructuredAgentSessionFork(input)
+  const profiles = input.agent === 'claude' ? hostClaudeProfiles() : undefined
+  const route = profiles?.resolve(input.sessionId)
+  profiles?.checkLive(record.sessionId, route)
   // The fork mark comes from the record's forkedFrom, so the name stays the source's own.
   const title = normalizeAgentSessionConversationName(
     agentSessionRecordShownName(host.deps.store, record) || defaultAgentChatLabel(input.agent)
@@ -55,11 +60,24 @@ export async function prepareStructuredAgentSessionFork(
     itemId: throughItemId,
     revalidate: async () => {
       await requireCurrent()
+      profiles?.checkLive(input.sessionId, route)
+      profiles?.checkLive(record.sessionId, route)
     },
     prepared,
     withAdmission: <T>(run: () => Promise<T>) =>
       host.withForkSourceAdmission(record.sessionId, async () => {
         await requireCurrent()
+        profiles?.checkLive(input.sessionId, route)
+        await profiles?.inheritChat(
+          record.sessionId,
+          input.envelope.sessionId,
+          route,
+          chatCreationKey(input.callerKey, input.envelope.clientOperationId, [
+            'fork',
+            input.sessionId,
+            input.throughItemId
+          ])
+        )
         return run()
       })
   })

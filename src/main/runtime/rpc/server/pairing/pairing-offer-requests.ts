@@ -33,6 +33,7 @@ export type PairingOfferServer = Pick<
   'getNetworkExposureBindHost' | 'ensureNetworkExposure' | 'createPairingOffer'
 > & {
   createMobilePairingOffer(args: MobilePairingOfferArgs): Promise<MobilePairingOffer>
+  createRuntimeRelayOffer?(rotate: boolean): Promise<PairingCreateOfferResult>
   getBoundWebSocketHost(): string | null
 }
 
@@ -220,6 +221,20 @@ export async function createOwnerPairingOffer(
       connectionMode: offer.connectionMode,
       qr: await renderServePairingQr(offer.pairingUrl)
     }
+  }
+  if (params.relay) {
+    if (
+      createdByDeviceId ||
+      params.address ||
+      params.grantDesktopControl ||
+      !server.createRuntimeRelayOffer
+    ) {
+      return pairingUnavailable(
+        'relay_mint_failed',
+        'Only the host owner can create a Relay-only invitation.'
+      )
+    }
+    return server.createRuntimeRelayOffer(params.rotate === true)
   }
   const offer = await requestRuntimePairingOffer(
     server,

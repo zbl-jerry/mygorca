@@ -1,5 +1,7 @@
 import type { MobileRelayEndpoint } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
 import { HostProfileSchema } from './host-profile'
+import { selfHosted } from '../distribution'
+import { discardSupersededRelayPairing } from '../pairing/mobile-relay-pairing-journal-store'
 import type { HostCatalogEntry, HostProfile, StoredHostProfile } from './host-profile'
 
 import { getNextHostNameFromHosts } from './host-names'
@@ -206,7 +208,11 @@ export async function savePairedHost(
   }
   if (!options?.preserveDeviceKey) {
     // A fresh bearer re-pair supersedes any earlier Ed25519 key stored for this host id.
-    await deleteHostDeviceKey(stored.id).catch(() => undefined)
+    await deleteHostDeviceKey(stored.id).catch((error) => {
+      if (selfHosted) {
+        throw error
+      }
+    })
   }
   // Cancel cleanup only while this publication remains authoritative; later removal owns its own intent.
   cancelCleanupForStoredHost(stored.id)
@@ -233,6 +239,11 @@ export async function savePairedHost(
 }
 
 export async function removeHost(hostId: string): Promise<void> {
+  if (selfHosted) {
+    await hostListMutationsSettled()
+    const host = (await readStoredHostProfilesForMutation()).find(({ id }) => id === hostId)
+    await discardSupersededRelayPairing(hostId, host?.publicKeyB64)
+  }
   let cleanupIntentRecorded = false
   try {
     await mutateStoredHosts(async (hosts) => {

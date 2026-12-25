@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import type { ExplicitUsageRefreshProvider } from '../../../../../shared/rpc-contract/accounts/accounts-params'
 import type {
@@ -10,7 +11,10 @@ import {
   readAccountUsageDelta,
   readAccountsRosterRevision
 } from '../../../../../shared/agent-usage/rate-limits/rate-limit-usage-updates'
-import type { ProviderAccountsSnapshot } from '@/runtime/provider-accounts/observations/runtime-provider-accounts-client'
+import {
+  emptyProviderAccountsSnapshot,
+  type ProviderAccountsSnapshot
+} from '@/runtime/provider-accounts/observations/provider-accounts-stream-payload'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import { RuntimeRpcCallError } from '../../../runtime/rpc/calls/runtime-rpc-result'
 import {
@@ -28,6 +32,9 @@ export function fetchAccountsSnapshot(
   refreshProvider?: ExplicitUsageRefreshProvider,
   displayedAccounts?: readonly RuntimeTargetUsageProvider[]
 ): Promise<ProviderAccountsSnapshot> {
+  if (selfHosted) {
+    return Promise.resolve(emptyProviderAccountsSnapshot())
+  }
   return callRuntimeResult<ProviderAccountsSnapshot>(
     'accounts.list',
     {
@@ -79,7 +86,7 @@ function scheduleResubscribe(): void {
 }
 
 function startStream(): void {
-  if (stream || streamStarting || listeners.size === 0) {
+  if (selfHosted || stream || streamStarting || listeners.size === 0) {
     return
   }
   const environment = requireActiveEnvironmentOrNull()

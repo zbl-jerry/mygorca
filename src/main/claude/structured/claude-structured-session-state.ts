@@ -96,6 +96,7 @@ export type ClaudeStructuredSessionAdapterDeps = {
 }
 
 export type ClaudeSession = {
+  checkProfile?: () => void
   historyCatchUp?: AbortController
   connection: ClaudeStreamJsonConnection
   providerSessionId: string

@@ -34,6 +34,7 @@ import {
   waitForBeat
 } from '../src/pairing/pairing-visuals'
 import { triggerError, triggerSuccess } from '../src/platform/haptics/haptics'
+import { offerToForgetUnfinishedPairing } from '../src/pairing/forget-unfinished-pairing'
 import { getPairingFailureMessage } from '../src/pairing/pairing-failure-message'
 
 type Status = 'awaiting-confirm' | 'connecting' | 'error'
@@ -171,6 +172,7 @@ function PairConfirmContent({
       console.warn('[pair-confirm] connect failed', err)
       triggerError()
       setStatus('error')
+      offerToForgetUnfinishedPairing(err, t)
       setErrorMessage(
         getPairingFailureMessage({
           screen: 'confirm',

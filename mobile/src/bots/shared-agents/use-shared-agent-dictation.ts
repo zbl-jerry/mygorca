@@ -1,3 +1,4 @@
+import { selfHosted } from '../../distribution'
 // The shared agent's chat's mic: the screen dictation on a page with one chat, transcribed by
 // the paired computer (or the phone itself) and inserted into the chat's composer.
 import { useRef, useState } from 'react'
@@ -29,7 +30,7 @@ export function useSharedAgentDictation(args: {
   const router = useRouteHandoff()
   const [showSetup, setShowSetup] = useState(false)
   const [dictationMode, setDictationMode] = useState<string | undefined>('toggle')
-  const [enabled, setEnabled] = useState(true)
+  const [enabled, setEnabled] = useState(!selfHosted)
   const executionHost = useWorkspaceExecutionHost()
   const routeContextRef: MobileScreenDictationScope['dictationRouteContextRef'] = useRef(null)
   const terminalRef = useRef<string | null>(null)

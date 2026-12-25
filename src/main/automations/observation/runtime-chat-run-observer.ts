@@ -235,17 +235,15 @@ export async function observeAutomationChatRun(
       abort()
       return
     }
-    // A chat's turn end is when an unmatched run's chat goes idle.
-    stopTurnEnds = sentByRun
-      ? host.subscribeTurnCompletions({
-          id: `automation-run:${run.id}`,
-          emit: (event) => {
-            if (event.type === 'completion' && event.completion.sessionId === sessionId) {
-              reread()
-            }
-          }
-        })
-      : undefined
+    // A turn can end while the initial snapshot is in flight. Recheck the run's own receipt.
+    stopTurnEnds = host.subscribeTurnCompletions({
+      id: `automation-run:${run.id}`,
+      emit: (event) => {
+        if (event.type === 'completion' && event.completion.sessionId === sessionId) {
+          reread()
+        }
+      }
+    })
     release = host.observeConversationPublications(sessionId, {
       next: (hint) => {
         if (settled) {

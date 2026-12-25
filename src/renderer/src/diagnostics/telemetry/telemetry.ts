@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 // Typed renderer-side wrapper around the preload bridge: gives call sites EventMap type safety, while main stays the single validator.
 // Security invariant: the renderer bundles no PostHog SDK — the sole client lives in main, off the renderer's attack surface.
 
@@ -17,6 +18,9 @@ let lastTerminalUserInputAt: number | null = null
 
 /** Report admitted xterm input once a minute within each UTC day; main owns consent and daily deduplication. */
 export function recordAdmittedTerminalUserInput(): void {
+  if (selfHosted) {
+    return
+  }
   const now = Date.now()
   if (
     lastTerminalUserInputAt !== null &&
@@ -62,6 +66,9 @@ export function trackWithResult<N extends EventName>(
   name: N,
   props: EventProps<N>
 ): Promise<boolean | void> {
+  if (selfHosted) {
+    return Promise.resolve(false)
+  }
   // Telemetry must never throw into renderer callers; log IPC failure for breadcrumbs instead of rethrowing or silently swallowing.
   try {
     return (
@@ -78,6 +85,9 @@ export function trackWithResult<N extends EventName>(
 
 /** Resolve without rejecting so callers can order settings writes after opt-in telemetry. */
 export function setOptIn(optedIn: boolean): Promise<void> {
+  if (selfHosted) {
+    return Promise.resolve()
+  }
   try {
     return (
       window.api?.telemetrySetOptIn?.(optedIn)?.catch((err) => {
@@ -92,6 +102,9 @@ export function setOptIn(optedIn: boolean): Promise<void> {
 
 // Fails closed to `pending_banner` when the bridge is missing, so the UI never shows a live toggle we can't confirm.
 export async function getConsentState(): Promise<TelemetryConsentState> {
+  if (selfHosted) {
+    return { effective: 'disabled', reason: 'orca_disabled' }
+  }
   try {
     const result = await window.api?.telemetryGetConsentState?.()
     return isTelemetryConsentState(result) ? result : { effective: 'pending_banner' }
@@ -103,6 +116,9 @@ export async function getConsentState(): Promise<TelemetryConsentState> {
 
 /** Banner dismissal persists silent opt-in, never telemetry_opted_in. Resolve without rejecting so subsequent settings fetch waits for persistence. */
 export function acknowledgeBanner(): Promise<void> {
+  if (selfHosted) {
+    return Promise.resolve()
+  }
   try {
     return (
       window.api?.telemetryAcknowledgeBanner?.()?.catch((err) => {

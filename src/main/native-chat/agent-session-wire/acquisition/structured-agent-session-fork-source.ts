@@ -34,6 +34,7 @@ import { structuredAgentSessionForkBoundary } from './structured-agent-session-f
 import { nativeForkCopyReaches } from './structured-agent-session-native-fork-reach'
 
 export type StructuredAgentSessionForkInput = {
+  callerKey?: string
   host: StructuredAgentSessionHost
   sessionId: string
   throughItemId: string

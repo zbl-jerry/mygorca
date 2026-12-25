@@ -1,0 +1,495 @@
+{
+  "kind": "node-only",
+  "hardware": {
+    "darwin": "24.6.0",
+    "arch": "arm64",
+    "model": "Apple M4",
+    "cores": 10,
+    "ramBytes": 25769803776
+  },
+  "started": "2026-12-25T05:36:36.053Z",
+  "frames": [
+    {
+      "atMs": 15031.344707999999,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 49790976,
+          "cpuTimeSeconds": 0.02,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 49790976,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 16027.683792,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 51888128,
+          "cpuTimeSeconds": 0.03,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 51888128,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 17031.238792,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 52412416,
+          "cpuTimeSeconds": 0.03,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 52412416,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 18026.741625000002,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 52936704,
+          "cpuTimeSeconds": 0.03,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 52936704,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 19026.662500000002,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 53116928,
+          "cpuTimeSeconds": 0.04,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 53116928,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 20030.306125000003,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 53444608,
+          "cpuTimeSeconds": 0.04,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 53444608,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 21031.854875,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 54575104,
+          "cpuTimeSeconds": 0.04,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 54575104,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 22028.682625,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 58982400,
+          "cpuTimeSeconds": 0.04,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 58982400,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 23031.431167000002,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 59768832,
+          "cpuTimeSeconds": 0.05,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 59768832,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 24037.842667,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 60014592,
+          "cpuTimeSeconds": 0.05,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 60014592,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 25041.449917,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 60309504,
+          "cpuTimeSeconds": 0.05,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 60309504,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 26039.411417000003,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 60522496,
+          "cpuTimeSeconds": 0.06,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 60522496,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 27041.482,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 60702720,
+          "cpuTimeSeconds": 0.06,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 60702720,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 28024.997042000003,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 60882944,
+          "cpuTimeSeconds": 0.06,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 60882944,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 29027.286500000002,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 60899328,
+          "cpuTimeSeconds": 0.06,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 60899328,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 30040.843917000002,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 62390272,
+          "cpuTimeSeconds": 0.07,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 62390272,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 31040.964917,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 62472192,
+          "cpuTimeSeconds": 0.07,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 62472192,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 32031.068458,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 62685184,
+          "cpuTimeSeconds": 0.07,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 62685184,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 33039.099625,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 62865408,
+          "cpuTimeSeconds": 0.08,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 62865408,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 34025.764958,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 62865408,
+          "cpuTimeSeconds": 0.08,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 62865408,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 35040.5495,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 63045632,
+          "cpuTimeSeconds": 0.08,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 63045632,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 36040.665583,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 63045632,
+          "cpuTimeSeconds": 0.08,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 63045632,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 37040.240125000004,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 63225856,
+          "cpuTimeSeconds": 0.09,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 63225856,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 38028.8265,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 63406080,
+          "cpuTimeSeconds": 0.09,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 63406080,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 39030.726625,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 63668224,
+          "cpuTimeSeconds": 0.09,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 63668224,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 40032.181417,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 63913984,
+          "cpuTimeSeconds": 0.09,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 63913984,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 41027.158583000004,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 65323008,
+          "cpuTimeSeconds": 0.1,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 65323008,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 42025.530125000005,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 66240512,
+          "cpuTimeSeconds": 0.1,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 66240512,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 43029.651792000004,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 67272704,
+          "cpuTimeSeconds": 0.1,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 67272704,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 44036.942542000004,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 67616768,
+          "cpuTimeSeconds": 0.11,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 67616768,
+      "agentBytes": 0,
+      "missing": []
+    },
+    {
+      "atMs": 45038.505708000004,
+      "processes": [
+        {
+          "pid": 6456,
+          "ppid": 6453,
+          "rssBytes": 68681728,
+          "cpuTimeSeconds": 0.11,
+          "role": "shell"
+        }
+      ],
+      "rssBytes": 68681728,
+      "agentBytes": 0,
+      "missing": []
+    }
+  ],
+  "elapsedMs": 30007.161000000007,
+  "byPid": [
+    {
+      "pid": 6456,
+      "role": "shell",
+      "observations": 31,
+      "rssBytes": 62390272,
+      "cpuPercent": 0.29992840708922774
+    }
+  ],
+  "totals": {
+    "idleMedianBytes": 62390272,
+    "agentMedianBytes": 0,
+    "idleCpuPercent": 0.29992840708922774,
+    "agentCpuPercent": 0
+  },
+  "errors": []
+}

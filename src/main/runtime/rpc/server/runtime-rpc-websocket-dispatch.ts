@@ -1,3 +1,4 @@
+import { isBoundRuntimeRelayDevice } from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
 import type { WebSocket } from 'ws'
 import { callerScopeOf, devicePrincipalOf } from './pairing/device-principal'
 import type { AuthenticatedMobileSocket } from '../mobile/mobile-socket-wiring'
@@ -156,6 +157,15 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       reply(JSON.stringify(this.buildError(request.id, 'unauthorized', 'Invalid device token')))
       return
     }
+    const remote = device.scope === 'runtime' && device.pairingReach === 'relay'
+    if (
+      remote &&
+      (authenticatedSocket?.transport.transport !== 'relay' || !isBoundRuntimeRelayDevice(device))
+    ) {
+      return reply(
+        JSON.stringify(this.buildError(request.id, 'forbidden', 'Unauthorized Relay device'))
+      )
+    }
     if (this.accountPhones.refuses(device.accountPhone, request.method)) {
       return reply(JSON.stringify(this.buildError(request.id, 'phone_pass_required', 'No pass')))
     }
@@ -184,6 +194,23 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
     if (!admitted) {
       return
     }
+    const { expectedRuntimeId: pin, executionHost } = admitted.request
+    const target = parseExecutionHostId(typeof executionHost === 'string' ? executionHost : null)
+    const relayId =
+      target?.kind === 'runtime' && target.environmentId.startsWith('mygorca-')
+        ? target.environmentId
+        : null
+    if (
+      pin !== undefined &&
+      !(relayId && device.scope === 'runtime' && !viewed) &&
+      (executionHost !== undefined || pin !== this.runtime.getRuntimeId())
+    ) {
+      const error = this.buildError(request.id, 'remote_runtime_unavailable', 'Runtime changed')
+      return reply(JSON.stringify(error))
+    }
+    if (remote && (viewed || admitted.request.executionHost !== undefined)) {
+      return reply(JSON.stringify(this.buildError(request.id, 'forbidden', 'No Relay recursion')))
+    }
     if (viewed) {
       await this.dispatchForDevice(admitted.request, reply, sendBinary, ws, authenticatedSocket, {
         deviceId: viewed.deviceId,
@@ -205,6 +232,11 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       transport?.transport === 'direct' && transport.hasUpgradeOrigin === true
     )
 
+    if (request.method === 'mygo.forwards.subscribe') {
+      const { subscribeForwards } = await import('../../../orcad/runtime-relay/forward-registry')
+      return subscribeForwards(authenticatedSocket, request, reply, this.runtime.getRuntimeId())
+    }
+
     // Relay bypasses local dispatcher checks; admit only mobile-allowlisted methods.
     if (device.scope === 'mobile' && MOBILE_RPC_METHOD_ALLOWLIST.has(request.method)) {
       // Forward desktop-negotiated capabilities to phone server sockets.
@@ -215,18 +247,30 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       if (isUntaggedTrackerCall(request) && authenticatedSocket && !device.parentDeviceId) {
         request = await withDefaultScopeServer(request, this.runtime, this.mobileRelayHostCatalog)
       }
-      const localRequest = this.relayMobileRequest(
-        request,
-        raw,
-        reply,
-        sendBinary,
-        authenticatedSocket
-      )
+      const socket = authenticatedSocket
+      const localRequest = this.relayMobileRequest(request, raw, reply, sendBinary, socket)
       if (!localRequest) {
         return
       }
       request = localRequest
     } else if (device.scope === 'runtime' && request.executionHost !== undefined) {
+      if (relayId) {
+        try {
+          const { forwardDesktopRelay } = await import('../../../orcad/runtime-relay/forward')
+          await forwardDesktopRelay(
+            relayId,
+            authenticatedSocket,
+            request,
+            await this.dispatcher.ensureMethodLoaded(request.method),
+            reply,
+            sendBinary
+          )
+        } catch {
+          const message = 'Relay request failed. Check the remote result before retrying.'
+          reply(JSON.stringify(this.buildError(request.id, 'remote_runtime_unavailable', message)))
+        }
+        return
+      }
       const runHere = await relayRuntimeClientCall(
         {
           relay: this.mobileDesktopRelay,

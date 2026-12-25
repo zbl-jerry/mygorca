@@ -1,3 +1,4 @@
+import { hasMygo } from '@/web/preload-api/mygo'
 import { useRef, useState } from 'react'
 import { Badge } from '../../ui/badge'
 import { translate } from '../../../i18n/i18n'
@@ -72,10 +73,15 @@ export function MobilePairingConnectionOptions({
   // Unconfigured builds have no Relay sign-in endpoint; mark unavailable instead of offering a dead CTA.
   const configured = authStatus?.configured !== false
   const server = useCustomRelayServer({ connectionMode: value, onConnectionModeChange: onChange })
-  const ownActive = server.active
+  const customOnly = hasMygo()
+  const environmentManaged = customOnly && server.environmentOverrides
+  const ownActive = server.active || environmentManaged
   // Picking "Your own relay" only reveals its fields; nothing switches until the user applies.
   const [ownDraftOpen, setOwnDraftOpen] = useState(false)
-  const showOwnDraft = ownDraftOpen && !server.managedPinned
+  const showOwnDraft =
+    !environmentManaged &&
+    (ownDraftOpen || (customOnly && !ownActive && !relayBlocked)) &&
+    !server.managedPinned
   const choice: ConnectionChoice = showOwnDraft
     ? 'own-relay'
     : value === 'local-only'
@@ -86,15 +92,16 @@ export function MobilePairingConnectionOptions({
   // Relay status belongs to whichever relay server is active, and only while a relay is selected.
   const statusRow: 'orca-relay' | 'own-relay' | null =
     value === 'automatic' && !showOwnDraft ? (ownActive ? 'own-relay' : 'orca-relay') : null
-  const needsSignIn = statusRow !== null && !signedIn && configured
+  const needsSignIn = statusRow !== null && !signedIn && configured && !relayBlocked
   // Availability is a property of the active server, not of the current selection.
   const relayUnavailable = !signedIn && !configured
   const choiceDisabled: Record<ConnectionChoice, boolean> = {
     // A team block turns off the relay service whichever server is active.
-    'orca-relay': relayMintRetrying || relayBlocked || (relayUnavailable && !ownActive),
+    'orca-relay':
+      customOnly || relayMintRetrying || relayBlocked || (relayUnavailable && !ownActive),
     // Stays selectable when unconfigured so invalid saved settings can be fixed.
-    'own-relay': relayMintRetrying || relayBlocked || server.managedPinned,
-    lan: false
+    'own-relay': relayMintRetrying || relayBlocked || server.managedPinned || environmentManaged,
+    lan: customOnly
   }
   const focusableChoice = choiceDisabled[choice]
     ? (CONNECTION_CHOICES.find((candidate) => !choiceDisabled[candidate]) ?? choice)
@@ -187,7 +194,7 @@ export function MobilePairingConnectionOptions({
         </Badge>
       )
     }
-    if (signedIn && statusRow === row) {
+    if (signedIn && statusRow === row && (!customOnly || relayMintFailed || relayMintRetrying)) {
       return (
         <Badge variant="outline" className="text-[11px]">
           {relayMintRetrying
@@ -233,26 +240,38 @@ export function MobilePairingConnectionOptions({
 
   const ownRelayHost = server.saved ? relayCellLabel(server.saved.relayDirectorUrl) : null
   const ownRelayDescription = relayBlocked
-    ? t(
-        'auto.components.settings.MobilePairingConnectionOptions.ownRelayTeamDisabled',
-        'Relays are turned off by your team. Use LAN.'
-      )
-    : server.managedPinned
-      ? t('plugins.catalog.managedByTeam', 'Managed by your team')
-      : compact && !ownActive
+    ? customOnly
+      ? t('settings.customRelay.relayBlocked', 'Your team has disabled Relay.')
+      : t(
+          'auto.components.settings.MobilePairingConnectionOptions.ownRelayTeamDisabled',
+          'Relays are turned off by your team. Use LAN.'
+        )
+    : environmentManaged
+      ? configured
         ? t(
-            'auto.components.settings.MobilePairingConnectionOptions.ownRelaySetup',
-            'Set up a relay and sign-in service you run in Settings.'
+            'settings.customRelay.environmentOwned',
+            'The sign-in server and relay are set by environment variables.'
           )
-        : relayUnavailable && ownActive
+        : t(
+            'settings.customRelay.environmentInvalid',
+            'Check the server URLs and client ID in the environment variables, then restart the app.'
+          )
+      : server.managedPinned
+        ? t('plugins.catalog.managedByTeam', 'Managed by your team')
+        : compact && !ownActive
           ? t(
-              'auto.components.settings.MobilePairingConnectionOptions.ownRelayUnavailable',
-              'The saved server settings are invalid. Update them below.'
+              'auto.components.settings.MobilePairingConnectionOptions.ownRelaySetup',
+              'Set up a relay and sign-in service you run in Settings.'
             )
-          : t(
-              'auto.components.settings.MobilePairingConnectionOptions.ownRelayDescription',
-              'Use a relay and sign-in service you run. Phone can be on cellular or any Wi‑Fi.'
-            )
+          : relayUnavailable && ownActive
+            ? t(
+                'auto.components.settings.MobilePairingConnectionOptions.ownRelayUnavailable',
+                'The saved server settings are invalid. Update them below.'
+              )
+            : t(
+                'auto.components.settings.MobilePairingConnectionOptions.ownRelayDescription',
+                'Use a relay and sign-in service you run. Phone can be on cellular or any Wi‑Fi.'
+              )
 
   return (
     <div id={id} className={cn('space-y-2', compact && 'space-y-1.5')}>
@@ -265,31 +284,35 @@ export function MobilePairingConnectionOptions({
         onKeyDown={handleArrowKeys}
         className="overflow-hidden rounded-md border border-border"
       >
-        <MobilePairingPathOption
-          selected={choice === 'orca-relay'}
-          tabIndex={focusableChoice === 'orca-relay' ? 0 : -1}
-          disabled={choiceDisabled['orca-relay']}
-          positionInSet={1}
-          setSize={3}
-          optionRef={(el) => {
-            optionRefs.current['orca-relay'] = el
-          }}
-          onSelect={() => select('orca-relay')}
-          title={t(
-            'auto.components.settings.MobilePairingConnectionOptions.anywhereTitle',
-            'Orca Relay'
-          )}
-          description={relayDescription}
-          trailing={relayBadge('orca-relay')}
-        />
-        {relayStatusPanels('orca-relay')}
-        <div className="border-t border-border" />
+        {!customOnly ? (
+          <>
+            <MobilePairingPathOption
+              selected={choice === 'orca-relay'}
+              tabIndex={focusableChoice === 'orca-relay' ? 0 : -1}
+              disabled={choiceDisabled['orca-relay']}
+              positionInSet={1}
+              setSize={3}
+              optionRef={(el) => {
+                optionRefs.current['orca-relay'] = el
+              }}
+              onSelect={() => select('orca-relay')}
+              title={t(
+                'auto.components.settings.MobilePairingConnectionOptions.anywhereTitle',
+                'Orca Relay'
+              )}
+              description={relayDescription}
+              trailing={relayBadge('orca-relay')}
+            />
+            {relayStatusPanels('orca-relay')}
+            <div className="border-t border-border" />
+          </>
+        ) : null}
         <MobilePairingPathOption
           selected={choice === 'own-relay'}
           tabIndex={focusableChoice === 'own-relay' ? 0 : -1}
           disabled={choiceDisabled['own-relay']}
-          positionInSet={2}
-          setSize={3}
+          positionInSet={customOnly ? 1 : 2}
+          setSize={customOnly ? 1 : 3}
           optionRef={(el) => {
             optionRefs.current['own-relay'] = el
           }}
@@ -302,7 +325,7 @@ export function MobilePairingConnectionOptions({
           trailing={relayBadge('own-relay')}
         />
         {relayStatusPanels('own-relay')}
-        {compact && choice === 'own-relay' && ownActive ? (
+        {compact && choice === 'own-relay' && server.active ? (
           <div
             className="flex items-center justify-between gap-3 border-t border-border/60 py-2 pl-10 pr-3"
             data-testid="own-relay-server-line"
@@ -327,7 +350,7 @@ export function MobilePairingConnectionOptions({
             </Button>
           </div>
         ) : null}
-        {!compact && choice === 'own-relay' ? (
+        {!compact && choice === 'own-relay' && !environmentManaged ? (
           <MobileCustomRelayFields
             server={server}
             onApply={() => {
@@ -337,22 +360,26 @@ export function MobilePairingConnectionOptions({
             }}
           />
         ) : null}
-        <div className="border-t border-border" />
-        <MobilePairingPathOption
-          selected={choice === 'lan'}
-          tabIndex={focusableChoice === 'lan' ? 0 : -1}
-          positionInSet={3}
-          setSize={3}
-          optionRef={(el) => {
-            optionRefs.current.lan = el
-          }}
-          onSelect={() => select('lan')}
-          title={t('auto.components.settings.MobilePairingConnectionOptions.localTitle', 'LAN')}
-          description={t(
-            'auto.components.settings.MobilePairingConnectionOptions.localDescription',
-            'Phone must be on this Wi‑Fi or connected through Tailscale. No account needed.'
-          )}
-        />
+        {!customOnly ? (
+          <>
+            <div className="border-t border-border" />
+            <MobilePairingPathOption
+              selected={choice === 'lan'}
+              tabIndex={focusableChoice === 'lan' ? 0 : -1}
+              positionInSet={3}
+              setSize={3}
+              optionRef={(el) => {
+                optionRefs.current.lan = el
+              }}
+              onSelect={() => select('lan')}
+              title={t('auto.components.settings.MobilePairingConnectionOptions.localTitle', 'LAN')}
+              description={t(
+                'auto.components.settings.MobilePairingConnectionOptions.localDescription',
+                'Phone must be on this Wi‑Fi or connected through Tailscale. No account needed.'
+              )}
+            />
+          </>
+        ) : null}
       </div>
       <MobileRelayServerSwitchDialog
         open={server.pending !== null}

@@ -1,3 +1,8 @@
+import {
+  relays,
+  manuallyDisconnectedEnvironmentIds,
+  refreshWebRelays as readRelays
+} from './web-runtime-relays'
 import type {
   RuntimeHostStatusSnapshot,
   RuntimeHostStatusResponse
@@ -31,7 +36,10 @@ export const webRuntimeState: {
   worktreeCardV2RuntimeEnvironmentId: string | null
   activeClient: WebRuntimeClient | null
   activeClientEnvironmentId: string | null
-  cachedDetectedWorktrees: { loadedAt: number; worktrees: Worktree[] } | null
+  cachedDetectedWorktrees: Map<
+    string,
+    { loadedAt: number; worktrees: Worktree[]; revision: number }
+  >
 } = {
   activeEnvironment: null,
   zcodePlanSiteRuntimeOwner: null,
@@ -42,9 +50,12 @@ export const webRuntimeState: {
   worktreeCardV2RuntimeEnvironmentId: null,
   activeClient: null,
   activeClientEnvironmentId: null,
-  cachedDetectedWorktrees: null
+  cachedDetectedWorktrees: new Map()
 }
 
+export { manuallyDisconnectedEnvironmentIds, disconnectRelay } from './web-runtime-relays'
+export const refreshWebRelays = (local: StoredWebRuntimeEnvironment) =>
+  readRelays(local, isActivePairing)
 const statusListeners = new Set<(snapshot: RuntimeHostStatusSnapshot) => void>()
 export function subscribeWebRuntimeStatus(
   callback: (snapshot: RuntimeHostStatusSnapshot) => void
@@ -56,7 +67,10 @@ export function subscribeWebRuntimeStatus(
 }
 export function readWebRuntimeStatusSnapshots(): RuntimeHostStatusSnapshot[] {
   const snapshot = webRuntimeState.activeClient?.statusOwner?.read()
-  return snapshot ? [snapshot] : []
+  return [
+    ...(snapshot ? [snapshot] : []),
+    ...[...relays.values()].flatMap(({ client }) => client?.statusOwner?.read() ?? [])
+  ]
 }
 export async function observeWebRuntimeStatus(
   selector: string,
@@ -66,6 +80,13 @@ export async function observeWebRuntimeStatus(
   const environment = resolveEnvironment(selector)
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
     return manuallyDisconnectedResponse(environment)
+  }
+  if (relays.has(environment.id)) {
+    return getClientForEnvironment(environment).statusOwner!.refresh({
+      timeoutMs,
+      observeOnly: true,
+      ...(force ? { force } : {})
+    })
   }
   const existing = webRuntimeState.activeClient?.statusOwner
   if (existing) {
@@ -84,12 +105,10 @@ export async function observeWebRuntimeStatus(
   }
 }
 
-export const manuallyDisconnectedEnvironmentIds = new Set<string>()
-
 export const runtimeCallQueuePool = new RuntimeRpcCallQueuePool()
 
 export function invalidateRuntimeWorktreeCaches(): void {
-  webRuntimeState.cachedDetectedWorktrees = null
+  webRuntimeState.cachedDetectedWorktrees.clear()
 }
 
 export function getClientForEnvironment(
@@ -97,6 +116,36 @@ export function getClientForEnvironment(
 ): WebRuntimeClient {
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
     throw new Error('runtime_manually_disconnected')
+  }
+  const relay = relays.get(environment.id)
+  if (relay && relay.environment !== environment) {
+    throw new Error(PAIRING_CHANGED_MESSAGE)
+  }
+  if (relay) {
+    const local = requireActiveEnvironment()
+    return (relay.client ??= new WebRuntimeClient(getPreferredWebRuntimeConnection(local), {
+      credential: credentialFor(local),
+      executionHost: `runtime:${environment.id}`,
+      assertCurrent: () => {
+        if (!isActivePairing(local) || relays.get(environment.id) !== relay) {
+          throw new Error(PAIRING_CHANGED_MESSAGE)
+        }
+      },
+      status: {
+        environmentId: environment.id,
+        pairingRevision: pairingRevisionOf(environment),
+        publish: (snapshot) => {
+          for (const listener of statusListeners) {
+            listener(snapshot)
+          }
+        },
+        verified: (response) => {
+          if (response.ok) {
+            environment.runtimeId = response._meta.runtimeId
+          }
+        }
+      }
+    }))
   }
   // Why: a request captured before a re-pair must not reopen a client with the replaced token.
   if (!isActivePairing(environment)) {
@@ -150,6 +199,10 @@ function credentialFor(environment: StoredWebRuntimeEnvironment) {
 }
 
 export function closeActiveRuntimeClients(): void {
+  for (const relay of relays.values()) {
+    relay.client?.close()
+  }
+  relays.clear()
   webRuntimeState.activeClient?.close()
   webRuntimeState.activeClient = null
   webRuntimeState.activeClientEnvironmentId = null
@@ -185,6 +238,13 @@ export function manuallyDisconnectedResponse(
 
 export function resolveEnvironment(selector: string): StoredWebRuntimeEnvironment {
   const environment = requireActiveEnvironment()
+  const relay = relays.get(selector)
+  if (relay) {
+    return relay.environment
+  }
+  if (selector.startsWith('mygorca-')) {
+    throw new Error('Unknown Mygorca Relay host')
+  }
   if (selector === environment.id || selector === environment.name || selector === 'active') {
     return environment
   }

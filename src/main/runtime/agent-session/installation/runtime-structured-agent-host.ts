@@ -16,10 +16,7 @@ import { resolveStructuredAgentCommandAsync } from '../../../native-chat/agent-l
 import { structuredAgentConfiguredArgs } from '../../../native-chat/agent-launch/structured-agent-configured-args'
 import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
-import {
-  structuredAgentLaunchEnv,
-  type StructuredAgentLaunchEnvSettings
-} from '../environment/structured-agent-launch-env'
+import * as launchEnv from '../environment/structured-agent-launch-env'
 import type { StructuredAgentId } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { RuntimeWorkspaceCatalog } from '../../workspaces/catalog/workspace-catalog'
 import type { OrcaRuntimeWithRefreshPtyWorktreeRecordsFromController } from '../../terminal/lifecycle/pty-worktree-refresh'
@@ -83,12 +80,18 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
       open ?? startLocalAgentSessionRecordStoreOpen(this.recordStoreLocation(), maintenanceAfter)
   }
 
+  protected accountHomeEnv(agent: StructuredAgentId, settings = this.requireStore().getSettings()) {
+    return this.structuredAgentLaunchEnv(agent, launchEnv.accountHomeSettings(agent, settings))
+  }
+
   /** Apply the host-owning desktop's account overlay to configured agent environment. */
   protected structuredAgentLaunchEnv(
     agent: StructuredAgentId,
-    settings: Partial<StructuredAgentLaunchEnvSettings>
+    settings: Partial<launchEnv.StructuredAgentLaunchEnvSettings>,
+    sessionId?: string
   ) {
-    return structuredAgentLaunchEnv(agent, settings, this.accounts.hostLaunchEnvFor(agent))
+    const account = this.accounts.hostLaunchEnvFor(agent)
+    return launchEnv.structuredAgentLaunchEnv(agent, settings, account, process.platform, sessionId)
   }
 
   protected structuredAgentCatalogDependencies(): StructuredAgentModelCatalogDeps &
@@ -107,8 +110,8 @@ export abstract class RuntimeStructuredAgentHost extends OrcaRuntimeWithStartTui
       resolveLaunchArgs: (agent) => structuredAgentConfiguredArgs(agent, getSettings()),
       resolveShellEnvironmentPolicy: () => nativeChatShellEnvironmentPolicy(getSettings()),
       resolveClaudeAuthPolicy: () => claudeStructuredAuthPolicyForSettings(getSettings()),
-      resolveAgentLaunchEnv: (agent) =>
-        isTuiAgent(agent) ? this.structuredAgentLaunchEnv(agent, getSettings()) : {},
+      resolveAgentLaunchEnv: (agent, sessionId) =>
+        isTuiAgent(agent) ? this.structuredAgentLaunchEnv(agent, getSettings(), sessionId) : {},
       resolveAgentCommandSettings: () => getSettings(),
       resolveCodexAccountKind: (home) => resolveStructuredCodexAccountKind(home, getSettings()),
       bindClaudeRateLimits: (home, accountId) =>

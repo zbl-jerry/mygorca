@@ -37,6 +37,8 @@ type Props = {
   visible: boolean
   workspaceName: string
   agentOptions: readonly MobileNewTabAgentOption[]
+  claudeProfiles: readonly { id: string; name: string }[]
+  onCreateClaudeChat: (profileId: string) => void
   /** Chat or CLI for the agents below; null where the host can't take a pick. */
   surfaceChoice: NewTabAgentSurfaceChoice | null
   /** Loading, none, other-server or error; shown instead of the agent grid. */
@@ -79,6 +81,8 @@ export function MobileNewTabSheet({
   visible,
   workspaceName,
   agentOptions,
+  claudeProfiles,
+  onCreateClaudeChat,
   surfaceChoice,
   agentStatusRow,
   bot,
@@ -193,6 +197,17 @@ export function MobileNewTabSheet({
                       : undefined
                 }
                 onPress={() => closeAndRun(() => onCreateAgent(option))}
+              />
+            ))
+          : null}
+        {showAgentRows
+          ? claudeProfiles.map((profile) => (
+              <ListRow
+                key={`claude-profile-${profile.id}`}
+                title={profile.name}
+                subtitle={`Claude · ${t('session.sheets.chat', 'Chat')}`}
+                leading={<MobileAgentIcon agentId="claude" size={AGENT_MARK_SIZE} />}
+                onPress={() => closeAndRun(() => onCreateClaudeChat(profile.id))}
               />
             ))
           : null}

@@ -1,3 +1,4 @@
+import { checkRelayOwner, sendRelayInput } from '../../../orcad/runtime-relay/session'
 import { teamSharingOn } from '../../../bots/team-share/team-sharing-switch'
 import type { WebSocket } from 'ws'
 import type { TerminalStreamFrame } from '../../../../shared/terminal/stream/terminal-stream-protocol'
@@ -69,6 +70,9 @@ export class RuntimeRpcBinaryRouting extends RuntimeRpcState {
     }
     const connectionId = this.mobileSocketWiring?.getConnectionId(ws)
     // A paired client's relayed channel goes to its own host link, never to a stream here.
+    if (connectionId && sendRelayInput(connectionId, bytes)) {
+      return
+    }
     if (connectionId && this.mobileDesktopRelay?.binaryLanes.route(connectionId, bytes)) {
       return
     }
@@ -146,6 +150,7 @@ export class RuntimeRpcBinaryRouting extends RuntimeRpcState {
     this.pairingInitializationFailure = identity.ok ? null : identity.failure
     this.deviceRegistry?.setOnPairedDevicesChanged((change) => {
       if (!change.labelOnly) {
+        checkRelayOwner()
         this.runtime.republishClientHostedBrowserRows()
       }
       this.announcePairedDevicesChanged(change)

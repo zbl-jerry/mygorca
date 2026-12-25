@@ -12,6 +12,9 @@ import {
 const TEAM_SHARING_TEST_SWITCH = 'ORCA_TEST_TEAM_SHARING'
 
 export function teamSharingOn(): boolean {
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    return false
+  }
   return isActiveCloudFlagOn(ORCA_CLOUD_TEAM_SHARING_FLAG) || teamSharingForcedForRigs()
 }
 

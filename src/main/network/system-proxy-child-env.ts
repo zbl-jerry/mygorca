@@ -1,6 +1,7 @@
+import { applyHostProxy } from './execution-host-proxy'
 import { sharedPromiseSettlementWaiters } from '../../shared/concurrency/promise-settlement-waiters'
 import { normalizeProxyUrl, type NetworkProxySettings } from '../../shared/network/network-proxy'
-import { readNetworkProxySettings } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
+import { readNetworkProxySettings } from './network-proxy-settings-source'
 import {
   applyProxyEnvToChild,
   GO_NET_HTTP_UNSUPPORTED_PROXY_PROTOCOLS,
@@ -99,6 +100,22 @@ export async function resolveConfiguredOrSystemProxyEnv(
 ): Promise<ResolvedChildProxyEnv> {
   const platform = options.platform ?? process.platform
   const baseEnv = env ?? process.env
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    const settings = readNetworkProxySettings() ?? options.settings
+    const child = { ...baseEnv }
+    applyHostProxy(child, settings)
+    const manual =
+      settings?.hostProxyMode === 'manual' ||
+      (!settings?.hostProxyMode && settings?.httpProxyUrl?.trim())
+    const source = !hasAnyInheritedProxyEnv(child)
+      ? 'none'
+      : manual
+        ? 'settings'
+        : hasInheritedGoProxyForUrls(process.env, options.targetUrls, platform)
+          ? 'inherited'
+          : 'system'
+    return { env: child, fallbackEnvs: [], source }
+  }
   if (hasInheritedGoProxyForUrls(baseEnv, options.targetUrls, platform)) {
     return { env, fallbackEnvs: [], source: 'inherited' }
   }

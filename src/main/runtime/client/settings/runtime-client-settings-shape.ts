@@ -18,7 +18,7 @@ import {
   type WorkspaceCleanupRules,
   type WorkspaceCleanupRulesInput
 } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
-import { legacyLaunchTextUpdates } from '../../../../shared/agent-launch/choices/agent-launch-permission-updates'
+import { clientLaunchTextUpdates } from './runtime-client-settings-launch'
 import { getDefaultNotificationSettings } from '../../../../shared/notifications/notification-settings-defaults'
 import type {
   HostNotificationSettings,
@@ -82,6 +82,8 @@ export type RuntimeClientSettings = Pick<
 > & {
   /** Present on hosts that accept paired edits to their artifact publishing setting. */
   artifactSharingBlockedByTeam?: boolean
+  claudeEnvProfileSelection?: 1
+  claudeEnvProfiles?: { id: string; name: string; enabled: boolean; order: number }[]
   /** Always set; older hosts omit it, so clients must not write it to them (settings.update is strict). */
   workspaceCleanupPolicy: WorkspaceCleanupRules
   hostSettingOverrides: RuntimeHostDisplayLabelOverrides
@@ -263,7 +265,7 @@ export function runtimeClientSettingsUpdateMovesWorktreeRoots(
 }
 
 export function buildRuntimeClientSettingsPatch(
-  beforeSettings: Parameters<typeof legacyLaunchTextUpdates>[0] &
+  beforeSettings: Parameters<typeof clientLaunchTextUpdates>[0] &
     Pick<
       Partial<GlobalSettings>,
       'workspaceCleanupPolicy' | 'notifications' | 'sourceControlAi' | 'commitMessageAi'
@@ -302,7 +304,7 @@ export function buildRuntimeClientSettingsPatch(
       : {}),
     // An older client writes Arguments as it reads them, flag included.
     ...(agentDefaultArgs !== undefined || agentDefaultEnv !== undefined
-      ? legacyLaunchTextUpdates(beforeSettings, { agentDefaultArgs, agentDefaultEnv }, platform)
+      ? clientLaunchTextUpdates(beforeSettings, { agentDefaultArgs, agentDefaultEnv }, platform)
       : {}),
     ...(updates.defaultTuiAgent !== undefined ? { newWorkspaceSetupOnly: false } : {}),
     ...(updates.agentDefaultSurface !== undefined ? { agentDefaultSurfaceChosen: true } : {})

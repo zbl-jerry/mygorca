@@ -1,3 +1,4 @@
+import { hostClaudeProfiles } from '../../claude/claude-env-profiles'
 import { stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { getSystemCodexHomePath } from '../../codex/configuration/homes/codex-home-paths'
@@ -40,6 +41,9 @@ export function isStructuredChatCliForkSourceCurrent(
   workspaceId: string
 ): boolean {
   const record = getStructuredAgentSessionHost()?.deps.store.getRecord(sessionId)
+  if (record?.provider === 'claude' && hostClaudeProfiles()?.resolve(sessionId)) {
+    return false
+  }
   return Boolean(
     record &&
     record.location.workspaceId === workspaceId &&
@@ -81,7 +85,12 @@ export async function prepareStructuredChatCliFork(
   ) {
     throw new Error('Send a message after rewinding this chat, then open it in a terminal.')
   }
+  const profiles = record.provider === 'claude' ? hostClaudeProfiles() : undefined
+  if (profiles?.resolve(record.sessionId)) {
+    throw new Error('Open this managed Claude conversation in a chat to keep its profile.')
+  }
   const requireCurrent = (): void => {
+    profiles?.checkLive(record.sessionId, undefined)
     const current = host.deps.store.requireWritableRecord(record.sessionId)
     const currentHead = agentSessionProviderHandleChainHead(current.providerHandleChain)
     if (

@@ -1,3 +1,4 @@
+import { requireBoundRelayRoute } from '../self-hosted-endpoint'
 import type { MobileEndpointSupervisorDependencies } from '../connection/mobile-endpoint-supervisor-contract'
 import {
   dialRelayThroughDirectorFallback,
@@ -71,6 +72,7 @@ export class MobileRelaySessionEstablisher {
     if (this.args.isStopped()) {
       return
     }
+    requireBoundRelayRoute(relay, this.args.relay)
     await this.args.setRelayRouting(this.args.hostId, relay)
     this.relay = relay
   }

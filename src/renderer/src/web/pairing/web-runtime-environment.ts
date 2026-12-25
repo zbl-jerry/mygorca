@@ -1,3 +1,4 @@
+import { hasMygo, isMygoLocalEndpoint } from '../preload-api/mygo'
 import {
   pairedRuntimeConnectionFromOffer,
   type PairedRuntimeConnection
@@ -83,6 +84,22 @@ export function readStoredWebRuntimeEnvironment(): StoredWebRuntimeEnvironment |
 }
 
 export function saveStoredWebRuntimeEnvironment(environment: StoredWebRuntimeEnvironment): void {
+  if (hasMygo()) {
+    const [endpoint] = environment.endpoints
+    if (
+      readWebDeviceKeySupport() !== 'persistent' ||
+      environment.endpoints.length !== 1 ||
+      !endpoint ||
+      !isMygoLocalEndpoint(endpoint.endpoint)
+    ) {
+      throw new Error('Invalid Mygorca local pairing')
+    }
+    // A launch invitation must stay in memory until its device key is active.
+    if (!endpoint.deviceToken.startsWith(MIGRATED_DEVICE_TOKEN_PREFIX)) {
+      sessionEnvironment = environment
+      return
+    }
+  }
   if (environment.sessionOnly) {
     sessionEnvironment = environment
     // Why: a new session pairing replaces whatever older pairing (and its code) was stored.

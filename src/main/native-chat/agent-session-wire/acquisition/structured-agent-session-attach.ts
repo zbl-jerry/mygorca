@@ -52,6 +52,7 @@ export type AgentSessionAttachParams = {
   accountHome: AgentSessionAccountHome
   /** Retain native in params because fingerprints include it. */
   runtimeKind: 'native'
+  prepareChatRoute?: (created: boolean) => Promise<void>
   /** Host-only create defaults; remote schemas reject these. */
   fork?: {
     sessionId: string

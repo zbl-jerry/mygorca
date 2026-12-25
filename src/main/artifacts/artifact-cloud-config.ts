@@ -15,6 +15,9 @@ export function resolveArtifactCloudApiUrl(
   env: NodeJS.ProcessEnv = process.env,
   packaged = isPackaged()
 ): string {
+  if (process.env.ORCA_SELF_HOSTED === '1' || env.ORCA_SELF_HOSTED === '1') {
+    throw new Error('Cloud sharing is disabled in Mygorca.')
+  }
   const candidate = override?.trim() || env.ORCA_ARTIFACTS_API_URL?.trim()
   const url = new URL(candidate || PRODUCTION_ARTIFACTS_API_URL)
   const loopback = ['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname)

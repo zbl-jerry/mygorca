@@ -1,3 +1,4 @@
+import { clientClaudeProfileChoices } from '../../../claude/claude-env-profiles'
 import { publishedLegacyChatPermissionMode } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../shared/orca-profiles/orca-cloud-team-policy'
 import { SharingUnavailableOnHostError } from '../../../../shared/remote-runtime/host-status/sharing-unavailable-on-host'
@@ -28,7 +29,7 @@ import {
   type AgentLaunchSettings,
   type AgentLaunchSettingsMutation
 } from '../../../../shared/agent-launch/choices/agent-launch-settings'
-import { composeAgentLaunchProfile } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
+import { clientLaunchProfile } from './runtime-client-settings-launch'
 import { agentLaunchSettingsRollbackUpdates } from '../../terminal/launch/agent-launch-settings-rollback'
 import {
   buildRuntimeClientSettingsPatch,
@@ -69,7 +70,7 @@ export class RuntimeClientSettingsController {
     }
     const settings = this.store.getSettings()
     // Older clients read permission from composed argument text, before a stored choice existed.
-    const launchProfile = composeAgentLaunchProfile(settings, process.platform)
+    const launchProfile = clientLaunchProfile(settings, process.platform)
     return {
       // Withheld without a service: clients treat absence as "ask the host", which names the real cause.
       ...projectHostOwnedSettings(settings, [
@@ -85,6 +86,7 @@ export class RuntimeClientSettingsController {
       agentCmdOverrides: settings.agentCmdOverrides ?? {},
       agentDefaultArgs: launchProfile.agentDefaultArgs,
       agentDefaultEnv: launchProfile.agentDefaultEnv,
+      ...clientClaudeProfileChoices(),
       agentStatusHooksEnabled: settings.agentStatusHooksEnabled !== false,
       claudeSubagentNavigationEnabled: settings.claudeSubagentNavigationEnabled !== false,
       // Mobile honors this Copy option; absence from older hosts means on (#19770).

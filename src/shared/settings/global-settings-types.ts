@@ -183,6 +183,7 @@ export type GlobalSettings = GlobalSettingsBase & {
   claudeAgentTeamsMode?: ClaudeAgentTeamsMode
   terminalScrollbackRows: number
   /** Optional app-level proxy for Electron networking and local PTYs; empty preserves system/inherited proxy env. */
+  hostProxyMode?: 'system' | 'manual' | 'disabled'
   httpProxyUrl?: string
   /** Optional semicolon/comma/newline-separated bypass rules for httpProxyUrl. */
   httpProxyBypassRules?: string

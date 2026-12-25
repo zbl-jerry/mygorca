@@ -69,8 +69,8 @@ async function callPinned<TResult>(
     method,
     params,
     options?.timeoutMs ?? ATTACHMENT_CALL_TIMEOUT_MS,
-    undefined,
-    undefined,
+    target.expectedEnvironmentPairingRevision,
+    target.expectedEnvironmentRuntimeId,
     undefined,
     options
   )

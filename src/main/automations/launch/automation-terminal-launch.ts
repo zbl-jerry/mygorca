@@ -1,3 +1,11 @@
+import { homedir } from 'node:os'
+import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
+import { isBunCompiledExecutable } from '../../../shared/runtime/bun-compiled-executable'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
+import { assertTuiAgentLaunchEnabled } from '../../agent-launch/disabled-agent-launch-refusal'
+import { deliverTerminalAgentLaunchPrompt } from '../../runtime/rpc/methods/agent-launch/agent-launch-terminal-prompt'
+import { guardClaudeProfile } from './automation-claude-profile'
 import { automationTerminalLaunchInputs } from '../../../shared/automations/launch/automation-launch-setup'
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
 // Automations observe PTYs, so launch terminal agents regardless of the chat default.
@@ -41,22 +49,98 @@ export async function launchAutomationTerminalAgent(
 ): Promise<AutomationTerminalAgentLaunch> {
   const { automation, run, target, gate } = request
   const agent = automation.agentId
+  const profiles = guardClaudeProfile(automation, gate)
+  const route = profiles?.automationRoute(automation.id)
   const selectedTarget =
     automation.workspaceMode === 'existing'
       ? await resolveLocalExistingWorkspace(runtime, automation, target)
       : undefined
   const selectedWorkspace = selectedTarget?.managedWorktree
+  if (route) {
+    const inputs = automationTerminalLaunchInputs(automation)
+    if (
+      !selectedWorkspace ||
+      (selectedTarget?.scope.folderWorkspace?.executionHostId ??
+        selectedWorkspace.hostId ??
+        getRepoExecutionHostId(target.repo)) !== LOCAL_EXECUTION_HOST_ID ||
+      getRepoExecutionHostId(target.repo) !== LOCAL_EXECUTION_HOST_ID ||
+      process.platform === 'win32' ||
+      !isBunCompiledExecutable() ||
+      inputs.agentArgs ||
+      inputs.extraAgentArgs ||
+      Object.keys(inputs.sessionOptions ?? {}).length
+    ) {
+      throw new AutomationRunLaunchError(
+        'Managed Claude terminals require an existing local workspace on packaged macOS or Linux and no custom arguments.'
+      )
+    }
+    assertTuiAgentLaunchEnabled(agent, runtime.requireStore().getSettings().disabledTuiAgents)
+  }
   // The startup plan trims the prompt for every agent; a blank one launches the agent bare.
   const text = automation.prompt?.trim()
   if (automation.reuseSession && automation.workspaceMode === 'existing' && text) {
     const reused = await sendToReusableSession(
       runtime,
-      { ...request, text },
+      { ...request, text, route },
       selectedWorkspace?.displayName ?? null,
       selectedWorkspace?.hostId ?? getRepoExecutionHostId(target.repo)
     )
     if (reused) {
       return reused
+    }
+  }
+  if (route && profiles && selectedWorkspace) {
+    await profiles.bindTerminalRun(automation.id, run.id, route)
+    gate.check()
+    const argv = [
+      '/usr/bin/env',
+      'ORCA_SELF_HOSTED=1',
+      `ORCA_USER_DATA=${getProfileUserDataPath()}`,
+      `HOME=${homedir()}`,
+      process.execPath,
+      '--claude-profile-run',
+      '--automation',
+      automation.id,
+      run.id
+    ]
+    if (argv.some((value) => /[\r\n\0]/.test(value))) {
+      throw new AutomationRunLaunchError('Invalid managed Claude terminal launch.')
+    }
+    const terminal = await runtime.createTerminal(
+      `id:${selectedWorkspace.id}`,
+      {
+        command: `exec ${argv.map(quotePosixShell).join(' ')}`,
+        launchAgent: 'claude',
+        title: run.title,
+        surfaceOwner: false,
+        signal: gate.signal
+      },
+      undefined,
+      selectedWorkspace,
+      selectedTarget?.scope.folderWorkspace ?? undefined
+    )
+    return {
+      ...runTargetOf(terminal, selectedWorkspace.id, selectedWorkspace.displayName ?? null),
+      ...(text
+        ? {
+            delivery: deliverTerminalAgentLaunchPrompt({
+              runtime,
+              handle: terminal.handle,
+              agent: 'claude',
+              freshLaunch: true,
+              terminalCreation: terminal,
+              signal: gate.signal,
+              text,
+              assertBeforePromptWrite: () => {
+                gate.check()
+                profiles.checkTerminalRun(automation.id, run.id)
+              }
+            }).then(
+              (sent) => ({ error: sent ? null : 'Claude terminal prompt was not delivered.' }),
+              () => ({ error: 'Check the Claude terminal and profile before retrying.' })
+            )
+          }
+        : {})
     }
   }
   const execution: AgentLaunchSurfaceExecution = {

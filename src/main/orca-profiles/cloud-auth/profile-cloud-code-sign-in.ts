@@ -1,6 +1,7 @@
 import type { ConnectCurrentOrcaProfileResult } from '../../../shared/orca-profiles/orca-profiles'
 import type { OrcaCloudAuthConfig } from './profile-cloud-auth-config'
 import { exchangeOrcaCloudAuthCode } from './profile-cloud-client'
+import { requiresExplicitCloudServiceUrl } from './profile-cloud-server-preferences'
 import { cloudSignInFailure } from './profile-cloud-request-error'
 import { beginCloudConnectAttempt } from './profile-cloud-connect-attempts'
 import type { OrcaCloudAuthorizationCode } from './profile-cloud-pkce'
@@ -24,11 +25,13 @@ export async function signInCurrentOrcaProfileWithCode(
   const auth = () => getCurrentOrcaProfileAuthStatus(userDataPath)
   let exchange: Awaited<ReturnType<typeof exchangeOrcaCloudAuthCode>>
   try {
+    const installation = loadOrCreateHostInstallationId(userDataPath)
     exchange = await exchangeOrcaCloudAuthCode(config, {
       ...code,
       localProfileId: active.profile.id,
-      // Created if missing: a first sign-in may come before anything else wrote it.
-      machineId: await loadOrCreateHostInstallationId(userDataPath).catch(() => null)
+      machineId: await (requiresExplicitCloudServiceUrl(config)
+        ? installation
+        : installation.catch(() => null))
     })
   } catch (error) {
     return {

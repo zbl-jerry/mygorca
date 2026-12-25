@@ -39,6 +39,22 @@ it('authenticates upstream users and rejects invalid identity tokens and state',
     const query = new URLSearchParams({ client_id: 'desktop', response_type: 'code', redirect_uri: redirectUri, nonce: 'desktop-nonce', state: 'desktop-state', code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', local_profile_id: 'local' })
     const post = (path: string, data: object, access?: string) => service.app.request(`/v1/desktop/auth/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: JSON.stringify(data) })
     const start = async () => { const response = await service.app.request(`/v1/desktop/auth/authorize?${query}`); expect(response.status).toBe(303); const url = new URL(response.headers.get('location')!); nonce = url.searchParams.get('nonce')!; return url.searchParams.get('state')! }
+    const approval = await service.app.request('/v1/server-sign-in/requests', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
+      clientId:'orca-server',codeChallenge:query.get('code_challenge'),codeChallengeMethod:'S256',state:'state',nonce:'nonce',scope:'openid',machineLabel:'host',machinePlatform:'macos',localProfileId:'local'
+    })})
+    const { verificationUrl, userCode, requestId, claimToken } = await approval.json() as { verificationUrl:string; userCode:string; requestId:string; claimToken:string }
+    const begin = await service.app.request(verificationUrl)
+    const provider = new URL(begin.headers.get('location')!)
+    nonce = provider.searchParams.get('nonce')!
+    const page = await service.app.request(`/v1/desktop/auth/upstream/callback?state=${provider.searchParams.get('state')}&code=provider-code`, {headers:{cookie:begin.headers.get('set-cookie')!.split(';')[0]!}})
+    const form = await page.text()
+    expect(form).toContain('alice@example.com')
+    const confirmed = await service.app.request(verificationUrl, {method:'POST',headers:{cookie:page.headers.get('set-cookie')!.split(';')[0]!,origin:'https://auth.example','content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams({csrf:/name="csrf" value="([^"]+)"/.exec(form)![1]!,userCode,decision:'approve'})})
+    expect(confirmed.status).toBe(200)
+    const poll = await service.app.request('/v1/server-sign-in/requests/poll',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({requestId,claimToken})})
+    const grant = await poll.json() as { code:string; redirectUri:string }
+    const authorized = await post('session', { ...grant, codeVerifier:verifier,nonce:'nonce',state:'state',localProfileId:'local' })
+    expect(await authorized.json()).toMatchObject({cloud:{email:'alice@example.com'}})
     let addressNumber = 0
     const callback = (state: string) => service.app.request(`/v1/desktop/auth/upstream/callback?${new URLSearchParams({ state, code: 'provider-code' })}`, {}, { incoming: { socket: { remoteAddress: `192.0.2.${++addressNumber}` } } })
     const state = await start(), login = await callback(state)

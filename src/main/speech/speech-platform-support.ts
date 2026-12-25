@@ -5,7 +5,10 @@ export function supportsLocalSpeechRecognition(
   platform: NodeJS.Platform = process.platform,
   architecture: string = process.arch
 ): boolean {
-  return Object.hasOwn(transcribeCppPackages, `${platform}-${architecture}`)
+  return (
+    process.env.ORCA_SELF_HOSTED !== '1' &&
+    Object.hasOwn(transcribeCppPackages, `${platform}-${architecture}`)
+  )
 }
 
 export function getSupportedSpeechModels(
@@ -13,6 +16,9 @@ export function getSupportedSpeechModels(
   platform: NodeJS.Platform = process.platform,
   architecture: string = process.arch
 ): SpeechModelManifest[] {
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    return []
+  }
   if (supportsLocalSpeechRecognition(platform, architecture)) {
     return models
   }

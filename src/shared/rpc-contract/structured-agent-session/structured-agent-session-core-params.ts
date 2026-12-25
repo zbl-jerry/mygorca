@@ -137,6 +137,7 @@ export const CreateIntentParams = lazyZodSchema(() =>
       envelope: MutationEnvelope,
       worktree: Identifier('Invalid worktree selector'),
       agent: StructuredAgent,
+      claudeEnvProfileId: z.uuid().optional(),
       ...SOURCE_FIELDS,
       ...CREATE_TAB_FIELDS,
       /** Both fields require `agentSession.create.message.v1` on the executing host. */
@@ -154,7 +155,16 @@ export const CreateIntentParams = lazyZodSchema(() =>
     .strict()
 )
 
-export const CreateParams = lazyZodSchema(() => z.union([AttachParams, CreateIntentParams]))
+export const CreateParams = lazyZodSchema(() =>
+  z.union([
+    AttachParams,
+    CreateIntentParams.refine(
+      (params) =>
+        params.claudeEnvProfileId === undefined ||
+        (params.agent === 'claude' && !params.resumeFrom && !params.forkFrom)
+    )
+  ])
+)
 
 export const CancelParams = lazyZodSchema(() =>
   z

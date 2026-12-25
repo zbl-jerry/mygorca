@@ -33,6 +33,29 @@ const rawNewTabSettingsRead = bindDeferredRpcOperation(
 )
 export const newTabSettingsRead = connectionHostSettingsRead(rawNewTabSettingsRead, 'in-flight')
 
+const claudeProfileSettings = z.object({
+  claudeEnvProfileSelection: z.literal(1),
+  claudeEnvProfiles: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string().trim().min(1),
+      enabled: z.boolean(),
+      order: z.number()
+    })
+  )
+})
+
+export function mobileClaudeProfileChoices(settings: unknown): { id: string; name: string }[] {
+  const parsed = claudeProfileSettings.safeParse(settings)
+  if (!parsed.success) {
+    return []
+  }
+  return parsed.data.claudeEnvProfiles
+    .filter((profile) => profile.enabled)
+    .sort((a, b) => a.order - b.order)
+    .map(({ id, name }) => ({ id, name }))
+}
+
 export const agentLaunchPolicyRead = bindDeferredRpcOperation(
   defineRpcOperation({
     name: 'settings.mobile-automation-agent-policy',

@@ -1,3 +1,4 @@
+import { hasMygo, invokeMygo } from '../mygo'
 import { clipboardHasImage } from './web-clipboard-api'
 import { getBrowserPlatform } from '../web-storage'
 import {
@@ -12,7 +13,9 @@ import {
 
 export async function readWebClipboardText(options?: ReadClipboardTextOptions): Promise<string> {
   return assertClipboardTextWithinLimitWithYield(
-    await (navigator.clipboard?.readText?.() ?? ''),
+    hasMygo()
+      ? await invokeMygo<string>('clipboard.read')
+      : await (navigator.clipboard?.readText?.() ?? ''),
     options
   )
 }
@@ -21,7 +24,13 @@ export async function readWebClipboardText(options?: ReadClipboardTextOptions): 
 export async function readWebClipboardPasteContent(
   options?: ReadClipboardPasteContentOptions
 ): Promise<ClipboardPasteContent> {
-  const text = await readWebClipboardText(options)
+  const paste =
+    hasMygo() && options?.imageProbe
+      ? await invokeMygo<{ text: string; hasImage: boolean }>('clipboard.paste')
+      : null
+  const text = paste
+    ? await assertClipboardTextWithinLimitWithYield(paste.text, options)
+    : await readWebClipboardText(options)
   const filePaths: string[] = []
   // Each browser clipboard read can prompt, so probe only when the caller needs the answer.
   if (!shouldProbeClipboardPasteImage(options?.imageProbe, text, filePaths, getBrowserPlatform())) {
@@ -32,7 +41,7 @@ export async function readWebClipboardPasteContent(
       text,
       filePaths,
       linkHtml: '',
-      hasImage: (await clipboardHasImage()) === true
+      hasImage: paste ? paste.hasImage : (await clipboardHasImage()) === true
     }
   } catch (error) {
     const imageProbeError = error instanceof Error ? error.message : String(error)

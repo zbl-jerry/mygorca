@@ -1,3 +1,9 @@
+import { getRuntimeEnvironmentRegistration } from '../../rpc/environment-revisions/runtime-environment-revision'
+import { observedRuntimeEnvironmentRuntimeId } from '../../rpc/compatibility/runtime-compatibility-cache'
+import {
+  captureWebSessionIntentOwner,
+  type captureRuntimeEnvironmentCall
+} from '../../web-session-tabs-sync/identity/web-runtime-session-environment'
 import { SESSION_TABS_CREATE_TERMINAL_SHELL_RUNTIME_CAPABILITY } from '../../../../../shared/remote-runtime/protocol/session-tabs-runtime-capabilities'
 import { toHostSessionTabId } from '../../../../../shared/workspace-layout/terminal-surface-id'
 import { runtimeEnvironmentSupportsCapability } from '../../rpc/compatibility/runtime-capability-proof'
@@ -25,11 +31,14 @@ export async function resolveCreateTerminalShellParams(
   return { command: args.command ?? args.shell }
 }
 
-export async function buildPlainCreateTerminalParams(
+async function buildPlainCreateTerminalParams(
   environmentId: string,
   args: CreateWebRuntimeSessionTerminalArgs
 ): Promise<Record<string, unknown>> {
   return {
+    ...(args.claudeProfile
+      ? { claudeProfile: { id: args.claudeProfile.id, revision: args.claudeProfile.revision } }
+      : {}),
     worktree: toRuntimeWorktreeSelector(args.worktreeId),
     afterTabId: args.afterTabId ? toHostSessionTabId(args.afterTabId) : undefined,
     targetGroupId: args.targetGroupId,
@@ -46,4 +55,45 @@ export async function buildPlainCreateTerminalParams(
     select: args.activate !== false,
     navigation: 'caller'
   }
+}
+
+export const staleProfile = 'Claude profile is no longer available. Reopen the menu and try again.'
+
+export function terminalCreateOwner(
+  environmentId: string,
+  args: CreateWebRuntimeSessionTerminalArgs
+) {
+  const profile = args.claudeProfile
+  if (!profile) {
+    return captureWebSessionIntentOwner(environmentId)
+  }
+  if (
+    args.agent ||
+    args.launchAgent ||
+    profile.environmentId !== environmentId ||
+    !profile.registration ||
+    profile.registration !== getRuntimeEnvironmentRegistration(environmentId) ||
+    !profile.runtimeId?.trim() ||
+    profile.runtimeId !== observedRuntimeEnvironmentRuntimeId(environmentId)
+  ) {
+    return null
+  }
+  return { environmentId, pairingRevision: profile.registration.revision }
+}
+
+export async function createPlainTerminal(
+  environmentId: string,
+  args: CreateWebRuntimeSessionTerminalArgs,
+  callEnvironment: ReturnType<typeof captureRuntimeEnvironmentCall>
+) {
+  const params = await buildPlainCreateTerminalParams(environmentId, args)
+  if (args.claudeProfile && !terminalCreateOwner(environmentId, args)) {
+    throw new Error(staleProfile)
+  }
+  return callEnvironment({
+    method: 'session.tabs.createTerminal',
+    params,
+    ...(args.claudeProfile ? { expectedEnvironmentRuntimeId: args.claudeProfile.runtimeId } : {}),
+    timeoutMs: 15_000
+  })
 }

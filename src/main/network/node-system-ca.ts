@@ -178,6 +178,11 @@ export async function directFetchWithOsTrust(
       requestInit = { ...init, ...trust }
     }
   }
+  if (process.env.ORCA_SELF_HOSTED === '1' && 'bun' in process.versions) {
+    // Bun otherwise re-reads HTTP_PROXY even for an explicitly direct request.
+    const direct = { ...requestInit, proxy: false }
+    requestInit = direct
+  }
   beforeSend?.()
   return globalThis.fetch(input, requestInit)
 }

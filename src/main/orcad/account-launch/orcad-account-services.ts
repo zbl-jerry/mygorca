@@ -66,7 +66,7 @@ export function createOrcadAccountServices(args: {
   }
   isWslHost?: () => boolean
 }): OrcadAccountServices | null {
-  if ((args.isWslHost ?? isWslHostOrcadProcess)()) {
+  if (process.env.ORCA_SELF_HOSTED === '1' || (args.isWslHost ?? isWslHostOrcadProcess)()) {
     return null
   }
   const { store, clientCodexHomes } = args

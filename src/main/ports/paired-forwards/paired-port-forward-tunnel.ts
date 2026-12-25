@@ -44,7 +44,8 @@ export class PairedPortForwardTunnel {
     readonly hostKeyFingerprint: string,
     private readonly resolveDial: (
       options: PairedPortForwardDialOptions
-    ) => Promise<PairedPortForwardDial>
+    ) => Promise<PairedPortForwardDial>,
+    private readonly onDisconnect?: () => void
   ) {}
 
   isDisposed(): boolean {
@@ -151,6 +152,7 @@ export class PairedPortForwardTunnel {
       onFailure: (failed) => {
         if (this.transport === failed) {
           this.transport = null
+          this.onDisconnect?.()
         }
       }
     })

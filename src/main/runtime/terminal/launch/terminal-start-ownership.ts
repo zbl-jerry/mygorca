@@ -1,3 +1,4 @@
+import { refuseManagedClaudeResume } from '../../../claude/claude-terminal-route'
 import { parseResumeInvocations } from '../../../ai-vault/structured-sessions/history-row-ownership-lookup'
 import { normalizeAgentProviderSession } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { conversationFamily } from '../../../native-chat/conversation-adoption/structured-conversation-key'
@@ -17,10 +18,14 @@ export function assertTerminalStartAllowed(
   const provider = saved?.launchAgent
   const session = normalizeAgentProviderSession(saved?.resumeProviderSession)
   if (provider && session) {
+    if (provider === 'claude') {
+      refuseManagedClaudeResume(session.id)
+    }
     const targets = parseResumeInvocations(command)
     if (
       targets.every(
-        ({ provider: agent, target }) =>
+        ({ provider: agent, target, forkSource }) =>
+          !forkSource &&
           conversationFamily(agent) === conversationFamily(provider) &&
           (target === session.id || target === session.transcriptPath)
       )

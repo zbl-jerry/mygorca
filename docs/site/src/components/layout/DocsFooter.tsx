@@ -30,7 +30,7 @@ export function DocsFooter() {
         <div className="grid gap-12 md:grid-cols-[1.4fr_repeat(3,1fr)]">
           <div>
             <a href={SITE_ORIGIN} className="inline-flex items-center gap-2.5 text-white">
-              <Image src="/docs/logo.svg" alt="" width={32} height={20} />
+              <Image src="/docs/logo.svg" alt="" width={32} height={32} />
               <span className="text-[15px] font-semibold tracking-[-0.02em]">
                 {siteChrome.brand.name}
               </span>

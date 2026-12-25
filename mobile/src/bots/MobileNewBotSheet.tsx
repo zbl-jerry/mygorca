@@ -1,3 +1,4 @@
+import { selfHosted } from '../distribution'
 import { useState } from 'react'
 import { View } from 'react-native'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
@@ -424,7 +425,7 @@ function NewBotForm(props: NewBotSheetProps) {
               setError(null)
               setImporting(true)
             }}
-            onReceive={props.onOpenBot ? () => setReceiving(true) : undefined}
+            onReceive={!selfHosted && props.onOpenBot ? () => setReceiving(true) : undefined}
           />
         )}
       </BottomDrawer>

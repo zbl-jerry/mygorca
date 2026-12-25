@@ -1,3 +1,10 @@
+import { requireRelayInstallStatus } from '../../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
+import { selfHosted } from '../../distribution'
+import {
+  relayIdentity,
+  requireBoundRelayRoute,
+  requirePrivateRelayRoute
+} from '../self-hosted-endpoint'
 import { randomSecureBytes } from '../../platform/random-secure-bytes'
 import type {
   DeviceCredentialInstalled,
@@ -60,6 +67,9 @@ export async function upgradeDirectMobileRelay(args: {
     ...args.dependencies
   }
   let journal = await dependencies.readJournal(args.host.id)
+  if (selfHosted && journal && !journal.relayIdentity) {
+    throw new Error('Missing Relay upgrade identity. Re-pair this host.')
+  }
   const initial = await getEndpoints(args.client, journal?.reqId)
   if (initial === 'relay-pairing-unavailable') {
     if (journal) {
@@ -73,8 +83,15 @@ export async function upgradeDirectMobileRelay(args: {
   if (!initial.relay) {
     return null
   }
-  if (!journal) {
-    journal = createMobileRelayDirectUpgradeJournal(args.host.id, dependencies.randomBytes)
+  if (journal) {
+    requireBoundRelayRoute(initial.relay, journal.relayIdentity)
+  } else {
+    requirePrivateRelayRoute(initial.relay)
+    journal = createMobileRelayDirectUpgradeJournal(
+      args.host.id,
+      dependencies.randomBytes,
+      selfHosted ? relayIdentity(initial.relay) : undefined
+    )
     // Why: the stable reqId and pending secret must survive a lost install response.
     await dependencies.writeJournal(journal)
   }
@@ -106,11 +123,13 @@ async function publishCommitted(
   if (endpoints.installStatus?.state !== 'committed' || !endpoints.relay) {
     throw new Error('direct pairing upgrade was not authoritatively committed')
   }
+  requireBoundRelayRoute(endpoints.relay, journal.relayIdentity)
   const installed = endpoints.installStatus.result
   assertDirectInstall(journal, installed)
   const bundle = MobileRelayCredentialBundleSchema.parse({
     v: 1,
     hostId: host.id,
+    ...(selfHosted ? { relayIdentity: journal.relayIdentity } : {}),
     deviceToken: host.deviceToken,
     current: {
       token: journal.pendingResumeToken,
@@ -145,7 +164,11 @@ async function getEndpoints(
   if (isPairingRelayRpcUnavailable(reply)) {
     return 'relay-pairing-unavailable'
   }
-  return relayPairingEndpointsRead.interpret(reply)
+  const endpoints = relayPairingEndpointsRead.interpret(reply)
+  if (selfHosted && installReqId) {
+    requireRelayInstallStatus(endpoints, installReqId)
+  }
+  return endpoints
 }
 
 function assertDirectInstall(

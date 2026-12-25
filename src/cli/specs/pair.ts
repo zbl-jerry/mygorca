@@ -7,7 +7,7 @@ export const PAIR_COMMAND_SPECS: CommandSpec[] = [
     summary:
       'Pair a phone or another Orca with the Orca already running here, without restarting it',
     usage:
-      'orca pair [--mobile [--relay]] [--address <host>] [--grant-desktop-control] [--rotate] [--json]',
+      'orca pair [--mobile] [--relay] [--address <host>] [--grant-desktop-control] [--rotate] [--json]',
     allowedFlags: [
       ...GLOBAL_FLAGS,
       'mobile',
@@ -28,6 +28,7 @@ export const PAIR_COMMAND_SPECS: CommandSpec[] = [
       'Paired clients and phones can’t create offers through Orca, but anything with a terminal here can. Revoking a paired client also revokes links made from terminals it opened.'
     ],
     examples: [
+      'orca pair --relay',
       'orca pair --mobile',
       'orca pair --mobile --address 100.64.1.20',
       'orca pair --address 100.64.1.20',

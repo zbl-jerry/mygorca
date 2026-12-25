@@ -1,14 +1,37 @@
+import { hasMygo } from '@/web/preload-api/mygo'
 import { useEffect, useState } from 'react'
 import { CircleAlert, Loader2 } from 'lucide-react'
 import { CopyActionButton } from '@/components/clipboard/CopyActionButton'
 import { Button } from '../ui/button'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { MobileRelayMintFailure } from '../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { cn } from '@/lib/class-names'
 import { OrcaSignInButton, OrcaSignInWaitNotice } from '../orca-profiles/OrcaSignInProgress'
 import { relayClockSkewMessage } from './relay-clock-skew-message'
 import { relaySignInPrompt } from './relay-sign-in-prompt'
+
+function relayOnlyGuidance(failure: MobileRelayMintFailure, t: Translate): string {
+  if (failure.code === 'relay_clock_skew' && failure.clockOffsetMs !== undefined) {
+    return relayClockSkewMessage(failure.clockOffsetMs, t)
+  }
+  if (failure.code === 'relay_tls_untrusted') {
+    return t(
+      'auto.components.mobile.MobileRelayMintFailureNotice.customCertificate',
+      'Couldn’t verify the Relay server’s certificate.'
+    )
+  }
+  if (failure.code === 'relay_rate_limited') {
+    return t(
+      'auto.components.mobile.MobileRelayMintFailureNotice.customRateLimited',
+      'Wait a minute and retry.'
+    )
+  }
+  return t(
+    'auto.components.mobile.MobileRelayMintFailureNotice.customSettings',
+    'Check your Relay server settings and sign-in status.'
+  )
+}
 
 export function MobileRelayMintFailureNotice({
   failure,
@@ -32,6 +55,7 @@ export function MobileRelayMintFailureNotice({
   const browserWaiting = useAppStoreKey('orcaProfileSignInProgress', (orcaProfileSignInProgress) =>
     Boolean(orcaProfileSignInProgress?.link)
   )
+  const relayOnly = hasMygo()
   const providerMissing = failure.stage === 'provider_missing'
   // Why: a signed-out Relay fails every mint; "retry or use LAN" hides the one action that works.
   const signInPrompt = relaySignInPrompt(authStatus?.state, failure.code)
@@ -138,7 +162,15 @@ export function MobileRelayMintFailureNotice({
           role={visibleBusy ? 'status' : 'alert'}
           aria-live={visibleBusy ? 'polite' : 'assertive'}
         >
-          <span className="font-medium">{title}</span> {body}
+          <span className="font-medium">
+            {relayOnly && !visibleBusy
+              ? t(
+                  'auto.components.mobile.MobileRelayMintFailureNotice.title',
+                  'Couldn’t create a Relay pairing code.'
+                )
+              : title}
+          </span>{' '}
+          {relayOnly && !visibleBusy ? relayOnlyGuidance(failure, t) : body}
         </p>
         <div className="flex flex-wrap gap-2">
           {canSignIn ? (
@@ -154,14 +186,16 @@ export function MobileRelayMintFailureNotice({
                   )}
             </OrcaSignInButton>
           ) : null}
-          <Button
-            type="button"
-            size={compact ? 'xs' : 'sm'}
-            variant={canSignIn ? 'outline' : 'default'}
-            onClick={onUseLan}
-          >
-            {t('auto.components.mobile.MobileRelayMintFailureNotice.useLan', 'Use LAN')}
-          </Button>
+          {!relayOnly ? (
+            <Button
+              type="button"
+              size={compact ? 'xs' : 'sm'}
+              variant={canSignIn ? 'outline' : 'default'}
+              onClick={onUseLan}
+            >
+              {t('auto.components.mobile.MobileRelayMintFailureNotice.useLan', 'Use LAN')}
+            </Button>
+          ) : null}
           {!reconnectRequired && !notEntitled ? (
             <Button
               type="button"

@@ -1,3 +1,5 @@
+import { unwrapRuntimeRpcResult } from '../../../runtime/rpc/calls/runtime-rpc-result'
+import { hasMygo, invokeMygo } from '../mygo'
 import { holdBrowserAttachmentFiles } from '@/lib/files/drop/browser-attachment-files'
 import { seedCommittedAttachmentImageBlob } from '@/components/editor/document-images/local-image-src-seed'
 import { captureRuntimeEnvironmentRequestRevision } from '@/runtime/rpc/environment-revisions/runtime-environment-revision'
@@ -22,7 +24,11 @@ import {
 import { assertClipboardTextWriteWithinLimitWithYield } from '../../../../../shared/clipboard/clipboard-text'
 import { blobToBase64, convertImageBlobToPng } from '@/lib/clipboard/images/image-blob-png'
 import { copyClipboardTextViaExecCommand } from './web-clipboard-copy-fallback'
-import { callRuntimeEnvelope, callRuntimeResult } from '../../runtime/client/web-runtime-calls'
+import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import {
+  callEnvironmentEnvelope,
+  resolveWebExecutionHost
+} from '../../runtime/client/web-runtime-calls'
 
 export const CLIPBOARD_IMAGE_UPLOAD_CHUNK_BASE64_CHARS = 512 * 1024
 
@@ -35,6 +41,10 @@ export function assertClipboardImageBlobWithinLimit(blob: Blob): void {
 }
 
 async function readClipboardImageBlob(): Promise<Blob | null> {
+  if (hasMygo()) {
+    const png = await invokeMygo<string>('clipboard.png')
+    return png ? new Blob([new Uint8Array(decodeBase64Bytes(png))], { type: 'image/png' }) : null
+  }
   const clipboard = navigator.clipboard as
     | (Clipboard & { read?: () => Promise<ClipboardItem[]> })
     | undefined
@@ -92,6 +102,9 @@ async function readClipboardImagePngBlob(eventImage?: Blob): Promise<Blob | null
 
 export async function writeWebClipboardText(text: string): Promise<void> {
   await assertClipboardTextWriteWithinLimitWithYield(text)
+  if (hasMygo()) {
+    return invokeMygo('clipboard.write', text)
+  }
   const clipboard = navigator.clipboard
   if (typeof clipboard?.writeText === 'function') {
     try {
@@ -136,6 +149,11 @@ export async function writeWebClipboardImage(dataUrl: string): Promise<void> {
   if (!dataUrl.startsWith(PNG_DATA_URL_PREFIX)) {
     throw new Error('Clipboard image must be a PNG data URL')
   }
+  if (hasMygo()) {
+    const png = dataUrl.slice(PNG_DATA_URL_PREFIX.length)
+    assertClipboardImageByteLengthWithinLimit(decodeBase64Bytes(png).length)
+    return invokeMygo('clipboard.writePng', png)
+  }
   if (typeof ClipboardItem === 'undefined' || typeof navigator.clipboard?.write !== 'function') {
     throw new Error('Image clipboard is unavailable in this browser context')
   }
@@ -158,26 +176,33 @@ export async function saveClipboardImageAsTempFileInRuntime(
   if (contentBase64.length > CLIPBOARD_IMAGE_MAX_BASE64_CHARS) {
     throw new Error(CLIPBOARD_IMAGE_TOO_LARGE_ERROR)
   }
-  const connectionId = args?.connectionId ?? null
-  const startResponse = await callRuntimeEnvelope<{ uploadId: string }>(
-    'clipboard.startImageUpload',
-    {
-      expectedBase64Length: contentBase64.length,
-      connectionId,
-      ...(args?.fileName ? { fileName: args.fileName } : {})
-    },
-    CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS
+  const environment = resolveWebExecutionHost(
+    args?.runtimeEnvironmentId == null
+      ? undefined
+      : toRuntimeExecutionHostId(args.runtimeEnvironmentId)
   )
+  const send = <T>(method: string, params: unknown) =>
+    callEnvironmentEnvelope<T>(
+      environment.id,
+      method,
+      params,
+      CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS,
+      environment.pairingRevision ?? environment.createdAt
+    )
+  const upload = async <T>(method: string, params: unknown) =>
+    unwrapRuntimeRpcResult(await send<T>(method, params))
+  const connectionId = args?.connectionId ?? null
+  const startResponse = await send<{ uploadId: string }>('clipboard.startImageUpload', {
+    expectedBase64Length: contentBase64.length,
+    connectionId,
+    ...(args?.fileName ? { fileName: args.fileName } : {})
+  })
   if (!startResponse.ok) {
     if (
       startResponse.error.code === 'method_not_found' &&
       contentBase64.length <= CLIPBOARD_IMAGE_SINGLE_FRAME_FALLBACK_BASE64_CHARS
     ) {
-      return callRuntimeResult<string>(
-        'clipboard.saveImageAsTempFile',
-        { contentBase64, connectionId },
-        CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS
-      )
+      return upload<string>('clipboard.saveImageAsTempFile', { contentBase64, connectionId })
     }
     throw new Error(startResponse.error.message)
   }
@@ -189,36 +214,27 @@ export async function saveClipboardImageAsTempFileInRuntime(
       offset < contentBase64.length;
       offset += CLIPBOARD_IMAGE_UPLOAD_CHUNK_BASE64_CHARS
     ) {
-      await callRuntimeResult(
-        'clipboard.appendImageUploadChunk',
-        {
-          uploadId,
+      await upload('clipboard.appendImageUploadChunk', {
+        uploadId,
+        offset,
+        contentBase64: contentBase64.slice(
           offset,
-          contentBase64: contentBase64.slice(
-            offset,
-            offset + CLIPBOARD_IMAGE_UPLOAD_CHUNK_BASE64_CHARS
-          )
-        },
-        CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS
-      )
+          offset + CLIPBOARD_IMAGE_UPLOAD_CHUNK_BASE64_CHARS
+        )
+      })
     }
-    return await callRuntimeResult<string>(
-      'clipboard.commitImageUpload',
-      { uploadId },
-      CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS
-    )
+    return await upload<string>('clipboard.commitImageUpload', { uploadId })
   } catch (error) {
     // Why: after chunked paste holds server-side state, release the bounded slot on failure rather than wait for TTL cleanup.
-    await callRuntimeResult(
-      'clipboard.abortImageUpload',
-      { uploadId },
-      CLIPBOARD_IMAGE_SAVE_TIMEOUT_MS
-    ).catch(() => {})
+    await upload('clipboard.abortImageUpload', { uploadId }).catch(() => {})
     throw error
   }
 }
 
 export async function clipboardHasImage(): Promise<boolean | null> {
+  if (hasMygo()) {
+    return invokeMygo<boolean>('clipboard.hasImage')
+  }
   if (!navigator.clipboard?.read) {
     return null
   }

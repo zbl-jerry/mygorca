@@ -6,11 +6,13 @@ import type { RelayClientPlatform } from '../relay/client/relay-client-platform'
 import { RelayE2eeLink } from '../relay/client/relay-e2ee-link'
 import {
   keepRelayResumeCredential,
-  type SharedHostLinkEntry
+  type SharedHostLinkEntry,
+  type SharedHostRelayLinkDeps
 } from '../relay/client/shared-host-relay-link'
 import { RelayDialAbortedError } from '../relay/client/relay-director-fallback'
 import type { resolveRelayEndpoint } from '../relay/client/relay-director-resolve'
 import {
+  credentialToDial,
   classifyRelayChannelError,
   dialRelayRuntimeLink,
   relayCredentialUnavailableError,
@@ -29,10 +31,10 @@ import { RelayChannelSockets } from './relay-channel-sockets'
 import { createRelayCredentialCalls } from './remote-runtime-relay-credential-calls'
 import { pairedRuntimeConnectionToken } from '../pairing/paired-runtime-connection'
 
-export type RuntimeRelayCredentialStore = {
-  entry: () => SharedHostLinkEntry | undefined
-  save: (entry: SharedHostLinkEntry) => void
-}
+export type RuntimeRelayCredentialStore = Pick<
+  SharedHostRelayLinkDeps<SharedHostLinkEntry>,
+  'entry' | 'save' | 'validateRelay'
+>
 
 /**
  * A Relay link to a paired runtime as an authenticated channel: the cell's relay-auth and hello,
@@ -68,19 +70,6 @@ export function relayRuntimeChannelOpener(
       channel: openRelayRuntimeChannel(connection, config, entry, dial, events)
     }
   }
-}
-
-function credentialToDial(entry: SharedHostLinkEntry, now: number): RelayRuntimeDial | null {
-  if (entry.resume) {
-    return { kind: 'resume', token: entry.resume.token, version: entry.resume.version }
-  }
-  if (entry.pendingResume) {
-    return { kind: 'pending-resume', token: entry.pendingResume.token }
-  }
-  const invite = entry.offer?.relay
-  return invite && invite.inviteExpiresAt > now && invite.inviteToken !== entry.refusedInvite
-    ? { kind: 'invite', inviteToken: invite.inviteToken }
-    : null
 }
 
 function openRelayRuntimeChannel(
@@ -129,6 +118,7 @@ function openRelayRuntimeChannel(
   // A closed link's credential work must not overwrite what a newer link keeps.
   const liveStore = {
     entry: config.store.entry,
+    validateRelay: config.store.validateRelay,
     save: (next: SharedHostLinkEntry) => {
       if (state !== 'closed') {
         config.store.save(next)
@@ -216,7 +206,7 @@ function openRelayRuntimeChannel(
             events.onAuthenticated()
           }
         }
-        if (mode === 'renew') {
+        if (mode === 'renew' && !config.store.validateRelay) {
           becomeReady()
           // Like the share link: a failed renewal is logged; the next dial confirms again.
           void kept.catch((error: unknown) => {
@@ -227,9 +217,9 @@ function openRelayRuntimeChannel(
           return
         }
         void kept.then(becomeReady, (error: unknown) => {
-          // Admitted, yet the host can't confirm the install: drop it rather than redial it forever.
+          // Pinned stores keep the pending install until an explicit credential refusal.
           const current = dial.kind === 'pending-resume' ? config.store.entry() : undefined
-          if (current && state !== 'closed') {
+          if (current && state !== 'closed' && !config.store.validateRelay) {
             config.store.save(withoutRefusedDial(current, dial))
           }
           end(

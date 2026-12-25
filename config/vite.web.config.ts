@@ -33,6 +33,15 @@ export default defineConfig({
   // Resolve assets relatively for reverse-proxy pairing prefixes such as /orca/web-index.html.
   base: './',
   plugins: [
+    ...(process.env.ORCA_SELF_HOSTED === '1'
+      ? [
+          {
+            name: 'mygorca-web-title',
+            transformIndexHtml: (html: string) =>
+              html.replace('<title>Orca Web</title>', '<title>Mygorca</title>')
+          }
+        ]
+      : []),
     createDarkBuildMarkerPlugin(),
     react(reactPluginOptions()),
     tailwindcss(),
@@ -47,6 +56,7 @@ export default defineConfig({
     createViteCacheRetentionPlugin()
   ],
   define: {
+    MYGORCA_SELF_HOSTED: JSON.stringify(process.env.ORCA_SELF_HOSTED === '1'),
     ORCA_BUILD_COMMIT: JSON.stringify(resolveBuildSourceCommit()),
     ...darkBuildDefines()
   },

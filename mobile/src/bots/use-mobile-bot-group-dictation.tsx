@@ -1,3 +1,4 @@
+import { selfHosted } from '../distribution'
 import {
   useMemo,
   useRef,
@@ -52,7 +53,7 @@ export function useMobileBotGroupDictation({
   const toast = useTransientToast()
   const [showDictationSetup, setShowDictationSetup] = useState(false)
   const [dictationMode, setDictationMode] = useState<string | undefined>('toggle')
-  const [dictationEnabled, setDictationEnabled] = useState(true)
+  const [dictationEnabled, setDictationEnabled] = useState(!selfHosted)
   // A room has no terminal: its composer is always shown and takes the words.
   const activeHandleRef = useRef<string | null>(null)
   const dictationRouteContextRef = useRef<{ readonly handle: string } | null>(null)

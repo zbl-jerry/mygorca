@@ -1,3 +1,4 @@
+import { hasMygo } from '@/web/preload-api/mygo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '../../../store/index'
@@ -21,12 +22,12 @@ import { WindowsFirewallNotice } from '../../mobile/WindowsFirewallNotice'
 import { WslHostsSignedOutMobileNotice } from '../../mobile/WslHostsSignedOutMobileNotice'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import {
-  canMintMobilePairingOffer,
-  type MobilePairingConnectionMode
-} from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
+import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import type { MobileRelayMintFailure } from '../../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
-import { useMobilePairingConnectionMode } from '../../mobile/use-mobile-pairing-connection-mode'
+import {
+  canMintDesktopMobileOffer,
+  useMobilePairingConnectionMode
+} from '../../mobile/use-mobile-pairing-connection-mode'
 import { useMobilePairingAddressPreference } from '../../mobile/use-mobile-pairing-address-preference'
 import { usePairingOfferExpiry } from '../../mobile/use-pairing-offer-expiry'
 import { useMobileRelayMintRecovery } from '../../mobile/use-mobile-relay-status'
@@ -172,7 +173,7 @@ export function MobilePane(): React.JSX.Element {
     ) => {
       const preferredMode = opts.connectionModeOverride ?? connectionMode
       if (
-        !canMintMobilePairingOffer({
+        !canMintDesktopMobileOffer({
           connectionMode: preferredMode,
           signedIn: useAppStore.getState().orcaProfileAuthStatus?.state === 'connected'
         })
@@ -269,7 +270,7 @@ export function MobilePane(): React.JSX.Element {
 
   const changeConnectionMode = useCallback(
     (nextMode: MobilePairingConnectionMode) => {
-      if (nextMode === connectionMode) {
+      if (nextMode === connectionMode || (hasMygo() && nextMode === 'local-only')) {
         return
       }
       handledModeRef.current = nextMode
@@ -281,7 +282,7 @@ export function MobilePane(): React.JSX.Element {
       invalidatePairing({ armRotate: false })
       if (
         shouldRecoverWithLan &&
-        canMintMobilePairingOffer({ connectionMode: nextMode, signedIn })
+        canMintDesktopMobileOffer({ connectionMode: nextMode, signedIn })
       ) {
         void generateQR({ rotate: false, connectionModeOverride: 'local-only' })
       }
@@ -334,7 +335,7 @@ export function MobilePane(): React.JSX.Element {
     loadDevices
   })
 
-  const canGenerate = canMintMobilePairingOffer({ connectionMode, signedIn })
+  const canGenerate = canMintDesktopMobileOffer({ connectionMode, signedIn })
   const automaticMintFailed = relayMintFailure != null && connectionMode === 'automatic'
   useAutoGenerateMobileQr('local', canGenerate, () => {
     void generateQR()

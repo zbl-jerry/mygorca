@@ -1,3 +1,4 @@
+import { isBoundRuntimeRelayDevice } from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
 import { toAuthenticatedDevice } from '../server/pairing/device-principal'
 import type { E2EEAuthenticatedDevice } from '../server/mobile-e2ee-authenticated-device'
 import type { DeviceKeyResolution } from './e2ee/mobile-e2ee-auth-validation'
@@ -23,6 +24,13 @@ export function createMobileDeviceAuthResolvers(
       }
       // Outer relay authorization cannot choose Orca identity; E2EE resolves the device before readiness.
       if (metadata.transport === 'relay' && metadata.relayDeviceId !== device.deviceId) {
+        return null
+      }
+      if (
+        device.scope === 'runtime' &&
+        device.pairingReach === 'relay' &&
+        (metadata.transport !== 'relay' || !isBoundRuntimeRelayDevice(device))
+      ) {
         return null
       }
       return toAuthenticatedDevice(device, token)

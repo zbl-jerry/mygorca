@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { translate } from '@/i18n/i18n'
 import { findFirstIndexedWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner-index'
 import { selectWorktreeHostConnectionPhase } from '@/lib/workspace/ownership/worktree-host-connection-phase'
@@ -120,7 +121,7 @@ export function getWorkspaceScopedActionAvailability(
 export function getBrowserWorkspaceActionAvailability(
   ctx: CmdJQuickActionContext
 ): CmdJQuickActionAvailability {
-  if (ctx.managedBrowserCreationEnabled === false) {
+  if (selfHosted || ctx.managedBrowserCreationEnabled === false) {
     return { available: false, reason: 'client-action-unsupported' }
   }
   return getWorkspaceScopedActionAvailability(ctx)

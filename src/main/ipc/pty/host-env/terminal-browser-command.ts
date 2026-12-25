@@ -1,4 +1,5 @@
 import { posix, win32 } from 'node:path'
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 
 /** One executable that takes the URL: tools like Expo and Claude spawn BROWSER without a shell (#21956). */
 export function resolveTerminalBrowserCommand(
@@ -6,7 +7,7 @@ export function resolveTerminalBrowserCommand(
   platform: NodeJS.Platform = process.platform
 ): string {
   if (!cliLauncher) {
-    return 'orca'
+    return isSelfHostedBuild() ? 'mygorca' : 'orca'
   }
   // Why: xdg-open splits BROWSER on spaces and ':', Python reads '%s' as a template, gh eats '\'.
   if (platform !== 'win32' && !/[\s:]|%s/.test(cliLauncher)) {

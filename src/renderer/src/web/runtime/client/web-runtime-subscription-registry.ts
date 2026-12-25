@@ -52,6 +52,7 @@ export class WebRuntimeSubscriptionRegistry {
           id: subscription.id,
           deviceToken: this.options.deviceToken,
           method: subscription.method,
+          expectedRuntimeId: subscription.expectedRuntimeId,
           params: subscription.params
         })
       ) {

@@ -58,8 +58,8 @@ const WRITE_KEY: string | null =
     : ((globalThis as { ORCA_POSTHOG_WRITE_KEY?: string | null }).ORCA_POSTHOG_WRITE_KEY ?? null)
 const IS_OFFICIAL_BUILD: boolean =
   (BUILD_IDENTITY === 'stable' || BUILD_IDENTITY === 'rc') &&
-  typeof WRITE_KEY === 'string' &&
-  WRITE_KEY.length > 0
+  Boolean(WRITE_KEY) &&
+  process.env.ORCA_SELF_HOSTED !== '1'
 
 let posthog: PostHog | null = null
 let sessionId: string | null = null

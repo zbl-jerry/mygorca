@@ -8,6 +8,15 @@ export function isOrcadNativeBinaryArtifact(filename: string): boolean {
   )
 }
 
+export const MYGORCA_OMITTED_ARTIFACTS = new Set([
+  'computer-sidecar.js',
+  'computer-use-linux/runtime.py',
+  'computer-use-windows/runtime.ps1',
+  'stt-worker.js',
+  'usage-scan-worker-entry.js',
+  'browser-cookie-source-sites-worker-entry.js'
+])
+
 const STANDALONE_COMMON_FILES: readonly string[] = [
   'out/cli/index.js',
   'out/package.json',
@@ -101,14 +110,15 @@ const STANDALONE_MOBILE_WEB_MANIFEST = 'out/mobile-web/manifest.json'
 /** Standalone Bun slot files in hash order for `<os>-<arch>[-<libc>]`. Pass `null` when mobile-web is absent. */
 export function orcadStandaloneArtifactFilenames(
   target: string,
-  mobileWebAssets: readonly string[] | null
+  mobileWebAssets: readonly string[] | null,
+  selfHosted = false
 ): string[] {
   const commonFiles =
     mobileWebAssets === null
       ? STANDALONE_COMMON_FILES.filter((file) => file !== STANDALONE_MOBILE_WEB_MANIFEST)
       : STANDALONE_COMMON_FILES
   return [
-    ...commonFiles,
+    ...commonFiles.filter((file) => !selfHosted || !MYGORCA_OMITTED_ARTIFACTS.has(file)),
     '.server-target',
     '.build-hash',
     '.aot',

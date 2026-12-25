@@ -1,9 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   hardenExistingSecureFile,
-  isUnreadableError,
   writeSecureJsonFile
 } from '../../../../shared/secure-storage/secure-file'
 
@@ -60,6 +59,7 @@ export class RelayRevokeOutbox {
         item.ownerIdentityKey === binding.ownerIdentityKey
     )
     if (existing) {
+      this.assertIntact()
       return existing
     }
     const item = { ...binding, reqId: randomUUID(), createdAt: Date.now() }
@@ -70,7 +70,8 @@ export class RelayRevokeOutbox {
   }
 
   hasUnscopedBindings(): boolean {
-    return this.outboxUnreadable || this.items.some((item) => !item.relayDirectorUrl)
+    this.assertIntact()
+    return this.items.some((item) => !item.relayDirectorUrl)
   }
 
   bindUnscopedTo(relayDirectorUrl: string): void {
@@ -104,26 +105,36 @@ export class RelayRevokeOutbox {
   }
 
   private load(): RelayRevokeOutboxItem[] {
-    if (!existsSync(this.path)) {
-      return []
-    }
     try {
+      const stat = lstatSync(this.path, { throwIfNoEntry: false })
+      if (!stat) {
+        return []
+      }
+      if (!stat.isFile()) {
+        throw new Error('Expected a regular relay revoke outbox file')
+      }
       hardenExistingSecureFile(this.path)
       const parsed: unknown = JSON.parse(readFileSync(this.path, 'utf-8'))
-      return Array.isArray(parsed) ? parsed.filter(isItem) : []
-    } catch (error) {
-      // Saving [] over an unreadable outbox loses pending revocations and leaves revoked devices live.
-      this.outboxUnreadable = isUnreadableError(error)
+      if (!Array.isArray(parsed) || !parsed.every(isItem)) {
+        throw new Error('Invalid relay revoke outbox')
+      }
+      return parsed
+    } catch {
+      // A partial queue could overwrite revocations still owed to the previous director.
+      this.outboxUnreadable = true
       return []
     }
   }
 
-  private save(items: readonly RelayRevokeOutboxItem[]): void {
-    if (this.outboxUnreadable) {
-      throw new Error(
-        `Cannot read the relay revoke outbox at ${this.path}: the read failed. Refusing to overwrite it, which would drop pending revocations.`
-      )
+  assertIntact(): void {
+    const current = this.load()
+    if (this.outboxUnreadable || JSON.stringify(current) !== JSON.stringify(this.items)) {
+      throw new Error('Refusing to overwrite an unreadable or changed relay revoke outbox.')
     }
+  }
+
+  private save(items: RelayRevokeOutboxItem[]): void {
+    this.assertIntact()
     writeSecureJsonFile(this.path, items)
   }
 }

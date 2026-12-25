@@ -38,6 +38,7 @@ export type ClaudeStreamJsonLaunch = {
   /** Orca's resolved user CLI; the SDK falls back to a bundled binary that is not installed. */
   pathToClaudeCodeExecutable: string
   prefixArgs?: readonly string[]
+  prepareProfileSpawn?: (command: string, env: Record<string, string>) => void
   options: ClaudeStructuredSdkOptions
   cwd: string
   env?: Record<string, string>

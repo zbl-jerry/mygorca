@@ -15,6 +15,8 @@ export class AutomationLaunchWithdrawnError extends Error {
 export type AutomationLaunchGate = {
   /** Aborted once the gate is found closed; for launch steps that take a signal. */
   readonly signal: AbortSignal
+  /** Re-read on launch failure, in the same turn as the guarded schedule write. */
+  profileConflict?: () => string | undefined
   /** False, never throwing, once the run stopped waiting on this launch. */
   open(): boolean
   /** Throws AutomationLaunchWithdrawnError when the gate is closed. */

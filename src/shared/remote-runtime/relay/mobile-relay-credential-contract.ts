@@ -17,7 +17,7 @@ function isCanonicalHttpsOrigin(value: string): boolean {
   }
 }
 
-export const PairingProvisionRelayParamsSchema = lazyZodSchema(() =>
+const InstallRelayCredentialSchema = lazyZodSchema(() =>
   z
     .object({
       reqId: OpaqueIdSchema,
@@ -25,6 +25,10 @@ export const PairingProvisionRelayParamsSchema = lazyZodSchema(() =>
       expectedCurrentHash: Base64Url32ByteSchema.optional()
     })
     .strict()
+)
+
+export const PairingProvisionRelayParamsSchema = lazyZodSchema(() =>
+  z.union([InstallRelayCredentialSchema, z.strictObject({ retireSelf: z.literal(true) })])
 )
 
 export const PairingGetEndpointsParamsSchema = lazyZodSchema(() =>
@@ -101,7 +105,7 @@ export const PairingGetEndpointsResultSchema = lazyZodSchema(() =>
     .strict()
 )
 
-export type PairingProvisionRelayParams = z.infer<typeof PairingProvisionRelayParamsSchema>
+export type PairingProvisionRelayParams = z.infer<typeof InstallRelayCredentialSchema>
 export type PairingGetEndpointsParams = z.infer<typeof PairingGetEndpointsParamsSchema>
 export type DeviceCredentialInstalled = z.infer<typeof DeviceCredentialInstalledSchema>
 export type DeviceCredentialInstallStatusResult = z.infer<
@@ -110,3 +114,13 @@ export type DeviceCredentialInstallStatusResult = z.infer<
 export type DeviceResumeConfirmed = z.infer<typeof DeviceResumeConfirmedSchema>
 export type MobileRelayEndpoint = z.infer<typeof MobileRelayEndpointSchema>
 export type PairingGetEndpointsResult = z.infer<typeof PairingGetEndpointsResultSchema>
+
+export function requireRelayInstallStatus(
+  endpoints: PairingGetEndpointsResult,
+  reqId: string
+): void {
+  const status = endpoints.installStatus
+  if (status?.reqId !== reqId || (status.state === 'committed' && status.result.reqId !== reqId)) {
+    throw new Error('Relay install status does not match the pending request')
+  }
+}

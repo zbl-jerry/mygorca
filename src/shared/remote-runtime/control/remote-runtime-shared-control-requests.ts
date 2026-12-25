@@ -88,7 +88,7 @@ export class SharedControlRequests {
     stream?: Pick<
       SharedControlTypes.SharedControlLogicalSubscription<unknown>,
       'channelCapabilities' | 'idlePassive' | 'executionHost'
-    > & { binaryChannel?: true }
+    > & { binaryChannel?: true; beforeSend?: () => void }
   ): Promise<SharedControlTypes.RemoteRuntimeSharedSubscription> {
     const binaryChannels = stream?.binaryChannel ? this.host.binaryChannels() : null
     // A relayed stream must ride a channel: one replayed on a reconnect would skip the relay check.
@@ -111,6 +111,7 @@ export class SharedControlRequests {
           send: (payload) => this.host.sendEncrypted(payload)
         }),
       closeSubscription: (requestId) => this.host.closeSubscription(requestId),
+      beforeSend: stream?.beforeSend,
       executionHost: stream?.executionHost,
       idlePassive: stream?.idlePassive,
       binaryChannel: binaryChannels

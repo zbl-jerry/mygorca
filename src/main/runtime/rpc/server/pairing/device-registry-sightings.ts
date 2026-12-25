@@ -29,7 +29,9 @@ export class DeviceRegistrySightings extends DeviceRegistryStore {
    *  but a `separate` offer. */
   listPendingDevices(scope: DeviceScope, createdByDeviceId?: string): DeviceEntry[] {
     const offers = pendingPairingOffers(this.devices, scope, this.seenDeviceIds).filter(
-      (offer) => !this.separateOfferIds.has(offer.deviceId)
+      (offer) =>
+        !this.separateOfferIds.has(offer.deviceId) &&
+        !(offer.scope === 'runtime' && offer.pairingReach === 'relay')
     )
     return createdByDeviceId === undefined
       ? offers

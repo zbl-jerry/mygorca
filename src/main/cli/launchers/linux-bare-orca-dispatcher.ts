@@ -15,6 +15,7 @@ import {
 import { pruneAppImageExtractedRoots } from '../appimage/appimage-extraction-pruning'
 import { resolveGenerationStableLauncherPath } from '../appimage/appimage-generation-stable-launcher'
 import { withAppImageRegistrationLock } from '../appimage/appimage-registration-lock'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { getBundledLauncherPath } from '../packaged-assets/bundled-cli-launcher-path'
 import { quotePosixShellDoubleQuotedApostrophe } from '../../../shared/shell/launch/shell-argument-quoting'
 
@@ -52,6 +53,9 @@ export async function installLinuxBareOrcaDispatcher(
   options: LinuxBareOrcaDispatcherOptions
 ): Promise<LinuxBareOrcaDispatcherResult> {
   const dispatcherPath = join(options.homePath ?? homedir(), '.local', 'bin', 'orca')
+  if (isSelfHostedBuild()) {
+    return { state: 'skipped-foreign', dispatcherPath, target: null }
+  }
   if (existsSync(dispatcherPath) && !(await isOwnedDispatcher(dispatcherPath))) {
     return { state: 'skipped-foreign', dispatcherPath, target: null }
   }
@@ -114,6 +118,9 @@ export function buildBareOrcaDispatcherScript(launcherPath: string): string {
 
 /** Removes only Orca's own dispatcher; a user's `orca` at that path is left alone. */
 export async function removeLinuxBareOrcaDispatcher(homePath = homedir()): Promise<boolean> {
+  if (isSelfHostedBuild()) {
+    return false
+  }
   const dispatcherPath = join(homePath, '.local', 'bin', 'orca')
   if (!(await isOwnedDispatcher(dispatcherPath))) {
     return false

@@ -3584,6 +3584,8 @@
       "sessionViewTitle": "如何開啟工作階段？",
       "skipNotifications": "暫不啟用通知",
       "sessionViewLine": "你可以隨時在「設定」→「聊天」中變更此設定。",
+      "liveAlertsLine": "代理程式完成工作或需要你處理時，手機會顯示本機通知。請讓 Mygorca 在前景執行並保持與主機連線。",
+      "privatePushLine": "代理程式完成工作或需要你處理時，你的伺服器可透過 Google 傳送通知到手機。",
       "notificationsLine": "電腦閒置時，若代理程式完成工作或需要你，Orca 的推播服務會通知此手機。",
       "useChatUi": "使用聊天"
     }

@@ -1,3 +1,5 @@
+import { selfHosted } from '../src/distribution'
+import { privateAlertDescription } from '../src/notifications/delivery-policy/private-alert-description'
 import { NotificationDisplayTest } from '../src/settings/notification-display-test'
 import { NativeNotificationDeliverySettings } from '../src/settings/native-notification-delivery-settings'
 import { useRouter } from 'expo-router'
@@ -12,15 +14,21 @@ export default function NativeNotificationsRoute() {
     <NotificationsScreen
       operations={nativeNotificationSettingsOperations}
       onBack={() => router.back()}
-      description={t(
-        'app.notifications.description',
-        'Get agent alerts even when the app is closed. Delivered through Orca’s push service and Apple or Google.'
-      )}
+      description={
+        selfHosted
+          ? privateAlertDescription(t)
+          : t(
+              'app.notifications.description',
+              'Get agent alerts even when the app is closed. Delivered through Orca’s push service and Apple or Google.'
+            )
+      }
     >
       {(enabled) => (
         <>
           <NativeNotificationDeliverySettings enabled={enabled} />
-          <NotificationDisplayTest onTroubleshoot={() => router.push('/troubleshoot')} />
+          {!selfHosted && (
+            <NotificationDisplayTest onTroubleshoot={() => router.push('/troubleshoot')} />
+          )}
         </>
       )}
     </NotificationsScreen>

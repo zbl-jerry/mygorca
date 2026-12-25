@@ -1,3 +1,4 @@
+import { hasMygo } from '@/web/preload-api/mygo'
 import { useState, type ReactNode } from 'react'
 import { ChevronDown, Loader2, QrCode, RefreshCw } from 'lucide-react'
 import { Button } from '../../../ui/button'
@@ -150,7 +151,7 @@ export function MobilePairingSetupSection({
         {connectionPathControl}
       </div>
 
-      {usingRelay && addressDisclosurePinned ? (
+      {hasMygo() ? null : usingRelay && addressDisclosurePinned ? (
         <div className="space-y-2">
           <p className="text-xs font-medium text-foreground">{relayAddressLabel}</p>
           <div className="rounded-md border border-border/60 bg-muted/20 px-3 py-3">

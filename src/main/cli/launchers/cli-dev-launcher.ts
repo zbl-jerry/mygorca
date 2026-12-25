@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join } from 'node:path'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { DEV_COMMAND_NAME, DEV_LAUNCHER_DIR } from '../installation/cli-install-constants'
 import {
   escapeWindowsBatchValue,
@@ -46,7 +47,7 @@ export async function ensureDevLauncher(args: {
     mode: args.platform === 'win32' ? undefined : 0o755
   })
   if (args.commandName === DEV_COMMAND_NAME && args.platform !== 'win32') {
-    const aliasPath = join(dirname(launcherPath), 'orca')
+    const aliasPath = join(dirname(launcherPath), isSelfHostedBuild() ? 'mygorca' : 'orca')
     // Why: dev PTYs prepend this dir to PATH, so keep a local `orca` alias with its own pinned ORCA_CLI_COMMAND.
     const aliasContent = buildUnixCliLauncher(
       args.execPath,

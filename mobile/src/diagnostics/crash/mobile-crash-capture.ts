@@ -1,3 +1,4 @@
+import { selfHosted } from '../../distribution'
 import Constants from 'expo-constants'
 import { File, Paths } from 'expo-file-system'
 import { Platform } from 'react-native'
@@ -109,6 +110,9 @@ export function crashErrorDetails(error: unknown): Record<string, unknown> {
 
 /** A screen's error boundary caught it; the app is still running. */
 export function recordNativeScreenCrash(error: unknown, route: string): void {
+  if (selfHosted) {
+    return
+  }
   try {
     mobileCrashStore.record({
       source: 'mobile-app',
@@ -127,6 +131,9 @@ export function recordPageCrash(
   stacks: { stack?: string; componentStack?: string },
   page: { route: string; pageBuildId?: string; desktopVersion?: string | undefined }
 ): void {
+  if (selfHosted) {
+    return
+  }
   try {
     mobileCrashStore.record(
       {
@@ -158,6 +165,9 @@ export function recordPageCrash(
 
 /** Ends the holds on page-fault reports: `offer` when the page just failed for good, not at launch. */
 export function settleHeldPageCrashes(offer: boolean): void {
+  if (selfHosted) {
+    return
+  }
   try {
     mobileCrashStore.settleHeld(offer)
   } catch (failure) {
@@ -220,6 +230,9 @@ function isSavedJsFatal(entry: Record<string, unknown>, build: string | undefine
  * store leaves it with native code for the next time.
  */
 export function importNativeCrashes(): void {
+  if (selfHosted) {
+    return
+  }
   try {
     const entries: unknown = JSON.parse(OrcaCrashCapture?.pendingNativeCrashes() ?? '[]')
     if (!Array.isArray(entries)) {
@@ -296,4 +309,6 @@ export async function submitMobileCrashReport(
 }
 
 // On import: the app entry imports this before the router, whose own modules can throw while loading.
-installFatalJsCrashCapture()
+if (!selfHosted) {
+  installFatalJsCrashCapture()
+}

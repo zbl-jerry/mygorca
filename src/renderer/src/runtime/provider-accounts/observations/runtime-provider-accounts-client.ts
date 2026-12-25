@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import type {
   ClaudeRateLimitAccountsState,
   CodexRateLimitAccountsState
@@ -13,6 +14,9 @@ import { RuntimeRpcCallError } from '../../rpc/calls/runtime-rpc-result'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   readPausedAccounts,
+  emptyClaudeAccountsState,
+  emptyCodexAccountsState,
+  watchEmptyAccounts,
   type ProviderAccountsHandlers,
   type ProviderAccountsSnapshot,
   type ProviderAccountsSubscriptionMessage
@@ -31,17 +35,9 @@ export function getProviderAccountsOwnerKey(target: RuntimeClientTarget): string
   return target.kind === 'local' ? 'local' : `environment:${target.environmentId}`
 }
 
-export type ProviderAccountsWatcher = {
-  close: () => void
-}
+export type ProviderAccountsWatcher = ReturnType<typeof watchEmptyAccounts>
 
-export function emptyClaudeAccountsState(): ClaudeRateLimitAccountsState {
-  return { accounts: [], activeAccountId: null, activeAccountIdsByRuntime: { host: null, wsl: {} } }
-}
-
-export function emptyCodexAccountsState(): CodexRateLimitAccountsState {
-  return { accounts: [], activeAccountId: null, activeAccountIdsByRuntime: { host: null, wsl: {} } }
-}
+export { emptyClaudeAccountsState, emptyCodexAccountsState }
 
 function providerAccountsLoadError(provider: 'Claude' | 'Codex', cause: unknown): Error {
   const message = String((cause as Error)?.message ?? cause)
@@ -53,6 +49,9 @@ export function watchProviderAccounts(
   target: RuntimeClientTarget,
   handlers: ProviderAccountsHandlers
 ): ProviderAccountsWatcher {
+  if (selfHosted) {
+    return watchEmptyAccounts(handlers)
+  }
   if (target.kind === 'local') {
     let closed = false
     void Promise.allSettled([

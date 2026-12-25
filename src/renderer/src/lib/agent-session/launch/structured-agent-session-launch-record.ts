@@ -1,3 +1,4 @@
+import { z } from 'zod'
 import { isTuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent-config'
 import { isAgentSessionOptions } from '../../../../../shared/agent-session/lifecycle/agent-session-record'
 import { SendBodyStructure } from '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-message-params'
@@ -52,6 +53,7 @@ export type StructuredAgentLaunchPersistedRecord = {
   executionHostId: ExecutionHostId
   agent: TuiAgent
   lifecycle: StructuredAgentLaunchPersistedLifecycle
+  claudeEnvProfileId?: string
   clientOperationId: string
   payloadFingerprint: string
   expectedRuntimeFence: number | null
@@ -87,6 +89,9 @@ export function structuredAgentLaunchRecordFor(
     clientOperationId: envelope.clientOperationId,
     payloadFingerprint: envelope.payloadFingerprint,
     expectedRuntimeFence: envelope.expectedRuntimeFence,
+    ...(intent.params.claudeEnvProfileId
+      ? { claudeEnvProfileId: intent.params.claudeEnvProfileId }
+      : {}),
     ...(resumeFrom ? { resumeFrom } : {}),
     ...(forkFrom ? { forkFrom } : {}),
     ...(tabId ? { tabId } : {}),
@@ -146,6 +151,12 @@ export function validRecord(value: unknown): value is Omit<
     typeof sessionId === 'string' &&
     sessionId.length > 0 &&
     isTuiAgent(agent) &&
+    (!('claudeEnvProfileId' in value) ||
+      (agent === 'claude' &&
+        executionHostId !== undefined &&
+        resumeFrom === undefined &&
+        forkFrom === undefined &&
+        z.uuid().safeParse(value.claudeEnvProfileId).success)) &&
     (lifecycle === 'pending' || lifecycle === 'visibility-unknown' || lifecycle === 'failed') &&
     typeof clientOperationId === 'string' &&
     typeof payloadFingerprint === 'string' &&

@@ -138,6 +138,7 @@ export async function dispatchClaudeTurn(
 ): Promise<AgentSessionDispatchOutcome> {
   let content: unknown[]
   try {
+    session.checkProfile?.()
     content = await claudeDispatchMessageContent(input.body)
     rejectClaudeBuiltinReset(content, session.commands)
   } catch (error) {
@@ -197,6 +198,7 @@ export async function dispatchClaudeTurn(
     ...(clientComposed ? { client_composed: true } : {})
   }
   const checkTarget = () => {
+    session.checkProfile?.()
     const turn = session.translator
     const active = turn?.openTurnHasInputWork ? turn.currentTurnId : null
     dispatchInput.assertLiveInputTurn(input.liveTurnId, active)

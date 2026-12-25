@@ -2,6 +2,7 @@
 // agent's host on its own, over Orca Relay with its own key, so they keep working while the computer is
 // off; a message to a host that is away is held in Orca Cloud with the phone's share credential.
 import nacl from 'tweetnacl'
+import { selfHosted } from '../../distribution'
 import {
   SHARED_BOT_UNSHARED_MESSAGE,
   sharedBotHostView,
@@ -78,12 +79,12 @@ export class PhoneSharedAgents {
   }
 
   ready(): Promise<void> {
-    return this.store.load()
+    return selfHosted ? Promise.resolve() : this.store.load()
   }
 
   /** Whether `find` already answers from what the device keeps. */
   loaded(): boolean {
-    return this.store.hasLoaded()
+    return selfHosted || this.store.hasLoaded()
   }
 
   /** Reads Orca Cloud's states for the agents with a message waiting, and again while one waits. */
@@ -98,8 +99,10 @@ export class PhoneSharedAgents {
 
   /** Follows the computer's list: new shares get a key, gone ones are forgotten, the rest dial. */
   async syncComputer(pairedHostId: string, client: UnvalidatedRpcRequestPort): Promise<void> {
-    this.computers.set(pairedHostId, client)
-    await this.follows.run(pairedHostId, client)
+    if (!selfHosted) {
+      this.computers.set(pairedHostId, client)
+      await this.follows.run(pairedHostId, client)
+    }
   }
 
   /** Whether the computer still lists `entry` once its follow under way, if any, lands: a link that
@@ -287,7 +290,7 @@ export class PhoneSharedAgents {
   /** The link once any dial the phone can make with what it keeps has settled. */
   private async reach(entry: PhoneSharedAgent): Promise<SharedHostLink> {
     const link = this.linkFor(entry)
-    const credential = phoneSharedAgentCredential(entry, this.now())
+    const credential = selfHosted ? null : phoneSharedAgentCredential(entry, this.now())
     return credential ? await link.connect(credential) : await link.settled()
   }
 

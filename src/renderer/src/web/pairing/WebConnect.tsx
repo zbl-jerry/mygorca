@@ -1,3 +1,4 @@
+import { hasMygo, isMygoLocalEndpoint } from '../preload-api/mygo'
 import { pairedRuntimeConnectionFromOffer } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { Cable, Loader2, Server, ShieldAlert, Trash2 } from 'lucide-react'
@@ -15,6 +16,7 @@ import { parseWebPairingInput } from './web-pairing'
 import { WebRuntimeClient } from '../runtime/client/web-runtime-client'
 import type { RuntimeStatus } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import { useTranslate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import { readWebDeviceKeySupport } from '../runtime/security/web-device-key-support'
 import { webSessionPairingGuidance } from './web-pairing-security-guidance'
 
@@ -25,7 +27,43 @@ type WebConnectProps = {
   onConnected: () => void
 }
 
-export default function WebConnect({
+export default function WebConnect(props: WebConnectProps): React.JSX.Element {
+  const t = useTranslate()
+  if (!hasMygo()) {
+    return <BrowserConnect {...props} />
+  }
+  const offer = parseWebPairingInput(props.initialPairingInput ?? '')
+  if (
+    !props.confirmReplacingSavedServer ||
+    offer?.scope !== 'runtime' ||
+    !isMygoLocalEndpoint(offer.endpoint)
+  ) {
+    throw new Error('Mygorca requires a verified local invitation')
+  }
+  const replace = (): void => {
+    saveStoredWebRuntimeEnvironment(
+      createStoredWebRuntimeEnvironment({
+        name: selfHosted ? 'Mygorca Server' : 'Orca Server',
+        offer,
+        previousEnvironment: readStoredWebRuntimeEnvironment()
+      })
+    )
+    props.onConnected()
+  }
+  return (
+    <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6 text-sm text-foreground">
+      <p>
+        {t(
+          'web.mygo.confirmPairing',
+          'The local server identity has changed. Replace your saved pairing only if you expected this change.'
+        )}
+      </p>
+      <Button onClick={replace}>{t('web.mygo.replacePairing', 'Replace local pairing')}</Button>
+    </div>
+  )
+}
+
+function BrowserConnect({
   initialPairingInput,
   confirmReplacingSavedServer = false,
   onConnected
@@ -33,7 +71,8 @@ export default function WebConnect({
   const t = useTranslate()
   const existingEnvironment = readStoredWebRuntimeEnvironment()
   const [name, setName] = useState(
-    (!confirmReplacingSavedServer && existingEnvironment?.name) || 'Orca Server'
+    (!confirmReplacingSavedServer && existingEnvironment?.name) ||
+      (selfHosted ? 'Mygorca Server' : 'Orca Server')
   )
   const [pairingCode, setPairingCode] = useState(initialPairingInput ?? '')
   const [error, setError] = useState<string | null>(null)

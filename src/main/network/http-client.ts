@@ -1,3 +1,4 @@
+import { executionHostRequestProxy } from './execution-host-proxy'
 import type { Session } from 'electron'
 import {
   buildConfiguredProxyEnv,
@@ -61,7 +62,20 @@ async function fetchThroughNodeProxy(
 }
 
 const nodeHttpClient: MainHttpClient = {
-  fetch: (url, init) => {
+  fetch: async (url, init) => {
+    if (process.env.ORCA_SELF_HOSTED === '1') {
+      const { beforeSend, ...requestInit } = init ?? {}
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(new URL(url).hostname)
+      if (local) {
+        requestInit.redirect ??= 'error'
+      }
+      return fetchWithNodeEnvProxy(
+        url,
+        requestInit,
+        local && requestInit.redirect !== 'follow' ? {} : executionHostRequestProxy(),
+        beforeSend
+      )
+    }
     if (init?.beforeSend) {
       const { beforeSend, ...requestInit } = init
       return fetchWithNodeEnvProxy(url, requestInit, process.env, beforeSend)

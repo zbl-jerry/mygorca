@@ -10,6 +10,7 @@ import {
   proxySessionPolicyGeneration
 } from '../network/proxy-settings'
 import { guardedLookup, linkPreviewTarget } from './link-preview-address-guard'
+import type { PreviewProxyGuard } from './link-preview-proxy-guard'
 import { linkPreviewRoute, type LinkPreviewRoute } from './link-preview-route'
 
 const MAX_REDIRECTS = 4
@@ -25,12 +26,16 @@ export type LinkPreviewResource = {
   body: Buffer
 }
 
-export type LinkPreviewResourceRequest = {
+export type LinkPreviewFetchContext = {
+  signal: AbortSignal
+  proxyGuard?: PreviewProxyGuard
+}
+
+export type LinkPreviewResourceRequest = LinkPreviewFetchContext & {
   /** A page keeps what it read up to the cap or `</head>`; an image over the cap is dropped. */
   kind: 'page' | 'image'
   mimeTypes: ReadonlySet<string>
   maxBytes: number
-  signal: AbortSignal
   lookup?: LookupFunction
   /** Refuse every cleartext hop, redirects included. */
   httpsOnly?: boolean
@@ -62,7 +67,7 @@ export async function fetchLinkPreviewResource(
     if (request.httpsOnly && url.protocol !== 'https:') {
       return null
     }
-    const route = await linkPreviewRoute(url, request.signal)
+    const route = await linkPreviewRoute(url, request.signal, request.proxyGuard)
     if (route.kind === 'none') {
       return null
     }

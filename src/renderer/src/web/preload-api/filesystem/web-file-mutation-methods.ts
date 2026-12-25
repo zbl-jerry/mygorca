@@ -1,5 +1,8 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
-import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import {
+  parseExecutionHostId,
+  type ExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
 import type {
   SshConnectionState,
   SshMutationExpectation
@@ -35,8 +38,13 @@ function sshOwnerChangedMessage(): string {
   )
 }
 
-type WebFileMutationMethod = Pick<
-  NonNullable<PreloadApi['fs']>,
+type FileApi = NonNullable<PreloadApi['fs']>
+export type WebFileMethods<K extends keyof FileApi> = {
+  [P in K]: FileApi[P] extends (args: infer A) => infer R
+    ? (args: A & { executionHost?: ExecutionHostId }) => R
+    : never
+}
+type WebFileMutationMethod = WebFileMethods<
   'writeFile' | 'createFile' | 'createDir' | 'rename' | 'copy' | 'deletePath'
 >
 
@@ -54,7 +62,7 @@ type WebFileMutationSession = {
 }
 
 type WebFileMutationDependencies = {
-  captureSession: () => WebFileMutationSession
+  captureSession: (executionHost?: ExecutionHostId) => WebFileMutationSession
 }
 
 type WebFileMutationProvenance = SshMutationExpectation & {
@@ -204,8 +212,8 @@ export function createWebFileMutationMethods(
   }
 
   return {
-    writeFile: async ({ filePath, content, diskPrecondition }) => {
-      const session = dependencies.captureSession()
+    writeFile: async ({ executionHost, filePath, content, diskPrecondition }) => {
+      const session = dependencies.captureSession(executionHost)
       const file = await session.resolveFilePath(filePath)
       const params = { relativePath: file.relativePath, content }
       return parseFileWriteResult(
@@ -244,18 +252,18 @@ export function createWebFileMutationMethods(
         )
       )
     },
-    createFile: async ({ filePath }) => {
-      const session = dependencies.captureSession()
+    createFile: async ({ executionHost, filePath }) => {
+      const session = dependencies.captureSession(executionHost)
       const file = await session.resolveFilePath(filePath)
       await callMutation(session, 'files.createFile', file, { relativePath: file.relativePath })
     },
-    createDir: async ({ dirPath }) => {
-      const session = dependencies.captureSession()
+    createDir: async ({ executionHost, dirPath }) => {
+      const session = dependencies.captureSession(executionHost)
       const file = await session.resolveFilePath(dirPath)
       await callMutation(session, 'files.createDir', file, { relativePath: file.relativePath })
     },
-    rename: async ({ oldPath, newPath }): Promise<LocalFileRenameResult> => {
-      const session = dependencies.captureSession()
+    rename: async ({ executionHost, oldPath, newPath }): Promise<LocalFileRenameResult> => {
+      const session = dependencies.captureSession(executionHost)
       const oldFile = await session.resolveFilePath(oldPath)
       const newFile = await session.resolveFilePath(newPath)
       assertSameWorktree(oldFile, newFile)
@@ -271,8 +279,8 @@ export function createWebFileMutationMethods(
         throw error
       }
     },
-    copy: async ({ sourcePath, destinationPath }) => {
-      const session = dependencies.captureSession()
+    copy: async ({ executionHost, sourcePath, destinationPath }) => {
+      const session = dependencies.captureSession(executionHost)
       const source = await session.resolveFilePath(sourcePath)
       const destination = await session.resolveFilePath(destinationPath)
       assertSameWorktree(source, destination)
@@ -281,8 +289,8 @@ export function createWebFileMutationMethods(
         destinationRelativePath: destination.relativePath
       })
     },
-    deletePath: async ({ targetPath, recursive }) => {
-      const session = dependencies.captureSession()
+    deletePath: async ({ executionHost, targetPath, recursive }) => {
+      const session = dependencies.captureSession(executionHost)
       const file = await session.resolveFilePath(targetPath)
       await callMutation(session, 'files.delete', file, {
         relativePath: file.relativePath,

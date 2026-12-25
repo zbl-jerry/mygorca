@@ -1,3 +1,4 @@
+import { requirePrivateEndpoint } from '../self-hosted-endpoint'
 import type { RelayClientPlatform } from '../../../../src/shared/remote-runtime/relay/client/relay-client-platform'
 import { inflateMobileCompressedFrame } from './compressed-frame-inflate'
 import { latchHostToE2EEV2 } from './e2ee-v2-host-latch'
@@ -13,6 +14,7 @@ export function createMobileRelayClientPlatform(
   return {
     primitives: MOBILE_PAIRED_E2EE_PRIMITIVES,
     createSocket: (url, events, headers) => {
+      requirePrivateEndpoint(url)
       const socket = createSocket
         ? createSocket(url, headers)
         : receiveBinaryAsBase64(createNativeRelayWebSocket(url, headers))

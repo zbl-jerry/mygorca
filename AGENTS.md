@@ -1,15 +1,43 @@
+# Mygorca Repository Rules
+
+Mygorca is a lightweight, self-hosted distribution built on upstream Orca (`main` mirrors upstream; active Mygorca integration lives on `dev`). Follow the upstream engineering discipline below **and** the Mygorca self-hosted boundaries.
+
 # Never steal focus
 
-- Run tests and agent-launched apps with `ORCA_BACKGROUND_LAUNCH=1`. Never show, focus or activate windows on the user's desktop; use CDP screenshots of hidden renderers.
+- Run tests and agent-launched apps with `ORCA_BACKGROUND_LAUNCH=1`. Never show, focus or activate windows on the user's desktop; use CDP screenshots of hidden renderers (note: `mygo-desktop/main.go` exits immediately under `ORCA_BACKGROUND_LAUNCH=1`; foreground MyGo GUI tests belong only on an explicitly authorized idle/isolated Mac).
 
 # Checks
 
 CI runs everything on every push, and this machine is shared with other agents. Local checks only catch what you'd be embarrassed to push.
 
 - Run `pnpm check:changed` once, right before pushing. Never `--no-verify`.
-- While iterating, run only what you touched: `pnpm test <file> --maxWorkers=2`, `pnpm tc:node|tc:web|tc:cli`, `oxlint`/`oxfmt` on your files. Never run the full suite or tests for code you didn't change. That's CI's job ([details](.github/CONTRIBUTING.md#targeting-local-tests)).
+- While iterating, run only what you touched: `pnpm test <file> --maxWorkers=2`, `pnpm tc:node|tc:web|tc:cli`, `oxlint`/`oxfmt` on your files, and for Go shell edits `cd mygo-desktop && go test -count=1 ./... && go vet ./...`. Never run the full suite or tests for code you didn't change. That's CI's job ([details](.github/CONTRIBUTING.md#targeting-local-tests)).
 - If a check fails, fix the cause before re-running. If it fails twice, stop and report.
 - **Never run raw `tsc`** (`tsc`, `npx tsc`, `node_modules/.bin/tsc`, `pnpm exec tsc`). Use `pnpm tc:node|tc:web|tc:cli` (or `node config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs --project=...` when avoiding `pnpm`), which runs incremental `bun check`.
+
+## Review and delivery
+
+- Have independent reviewers examine the same revision and report all in-scope findings together. Consolidate duplicates, fix the issues in one batch, then run one coordinated re-review of the fixes and affected paths.
+- Reuse accepted results for unchanged behavior. Repeat only checks affected by a change, invalidated evidence, or an explicit user request. Record unrelated improvements separately.
+- Wait for required source reviews to pass before building final release packages. Verify and deliver those same artifacts. If a new blocker appears, reopen only the affected scope and rebuild only artifacts whose inputs changed.
+
+# Mygorca Self-Hosted Boundaries
+
+1. **Low-conflict upstream sync & naming boundary**
+   - Keep user-facing Mygorca branding isolated to `src/renderer/src/i18n/self-hosted-brand.ts`, `config/vite.web.config.ts`, `mygo-desktop/`, and `mobile/app.config.js`.
+   - **Never globally rename internal identifiers**: preserve upstream directory names, filenames, internal process names (`orcad`, `orca-sidecar`, `orca-terminal-host`), `ORCA_*` environment variables, and internal RPC/Relay protocol fields.
+   - Update [`docs/self-hosted/seams.md`](./docs/self-hosted/seams.md) whenever a change touches an upstream integration seam, security boundary, or self-hosted policy entry.
+2. **Feature policy & zero official egress**
+   - `ORCA_SELF_HOSTED=1` / `MYGORCA_SELF_HOSTED` and [`src/shared/self-hosted/feature-policy.ts`](./src/shared/self-hosted/feature-policy.ts) are the single source of truth for disabled capabilities (built-in browser, Computer Use, provider accounts/usage polling, local STT, telemetry/diagnostics upload, cloud skill/bot/artifact sharing, official `tool-oauth`, and official Push fallback).
+   - Never fall back to `*.orca.dev` or `*.onorca.dev` when self-hosted settings are empty or invalid.
+3. **Browser & GUI automation rules**
+   - Do not invoke Orca's disabled built-in `browser-use`, `agent-browser`, or `orca-computer-use` tools.
+   - On macOS, use `ego-browser` (Ego Lite) for web browsing, preview, and browser automation.
+   - Use `cua-driver` for native desktop GUI automation (and Linux GUI/browser automation). Never automate Keychain prompts, macOS security settings, or `sudo` privilege escalation.
+4. **MyGo desktop shell & `orcad` packaging**
+   - Keep `mygo-desktop/` cgo-free (`purego` for macOS frameworks).
+   - Control channel between MyGo and local `orcad` must stay on a user-private (`0700`/`0600`) Unix domain socket with explicit allowlisted ops and native confirmation — never expose arbitrary RPC or pass control secrets to child shells/agents.
+   - When rebuilding `orcad-bun` locally offline, set `ORCAD_RUST_BIN_DIR="$PWD/out/mygorca-libs"` if cached macOS `libsqlite3` is present, and copy `orca-socket-owner` before running `stage.mjs --check` or `mygo-desktop/package.mjs`.
 
 # Repo Rules
 
@@ -29,7 +57,7 @@ All UI work — layout, color, typography, spacing, component selection, UX beha
 - Never steal monitor focus or reveal test windows: no `show()`, `showInactive()`, `bringToFront()`, `app.focus()`, or OS activation. Use CDP screenshots of hidden renderers.
 - Keep native-focus and visible-window tests paused on the user's desktop; run them on an isolated display or CI.
 - Rebuild modified launch-policy code before running an app (stale build wrappers are not safe).
-- Use the `$electron` skill and Playwright CDP for rendered Orca UI checks. Do not use computer-use for Orca UI validation.
+- Use the `$electron` skill and Playwright CDP for rendered UI checks. Do not use computer-use for Electron UI validation on the user's primary desktop.
 - Rendered UI E2E checks need an explicit, reproducible viewport and state.
 - Screenshot presentational components without Electron: `pnpm fixtures:shot <id>` ([fixtures](docs/agents-md-refs/component-fixtures.md)).
 - Screenshots/GIFs: dev build with seeded data, fixtures or mockups only; never real data.
@@ -48,7 +76,7 @@ Every change must consider these areas:
 1. Cross-Platform Support (mac/linux/windows)
    - Guard platform-specific behavior at runtime; use platform-aware shortcuts, paths, and existing process wrappers. Before changing platform-specific code, processes, shells, shortcuts, paths, or native modules, read [`docs/agents-md-refs/cross-platform-support.md`](./docs/agents-md-refs/cross-platform-support.md).
 2. Remote hosts
-   - Features should work locally and on remote hosts
+   - Features should work locally and on remote hosts (including over self-hosted Relay).
 3. Mobile
 4. Folder Workspaces
    - Don't assume every workspace is a git worktree.

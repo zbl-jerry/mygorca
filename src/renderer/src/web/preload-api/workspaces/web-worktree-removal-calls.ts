@@ -14,10 +14,16 @@ export function createWebWorktreeRemovalCalls(): Pick<
 > {
   return {
     previewNestedRemoval: ({ worktreeId, hostId }) =>
-      callRuntimeResult<GitWorktreeInfo[]>('worktree.previewNestedRemoval', {
-        worktree: toRuntimeWorktreeSelector(worktreeId),
-        ...(hostId ? { hostId } : {})
-      }),
+      callRuntimeResult<GitWorktreeInfo[]>(
+        'worktree.previewNestedRemoval',
+        {
+          worktree: toRuntimeWorktreeSelector(worktreeId),
+          ...(hostId && !hostId.startsWith('runtime:') ? { hostId } : {})
+        },
+        undefined,
+        undefined,
+        hostId?.startsWith('ssh:') ? undefined : hostId
+      ),
     remove: async ({
       worktreeId,
       hostId,
@@ -33,7 +39,7 @@ export function createWebWorktreeRemovalCalls(): Pick<
         'worktree.rm',
         {
           worktree: toRuntimeWorktreeSelector(worktreeId),
-          ...(hostId ? { hostId } : {}),
+          ...(hostId && !hostId.startsWith('runtime:') ? { hostId } : {}),
           force,
           ...(approvedNestedWorktrees ? { approvedNestedWorktrees } : {}),
           // Forward Force Delete waiver or paired clients stay wedged (#11960).
@@ -43,7 +49,9 @@ export function createWebWorktreeRemovalCalls(): Pick<
           runHooks: skipArchive !== true
         },
         // Why: the host replies once Git has deleted the checkout, past the default 30 s budget.
-        worktreeRemovalReplyTimeoutMs(skipArchive !== true, approvedNestedWorktrees?.length)
+        worktreeRemovalReplyTimeoutMs(skipArchive !== true, approvedNestedWorktrees?.length),
+        undefined,
+        hostId?.startsWith('ssh:') ? undefined : hostId
       )
     }
   }

@@ -41,6 +41,7 @@ export function restorePersistedStructuredLaunchState(
       clientOperationId: record.clientOperationId,
       payloadFingerprint: record.payloadFingerprint,
       expectedRuntimeFence: record.expectedRuntimeFence,
+      ...(record.claudeEnvProfileId ? { claudeEnvProfileId: record.claudeEnvProfileId } : {}),
       ...(record.resumeFrom ? { resumeFrom: record.resumeFrom } : {}),
       ...(record.forkFrom ? { forkFrom: record.forkFrom } : {}),
       ...(record.tabId ? { tabId: record.tabId } : {}),

@@ -17,7 +17,7 @@ import type { AgentSessionRecordStore } from '../records/agent-session-record-st
 import type { StructuredAgentAdapterContext } from '../installation/structured-agent-runtime-registration-types'
 import {
   sealStructuredLaunchChildAsync,
-  STRUCTURED_CHILD_ENV_TO_DELETE
+  structuredChildEnvToDelete
 } from '../environment/structured-session-child-env'
 import { type LinkedSkills, NO_LINKED_SKILLS } from '../../../native-chat/native-chat-skill-roots'
 import type { StructuredAgentSessionLogger } from '../../../native-chat/agent-session-wire/host/structured-agent-session-logger'
@@ -32,7 +32,7 @@ export type StructuredAgentLaunchSources = {
   resolveBaseEnvironment: () => Promise<Record<string, string>>
   /** The base environment with the user's overlay for `agent` laid over it. */
   resolveAgentEnvironment: (agent: string) => Promise<Record<string, string>>
-  resolveAgentLaunchEnv?: (agent: string) => Record<string, string>
+  resolveAgentLaunchEnv?: (agent: string, sessionId?: string) => Record<string, string>
   resolveSessionEnv?: (record: AgentSessionRecord) => Promise<Record<string, string>>
   /** Selected managed Codex account home for non-Codex chat spawns; null leaves CODEX_HOME untouched. */
   prepareSelectedCodexHomeForChat?: () => Promise<string | null>
@@ -168,7 +168,9 @@ async function composedPart<L>(
   const { identity, permissionMode, spawnToken, start, accountFence } = input
   const read = spawnToken === undefined
   const record = admittedRecord(definition, sources.store, identity.sessionId)
-  const launchEnv = once(() => sources.resolveAgentLaunchEnv?.(definition.agent) ?? {})
+  const launchEnv = once(
+    () => sources.resolveAgentLaunchEnv?.(definition.agent, record.sessionId) ?? {}
+  )
   const launchDirectory = once(() => resolveAgentSessionLaunchDirectory(sources, record))
   // The launch after one refused its daemon front gets its tools at the app's own address.
   const mayFront = !read && !relayFront.takeProviderRelayFrontRefused(record.sessionId)
@@ -251,8 +253,7 @@ async function composedPart<L>(
   const composed = await part(basis, identity)
   return {
     ...composed,
-    // Why: applied once here so no agent can opt out of stripping the launching pane's identity.
-    inheritedEnvToDelete: [...STRUCTURED_CHILD_ENV_TO_DELETE, ...composed.inheritedEnvToDelete],
+    inheritedEnvToDelete: structuredChildEnvToDelete(composed),
     cwd: await basis.launchDirectory(),
     explicitLaunchEnv: launchEnv()
   }

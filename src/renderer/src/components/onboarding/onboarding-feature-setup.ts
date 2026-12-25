@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import type {
   ComputerUsePermissionSetupResult,
   ComputerUsePermissionStatusResult
@@ -32,15 +33,14 @@ export type OnboardingFeatureSetupId =
 export type OnboardingFeatureSetupSelection = Record<OnboardingFeatureSetupId, boolean>
 
 export const DEFAULT_ONBOARDING_FEATURE_SETUP_SELECTION: OnboardingFeatureSetupSelection = {
-  browserUse: true,
-  computerUse: true,
+  browserUse: !selfHosted,
+  computerUse: !selfHosted,
   orchestration: true,
   linearTickets: false
 }
 
 export const ONBOARDING_FEATURE_SETUP_IDS: readonly OnboardingFeatureSetupId[] = [
-  'browserUse',
-  'computerUse',
+  ...(selfHosted ? [] : (['browserUse', 'computerUse'] as const)),
   'orchestration',
   'linearTickets'
 ]
@@ -194,6 +194,9 @@ export async function runOnboardingFeatureSetup(
   explicitDeps?: OnboardingFeatureSetupDeps
 ): Promise<OnboardingFeatureSetupResult> {
   const deps = explicitDeps ?? createOnboardingFeatureSetupDeps()
+  if (selfHosted) {
+    selection = { ...selection, browserUse: false, computerUse: false }
+  }
   const selectedIds = selectedOnboardingFeatureSetupIds(selection)
   const warnings: OnboardingFeatureSetupWarning[] = []
   const skillNames = onboardingFeatureSetupSkillNames(selection)

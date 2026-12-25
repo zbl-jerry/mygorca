@@ -70,9 +70,8 @@ export async function activateBackendRuntime(
   const { getLocalPtyProvider } = await import('../ipc/pty/provider/registry')
   const { installOrcadObservability } = await import('../orcad/diagnostics/orcad-observability')
   setObservabilityCleanup(installOrcadObservability())
-  const { ServeReadinessPublisher } = await import('../server/serve-readiness')
-  const { servePublishMode } = await import('../server/serve-pairing-readiness')
-  const { buildOrcadServeReadiness } = await import('../orcad/serve-startup/orcad-serve-readiness')
+  const { buildOrcadServeReadiness, publishOrcad } =
+    await import('../orcad/serve-startup/orcad-serve-readiness')
   const { createOrcadProfileStateStartup } =
     await import('../orcad/profile-state/orcad-profile-state-startup')
   const { daemonOwnsFreshPersistentPtys, getDaemonProvider } =
@@ -308,7 +307,7 @@ export async function activateBackendRuntime(
   const { automations } = startOrcadSchedulers(runtime, profileStore, usageClients, registerCleanup)
   connector.connect()
   relay.start(rpc)
-  startOrcadDesktopPushService(runtime, rpc)
+  const restartPush = startOrcadDesktopPushService(runtime, rpc)
   console.error(`[orcad] ${describeOrcadBindExposure(bindHost)}`)
 
   const readiness = await buildOrcadServeReadiness({
@@ -318,22 +317,22 @@ export async function activateBackendRuntime(
     collectHealth
   })
 
-  await new ServeReadinessPublisher().publish(readiness, servePublishMode(host.options))
+  const work = {
+    automationsBusy: () => orcadSchedulersKeepHostBusy(runtime, profileStore),
+    agentStates: () => agentHookServer.getStatusSnapshot(),
+    hasStagedMigration: () => profileStore.hasStagedOrcadMigrationCatalog(),
+    emulatorsBusy: async () =>
+      (await runtime.getEmulatorBridge()?.hasLiveManagedSessions()) ?? false
+  }
+  const ports = [readiness, profileStore, rpc, relay, restartPush, work] as const
+  await publishOrcad(host.options, ports, registerCleanup)
   // Background chat-journal maintenance, CI-line watches and runtime release reclaim start once this host is serving.
   chatJournal.serving(runtime)
   await startOrcadManagedRuntimeReleases(runtime)
   report()
   managedAgentHooks.readinessPublished()
 
-  await idleExitStartup.start({
-    rpc,
-    agentStates: () => agentHookServer.getStatusSnapshot(),
-    hasStagedMigration: () => profileStore.hasStagedOrcadMigrationCatalog(),
-    automationsBusy: () => orcadSchedulersKeepHostBusy(runtime, profileStore),
-    emulatorsBusy: async () =>
-      (await runtime.getEmulatorBridge()?.hasLiveManagedSessions()) ?? false,
-    registerCleanup
-  })
+  await idleExitStartup.start({ rpc, ...work, registerCleanup })
   host.exposeRuntime?.(runtime, profileStore, { stats, automations, getAdditionalCodexHomePaths })
   return { readiness }
 }

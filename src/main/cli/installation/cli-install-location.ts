@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { CliInstallStatus } from '../../../shared/cli/cli-install-types'
 import {
   hasAppImagePathEnvironment,
@@ -71,6 +72,9 @@ export abstract class CliInstallLocation {
       // Why: development builds must not claim the production shell command.
       return DEV_COMMAND_NAME
     }
+    if (isSelfHostedBuild()) {
+      return 'mygorca'
+    }
     return this.platform === 'linux' ? LINUX_CLI_COMMAND_NAME : 'orca'
   }
 
@@ -89,10 +93,11 @@ export abstract class CliInstallLocation {
     this.commandPathOverride =
       options.commandPathOverride ?? process.env.ORCA_CLI_INSTALL_PATH ?? null
     // Resolve once for hot status reads; Apple Silicon Macs may lack /usr/local/bin.
-    const candidateMacPath = options.defaultMacCommandPath ?? DEFAULT_MAC_COMMAND_PATH
+    const defaultMacPath = isSelfHostedBuild() ? '/usr/local/bin/mygorca' : DEFAULT_MAC_COMMAND_PATH
+    const candidateMacPath = options.defaultMacCommandPath ?? defaultMacPath
     this.macCommandPath = existsSync(dirname(candidateMacPath))
       ? candidateMacPath
-      : join(this.homePath, '.local', 'bin', 'orca')
+      : join(this.homePath, '.local', 'bin', isSelfHostedBuild() ? 'mygorca' : 'orca')
     this.privilegedRunner = options.privilegedRunner ?? runMacPrivilegedCommand
     this.userPathReader = options.userPathReader ?? readWindowsUserPathRegistry
     this.userPathMutationReader =

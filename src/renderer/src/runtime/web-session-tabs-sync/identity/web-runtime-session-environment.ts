@@ -17,6 +17,7 @@ export function captureRuntimeEnvironmentCall(
 ): (args: {
   method: string
   params?: unknown
+  expectedEnvironmentRuntimeId?: string
   timeoutMs?: number
 }) => Promise<RuntimeRpcResponse<unknown>> {
   // Its callers mix a person's acts (a tab move, a reopen, a terminal) with automatic reads, so it

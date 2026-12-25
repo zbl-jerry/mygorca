@@ -29,6 +29,7 @@ import { pairedRuntimeConnectionToken } from '../../../../../shared/remote-runti
 const UNSUPPORTED_HELLO_CLOSE_CODE = 4001
 
 export type WebRuntimeConnectionLifecycle = {
+  executionHost?: string
   onStateChanged?: (state: WebRuntimeConnectionState) => void
   reconnect?: boolean
   credential?: WebRuntimeCredentialSource

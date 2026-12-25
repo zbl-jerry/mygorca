@@ -93,7 +93,7 @@ export async function handleStructuredAgentSessionCreate(
       reason: 'requestMalformed'
     })
   }
-  if ('worktree' in params && params.forkFrom) {
+  if ('worktree' in params && (params.forkFrom || params.claudeEnvProfileId)) {
     await ensureHostInstalled(ctx, params.agent)
     return requireHost(ctx, params.agent).serializeCreateIntent(
       callerFor(ctx).callerKey,
@@ -130,6 +130,7 @@ async function resolveAndCommitStructuredAgentSessionCreate(
         envelope: params.envelope,
         worktree: params.worktree,
         agent: params.agent,
+        claudeEnvProfileId: params.claudeEnvProfileId,
         caller: callerFor(ctx),
         structuredAgentCliSourceEvidence: ctx.structuredAgentCliSourceEvidence,
         ...(params.resumeFrom ? { resumeFrom: params.resumeFrom } : {}),
@@ -139,6 +140,7 @@ async function resolveAndCommitStructuredAgentSessionCreate(
         ...(params.options ? { options: params.options } : {}),
         ...(params.firstMessage ? { firstMessage: params.firstMessage } : {}),
         atRest: Boolean(
+          params.claudeEnvProfileId ||
           params.forkFrom ||
           params.firstMessage ||
           ctx.clientCapabilities?.includes(AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY)

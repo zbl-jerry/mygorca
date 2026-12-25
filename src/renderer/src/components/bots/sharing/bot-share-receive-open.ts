@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 // A shared bot link to receive: from `orca://bots/share/<id>`, or pasted in New bot → From a link.
 import { useSyncExternalStore } from 'react'
 
@@ -17,6 +18,9 @@ function publish(next: BotShareReceiveRequest | null): void {
 
 /** Opens a link's review; null asks for a link first. */
 export function openBotShareLink(shareId: string | null): void {
+  if (selfHosted) {
+    return
+  }
   opened += 1
   publish({ shareId, key: opened })
 }

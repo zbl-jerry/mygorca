@@ -1,3 +1,5 @@
+import { hostClaudeProfiles } from '../../../claude/claude-env-profiles'
+import { applyHostProxy } from '../../../network/execution-host-proxy'
 import { buildConfiguredProxyEnv } from '../../../../shared/network/network-proxy'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { resolveTuiAgentLaunchEnv } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
@@ -6,7 +8,7 @@ import type { GlobalSettings } from '../../../../shared/settings/global-settings
 
 export type StructuredAgentLaunchEnvSettings = Pick<
   GlobalSettings,
-  'agentDefaultEnv' | 'httpProxyUrl' | 'httpProxyBypassRules'
+  'agentDefaultEnv' | 'hostProxyMode' | 'httpProxyUrl' | 'httpProxyBypassRules'
 >
 
 /** The configured proxy minus every spelling of a variable an override sets; proxy readers prefer
@@ -37,16 +39,35 @@ export function scopeHostAccountLaunchEnv(
   return scoped
 }
 
+// Local Claude home discovery precedes profile binding. Only the eventual launch needs a proxy.
+export function accountHomeSettings(
+  agent: string,
+  settings: Partial<StructuredAgentLaunchEnvSettings>
+): Partial<StructuredAgentLaunchEnvSettings> {
+  return agent === 'claude' && process.env.ORCA_SELF_HOSTED === '1'
+    ? { ...settings, hostProxyMode: 'disabled' }
+    : settings
+}
+
 /** The settings overlay with the host's account overlay for `agent` on top: the configured proxy, as
  * terminals get it, under the agent's own env and account. */
 export function structuredAgentLaunchEnv(
   agent: string,
   settings: Partial<StructuredAgentLaunchEnvSettings>,
   accountEnv: Readonly<Record<string, string>>,
-  platform: NodeJS.Platform = process.platform
+  platform: NodeJS.Platform = process.platform,
+  sessionId?: string
 ): Record<string, string> {
   const agentEnv = isTuiAgent(agent) ? resolveTuiAgentLaunchEnv(agent, settings) : {}
   const scopedAccountEnv = scopeHostAccountLaunchEnv(agent, accountEnv)
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    const env = overlayEnvironmentVariables(agentEnv, scopedAccountEnv, platform)
+    // Managed Claude resolves the proxy with its sealed credentials immediately before spawn.
+    if (agent !== 'claude' || !sessionId || !hostClaudeProfiles()?.resolve(sessionId)) {
+      applyHostProxy(env, settings, [scopedAccountEnv, agentEnv])
+    }
+    return env
+  }
   return overlayEnvironmentVariables(
     overlayEnvironmentVariables(
       configuredProxyEnvUnder(settings, [agentEnv, scopedAccountEnv]),

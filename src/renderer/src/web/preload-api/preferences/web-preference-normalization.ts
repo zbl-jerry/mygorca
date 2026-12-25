@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { normalizeAgentLaunchChoices } from '../../../../../shared/agent-launch/choices/agent-launch-choices'
 import {
   hasLegacyMatchTerminalSidebar,
@@ -57,6 +58,9 @@ export function stripRetiredWebChatSettings(
 ): Partial<GlobalSettings> {
   const current = { ...settings }
   for (const key of [
+    'httpProxyUrl',
+    'httpProxyBypassRules',
+    'hostProxyMode',
     'experimentalNativeChat',
     'experimentalStructuredNativeChat',
     'openAgentTabsInChatByDefault'
@@ -150,6 +154,7 @@ export function mergeSettings(
   const merged = {
     ...base,
     ...updates,
+    ...(selfHosted ? { agentBrowserUseEnabled: false } : {}),
     notifications: {
       // Why: browser-stored settings can predate a newer notification field.
       ...defaults.notifications,

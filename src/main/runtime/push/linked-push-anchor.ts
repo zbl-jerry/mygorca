@@ -10,13 +10,24 @@ export type PushRegisterStorageFailure = 'not_mobile' | 'registration_storage_fa
 
 /** Stores a gateway-accepted push registration or returns the refusal reason. */
 export function storeDevicePushRegistration(
-  registry: Pick<DeviceRegistry, 'setPushRegistration'>,
+  registry: Pick<DeviceRegistry, 'getDevice' | 'setPushRegistration'>,
+  outbox: Pick<PushUnregisterOutbox, 'enqueue'>,
   input: MobilePushRegisterInput,
-  registrationId: string
+  registrationId: string,
+  gatewayOrigin: string
 ): PushRegisterStorageFailure | null {
   try {
+    const previous = registry.getDevice(input.deviceId)?.pushRegistration
+    if (previous?.gatewayOrigin && previous.gatewayOrigin !== gatewayOrigin) {
+      outbox.enqueue({
+        deviceId: input.deviceId,
+        registrationId: previous.registrationId,
+        gatewayOrigin: previous.gatewayOrigin
+      })
+    }
     const stored = registry.setPushRegistration(input.deviceId, {
       registrationId,
+      gatewayOrigin,
       filter: input.filter,
       expiresAt: Date.now() + 7 * 24 * 60 * 60_000,
       tokenDigest: mobilePushTokenDigest(input)
@@ -40,7 +51,11 @@ export function unregisterDevicePushRegistration(args: {
   if (!registration) {
     return { unregistered: false, tokenDigest: undefined }
   }
-  args.outbox.enqueue({ registrationId: registration.registrationId, deviceId: args.deviceId })
+  args.outbox.enqueue({
+    registrationId: registration.registrationId,
+    gatewayOrigin: registration.gatewayOrigin,
+    deviceId: args.deviceId
+  })
   try {
     args.registry.setPushRegistration(args.deviceId, null)
   } finally {

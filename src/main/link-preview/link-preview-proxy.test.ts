@@ -1,8 +1,9 @@
 import http from 'node:http'
 import type { Session } from 'electron'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { setNetworkProxySettingsSource } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
 import type { ProxySession } from '../network/electron-default-proxy-session'
+import * as hostProxy from '../network/execution-host-proxy'
 import { setMainHttpClient } from '../network/http-client'
 import { applyProxySettingsToSession } from '../network/proxy-settings'
 import { getLinkPreview } from './link-preview'
@@ -169,6 +170,104 @@ describe('link preview proxy routing and SSRF boundaries', () => {
     expect(linkPreviewTarget('http://localhost../')).toBeNull()
     expect(linkPreviewTarget('http://dev.local../')).toBeNull()
     expect(linkPreviewTarget(`http://a${'.'.repeat(64_000)}b/`)).not.toBeNull()
+  })
+
+  it('never sends self-hosted previews through a saved manual proxy after switching modes', async () => {
+    clearProxyEnv()
+    vi.stubEnv('ORCA_SELF_HOSTED', '1')
+    const url = 'http://mode-switch.example/page'
+    const hits: string[] = []
+    const listen = (name: string) =>
+      startHttpProxy((_req, res) => {
+        hits.push(name)
+        res.writeHead(403).end()
+      })
+    const manual = await listen('manual')
+    const inherited = await listen('inherited')
+    try {
+      process.env.ALL_PROXY = `http://127.0.0.1:${inherited.port}`
+      let hostProxyMode: 'manual' | 'system' | 'disabled' = 'manual'
+      setNetworkProxySettingsSource(() => ({
+        hostProxyMode,
+        httpProxyUrl: `http://127.0.0.1:${manual.port}`
+      }))
+      await getLinkPreview({ url })
+      hostProxyMode = 'system'
+      await getLinkPreview({ url })
+      expect(hits).toEqual(['manual', 'inherited'])
+      hostProxyMode = 'disabled'
+      await expect(linkPreviewRoute(new URL(url), new AbortController().signal)).resolves.toEqual({
+        kind: 'direct'
+      })
+    } finally {
+      vi.unstubAllEnvs()
+      await Promise.all([manual.close(), inherited.close()])
+    }
+  })
+
+  it('rechecks the inherited route before reusing a self-hosted preview in system mode', async () => {
+    clearProxyEnv()
+    vi.stubEnv('ORCA_SELF_HOSTED', '1')
+    const url = 'http://system-switch.example/post'
+    const hits: string[] = []
+    const listen = (name: string) =>
+      startHttpProxy((_req, res) => {
+        hits.push(name)
+        res.writeHead(200, { 'content-type': 'text/html' })
+        res.end(
+          `<head><title>${name}</title><link rel="icon" href="data:image/png;base64,AAAA"></head>`
+        )
+      })
+    const first = await listen('first')
+    const second = await listen('second')
+    try {
+      setNetworkProxySettingsSource(() => ({ hostProxyMode: 'system' }))
+      process.env.HTTP_PROXY = `http://127.0.0.1:${first.port}`
+      await getLinkPreview({ url })
+      await getLinkPreview({ url })
+      process.env.http_proxy = `http://127.0.0.1:${second.port}`
+      expect(await getLinkPreview({ url })).toMatchObject({ preview: { title: 'second' } })
+      expect(hits).toEqual(['first', 'second'])
+    } finally {
+      vi.unstubAllEnvs()
+      await Promise.all([first.close(), second.close()])
+    }
+  })
+
+  it('invalidates a cached preview when the system proxy used by a redirect changes or fails', async () => {
+    clearProxyEnv()
+    vi.stubEnv('ORCA_SELF_HOSTED', '1')
+    const url = 'http://system-redirect.example/post'
+    const entry = await startHttpProxy((_req, res) => {
+      res.writeHead(302, { location: 'http://landing.example/' }).end()
+    })
+    const target = await startHttpProxy((req, res) => {
+      const title = req.url === url ? 'direct request' : 'landing'
+      res.writeHead(200, { 'content-type': 'text/html' })
+      res.end(
+        `<head><title>${title}</title><link rel="icon" href="data:image/png;base64,AAAA"></head>`
+      )
+    })
+    const system = vi.spyOn(hostProxy, 'readSystemProxy')
+    try {
+      setNetworkProxySettingsSource(() => ({ hostProxyMode: 'system' }))
+      const initial = { HTTP_PROXY: `http://127.0.0.1:${entry.port}` }
+      const destination = { HTTP_PROXY: `http://127.0.0.1:${target.port}` }
+      system.mockReturnValueOnce(initial).mockReturnValue(destination)
+      expect(await getLinkPreview({ url })).toMatchObject({ preview: { title: 'landing' } })
+      // The final hop alone cannot validate a response obtained under two policies.
+      expect(await getLinkPreview({ url })).toMatchObject({ preview: { title: 'direct request' } })
+      system.mockImplementation(() => {
+        throw new hostProxy.ProxySettingsError('Unavailable')
+      })
+      expect(await getLinkPreview({ url })).toEqual({ kind: 'unavailable' })
+      system.mockReturnValue(destination)
+      expect(await getLinkPreview({ url })).toMatchObject({ preview: { title: 'direct request' } })
+    } finally {
+      system.mockRestore()
+      vi.unstubAllEnvs()
+      await Promise.all([entry.close(), target.close()])
+    }
   })
 
   it('enforces configured settings proxy with Chromium bypass semantics on headless/backend hosts', async () => {

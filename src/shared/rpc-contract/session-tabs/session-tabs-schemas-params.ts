@@ -146,6 +146,10 @@ export const SetTabProps = lazyZodSchema(() =>
 export const CreateTerminalTab = lazyZodSchema(() =>
   WorktreeTabSelector.extend({
     person: SessionTabListPerson.optional(),
+    claudeProfile: z
+      .object({ id: z.uuid(), revision: z.number().int().positive() })
+      .strict()
+      .optional(),
     sourceChatFork: z
       .object({ sessionId: z.string().min(1) })
       .strict()

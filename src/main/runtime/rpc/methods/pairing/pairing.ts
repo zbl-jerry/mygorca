@@ -131,6 +131,12 @@ export const PAIRING_METHODS = [
       if (!ctx.pairing) {
         throw new Error('pairing_context_unavailable')
       }
+      if ('retireSelf' in params) {
+        if (!ctx.pairing.retireRelaySelf?.()) {
+          throw new Error('relay_retirement_unavailable')
+        }
+        return { retired: true }
+      }
       return await ctx.pairing.provisionRelay(params)
     }
   }),

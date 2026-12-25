@@ -1,3 +1,4 @@
+import { selfHosted } from '../distribution'
 import { useCallback, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { useFocusEffect } from 'expo-router'
@@ -42,6 +43,9 @@ export function useMobileSessionDictationSetup(
 
   const dictationSettingsReadRef = useRef(0)
   const refreshDictationMode = useCallback(async () => {
+    if (selfHosted) {
+      return
+    }
     const read = ++dictationSettingsReadRef.current
     void phoneDictation.refresh()
     if (!client || connState !== 'connected') {

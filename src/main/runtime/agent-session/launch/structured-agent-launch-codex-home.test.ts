@@ -3,6 +3,7 @@ import { agentSessionAccountHome } from '../../../../shared/agent-session/lifecy
 import { agentSessionRecordFixture } from '../../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
 import { getDefaultSettings } from '../../../../shared/orca-profiles/constants'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { buildClaudeChildProcessEnv } from '../../../claude/child-process/claude-child-process-environment'
 import { CLAUDE_STRUCTURED_AGENT } from '../../../claude/structured/claude-structured-agent-definition'
 import { CODEX_STRUCTURED_AGENT } from '../../../codex/structured/launch/codex-structured-agent-definition'
 import { resolveProviderChildEnv } from '../../../provider-process/provider-process-launch'
@@ -25,6 +26,7 @@ const HOST_CODEX_HOME_B =
     : '/orca/codex-accounts/acct-2/home'
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
 })
 
@@ -59,6 +61,51 @@ function makeSources(
   }
   return { definition, sources, identity }
 }
+
+it.each(['claude', 'codex'] as const)(
+  'keeps disabled proxies out of the final %s child',
+  async (agent) => {
+    vi.stubEnv('ORCA_SELF_HOSTED', '1')
+    const inherited = {
+      HTTPS_PROXY: 'http://old.invalid',
+      all_proxy: 'http://old.invalid',
+      NO_PROXY: '*'
+    }
+    const { definition, sources, identity } = makeSources(agent, {
+      resolveSessionEnv: async () => ({ http_proxy: 'http://project.invalid' })
+    })
+    const launch = await composeStructuredLaunch(definition, sources, async () => ({
+      launch: {},
+      env: structuredAgentLaunchEnv(agent, { hostProxyMode: 'disabled' }, {}),
+      inheritedEnvToDelete: []
+    }))({ identity, spawnToken: 'proxy-test' })
+    const child =
+      agent === 'claude'
+        ? buildClaudeChildProcessEnv(launch.env, {
+            inheritedEnv: inherited,
+            envToDelete: launch.envToDelete
+          })
+        : resolveProviderChildEnv(launch, inherited)
+    expect(Object.keys(child).filter((key) => /^(?:https?|all|no)_proxy$/i.test(key))).toEqual([])
+  }
+)
+
+it('can identify the Claude home before the selected profile supplies its proxy', async () => {
+  vi.stubEnv('ORCA_SELF_HOSTED', '1')
+  vi.stubEnv('ALL_PROXY', 'socks5://127.0.0.1:9')
+  for (const name of ['all_proxy', 'https_proxy', 'HTTPS_PROXY', 'http_proxy', 'HTTP_PROXY']) {
+    vi.stubEnv(name, undefined)
+  }
+  const settings = {
+    hostProxyMode: 'system' as const,
+    agentDefaultEnv: { claude: { CLAUDE_CONFIG_DIR: '/fixture/.claude' } }
+  }
+  const runtime = new OrcaRuntimeService(partialRuntimeStore({ getSettings: () => settings }))
+  await expect(runtime.resolveStructuredAgentAccountHome('claude')).resolves.toMatchObject({
+    path: '/fixture/.claude'
+  })
+  expect(() => structuredAgentLaunchEnv('claude', settings, {})).toThrow('unsupported proxy')
+})
 
 describe('structured chat selected CODEX_HOME (#63518)', () => {
   it('injects selected CODEX_HOME for non-Codex spawns, honors explicit overrides, and scrubs stale PTY markers', async () => {

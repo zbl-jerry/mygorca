@@ -246,6 +246,8 @@ export type OrcadArtifact = {
   optional?: boolean
 }
 
+const selfHosted = typeof process !== 'undefined' && process.env.ORCA_SELF_HOSTED === '1'
+
 export const ORCAD_ARTIFACTS: readonly OrcadArtifact[] = [
   { filename: ORCAD_CLI_ENTRY_FILENAME },
   { filename: ORCAD_CLI_PACKAGE_FILENAME },
@@ -289,17 +291,20 @@ export const ORCAD_ARTIFACTS: readonly OrcadArtifact[] = [
   // Claude fork and rewind copy a transcript in a worker thread, off the event loop.
   { filename: 'claude-conversation-fork-worker-entry.js' },
   // Stats & Usage scans this host's agent transcripts in a worker thread, off the event loop.
-  { filename: 'usage-scan-worker-entry.js' },
+  ...(selfHosted ? [] : [{ filename: 'usage-scan-worker-entry.js' }]),
   { filename: 'workspace-space-scan-worker-entry.js' },
   // Dictation loads the recognizer named by orca serve (#31174).
-  { filename: 'stt-worker.js' },
+  ...(selfHosted ? [] : [{ filename: 'stt-worker.js' }]),
   // Reads a Drive PDF's text off the event loop for `orca drive read`.
   { filename: 'google-pdf-text-worker-entry.js' },
   // Lists sites with cookies in a source browser profile off the event loop.
-  { filename: 'browser-cookie-source-sites-worker-entry.js' },
+  ...(selfHosted ? [] : [{ filename: 'browser-cookie-source-sites-worker-entry.js' }]),
   // The forked computer sidecar finds platform runtimes beside itself (#31777).
-  { filename: ORCAD_COMPUTER_SIDECAR_ENTRY },
-  ...ORCAD_COMPUTER_USE_RUNTIME_ARTIFACTS.map((filename) => ({ filename })),
+  ...(selfHosted
+    ? []
+    : [ORCAD_COMPUTER_SIDECAR_ENTRY, ...ORCAD_COMPUTER_USE_RUNTIME_ARTIFACTS].map((filename) => ({
+        filename
+      }))),
   // Target-specific even when the JavaScript bundle is shared across packaged slots.
   { filename: ORCAD_SERVER_TARGET_FILENAME },
   // orcad never depends on a host runtime or host-installed native module.

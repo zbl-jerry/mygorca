@@ -1,3 +1,4 @@
+import { recoverClaudeRoutes } from '../ClaudeProfileRecovery'
 import type { ResumeFailure } from '../tree/native-chat-resume-on-restart-grouping'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { callStructuredAgentSession } from '@/runtime/native-chat/requests/structured-agent-session-call'
@@ -49,9 +50,22 @@ export async function continueRestartChunks(
   }
   const size = owner.followHostLaunch ? requested.length : 512
   for (let offset = 0; offset < requested.length && owner.current(); offset += size) {
-    const chunk = requested.slice(offset, offset + size)
-    result.attempted.push(...chunk)
+    let chunk = requested.slice(offset, offset + size)
     try {
+      if (!owner.followHostLaunch) {
+        const skipped = await recoverClaudeRoutes(target, chunk, () => owner.current())
+        if (!owner.current()) {
+          break
+        }
+        for (const id of skipped) {
+          result.skipped.add(id)
+        }
+        chunk = chunk.filter((id) => !skipped.has(id))
+        if (!chunk.length) {
+          continue
+        }
+      }
+      result.attempted.push(...chunk)
       const answer = await callStructuredAgentSession<
         HostOfferPayload & {
           continued?: RestartContinuationOutcome[]

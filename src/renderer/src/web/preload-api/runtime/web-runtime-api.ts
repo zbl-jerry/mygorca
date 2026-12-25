@@ -1,10 +1,13 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
 import type { RuntimeSyncWindowGraph } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { callRuntimeEnvelope, getRemoteRuntimeStatus } from '../../runtime/client/web-runtime-calls'
+import {
+  resolveWebExecutionHost,
+  callRuntimeEnvelope,
+  getRemoteRuntimeStatus
+} from '../../runtime/client/web-runtime-calls'
 import {
   getClientForEnvironment,
-  manuallyDisconnectedEnvironmentIds,
-  requireActiveEnvironment
+  manuallyDisconnectedEnvironmentIds
 } from '../../runtime/client/web-runtime-session'
 import { noopUnsubscribe } from '../web-storage'
 
@@ -13,12 +16,17 @@ export function createWebRuntimeApi(): NonNullable<Partial<PreloadApi>['runtime'
     syncAgentStatus: async () => ({ accepted: false, reason: 'superseded' }),
     syncWindowGraph: async (_graph: RuntimeSyncWindowGraph) => getRemoteRuntimeStatus(),
     getStatus: () => getRemoteRuntimeStatus(),
-    call: ({ method, params }) => callRuntimeEnvelope(method, params),
-    subscribe: async ({ method, params }, callback) => {
-      const environment = requireActiveEnvironment()
-      const subscription = await getClientForEnvironment(environment).subscribe(method, params, {
-        onResponse: callback
-      })
+    call: (args) =>
+      callRuntimeEnvelope(args.method, args.params, undefined, undefined, args.executionHost),
+    subscribe: async (args, callback) => {
+      const environment = resolveWebExecutionHost(args.executionHost)
+      const subscription = await getClientForEnvironment(environment).subscribe(
+        args.method,
+        args.params,
+        {
+          onResponse: callback
+        }
+      )
       if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
         subscription.unsubscribe()
         throw new Error('runtime_manually_disconnected')

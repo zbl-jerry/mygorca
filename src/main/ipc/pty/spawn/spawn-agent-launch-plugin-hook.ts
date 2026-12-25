@@ -1,3 +1,5 @@
+import { refuseManagedClaudeResume } from '../../../claude/claude-terminal-route'
+import { normalizeAgentProviderSession } from '../../../../shared/agent-session/lifecycle/agent-session-resume'
 import { PLUGIN_HOOK_SPECS } from '../../../../shared/plugins/events/plugin-hook-payloads'
 import { physicalWorkspaceOf } from '../../../../shared/workspace/identity/person-workspace-key'
 import { isRestoreSpawnIntent } from '../../../../shared/terminal/pty/admission/spawn-admission-contract'
@@ -35,6 +37,9 @@ export async function applyAgentLaunchPluginHook<Args extends AgentSpawnArgs>(
   runtime: { ensureStructuredAgentSessionHost(): Promise<void> } | undefined
 ): Promise<Args> {
   const { launchAgent, command } = args
+  if (!args.connectionId && launchAgent === 'claude' && args.resumeProviderSession) {
+    refuseManagedClaudeResume(normalizeAgentProviderSession(args.resumeProviderSession)?.id)
+  }
   if (
     !launchAgent ||
     !command ||

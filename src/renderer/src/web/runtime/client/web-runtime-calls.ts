@@ -25,51 +25,43 @@ import {
 } from './web-runtime-session'
 import { RUNTIME_CONNECTION_CHANGED_MESSAGE } from './web-runtime-request-registry'
 
-export type WebRuntimeResultCaller = <TResult>(
-  method: string,
-  params?: unknown,
-  timeoutMs?: number,
-  responseTimeoutMs?: number
-) => Promise<TResult>
+export type WebRuntimeResultCaller = typeof callRuntimeResult
+export type WebRuntimeEnvelopeCaller = typeof callRuntimeEnvelope
 
-export type WebRuntimeEnvelopeCaller = <TResult>(
-  method: string,
-  params?: unknown,
-  timeoutMs?: number,
-  responseTimeoutMs?: number
-) => Promise<RuntimeRpcResponse<TResult>>
+export function resolveWebExecutionHost(executionHost?: string) {
+  if (executionHost === undefined || executionHost === 'local') {
+    return requireActiveEnvironment()
+  }
+  const host = parseExecutionHostId(typeof executionHost === 'string' ? executionHost : null)
+  if (host?.kind !== 'runtime' || toRuntimeExecutionHostId(host.environmentId) !== executionHost) {
+    throw new Error('Unsupported Web execution host')
+  }
+  const environment = resolveEnvironment(host.environmentId)
+  // A display name or the selector "active" is not proof of ownership.
+  if (environment.id !== host.environmentId) {
+    throw new Error('Unknown Web execution host')
+  }
+  return environment
+}
 
 export async function callRuntimeEnvelope<TResult = unknown>(
   method: string,
   params?: unknown,
   timeoutMs?: number,
-  responseTimeoutMs?: number
+  responseTimeoutMs?: number,
+  executionHost?: ExecutionHostId
 ): Promise<RuntimeRpcResponse<TResult>> {
-  const environment = requireActiveEnvironment()
-  if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
-    return manuallyDisconnectedResponse(environment)
-  }
-  const response = await runtimeCallQueuePool.enqueue(
+  const environment = resolveWebExecutionHost(executionHost)
+  return callEnvironmentEnvelope(
     environment.id,
     method,
-    () => {
-      if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
-        return Promise.resolve(manuallyDisconnectedResponse(environment))
-      }
-      return getClientForEnvironment(environment).call(method, params, {
-        timeoutMs,
-        ...(responseTimeoutMs !== undefined ? { responseTimeoutMs } : {})
-      })
-    },
-    0,
+    params,
+    timeoutMs,
+    environment.pairingRevision ?? environment.createdAt,
     undefined,
-    params
+    undefined,
+    responseTimeoutMs === undefined ? undefined : { responseTimeoutMs }
   )
-  if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
-    return manuallyDisconnectedResponse(environment)
-  }
-  updateEnvironmentFromResponse(environment, response)
-  return response as RuntimeRpcResponse<TResult>
 }
 
 export function assertEnvironmentPairing(selector: string, expectedRevision?: number): void {
@@ -158,6 +150,7 @@ async function callPinnedToRuntime(
       : {}),
     signal: callOptions?.signal,
     expectedConnectionEpoch: probed.epoch,
+    expectedRuntimeId: expectedEnvironmentRuntimeId,
     onDispatched: callOptions?.onDispatched
   })
 }
@@ -173,7 +166,9 @@ export async function callEnvironmentEnvelope<TResult = unknown>(
   callOptions?: { signal?: AbortSignal; onDispatched?: () => void; responseTimeoutMs?: number }
 ): Promise<RuntimeRpcResponse<TResult>> {
   const environment = resolveEnvironment(selector)
-  const assertPairing = () => assertEnvironmentPairing(selector, expectedEnvironmentPairingRevision)
+  const revision =
+    expectedEnvironmentPairingRevision ?? environment.pairingRevision ?? environment.createdAt
+  const assertPairing = () => assertEnvironmentPairing(environment.id, revision)
   assertPairing()
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
     return manuallyDisconnectedResponse(environment)
@@ -203,6 +198,7 @@ export async function callEnvironmentEnvelope<TResult = unknown>(
   if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
     return manuallyDisconnectedResponse(environment)
   }
+  assertPairing()
   updateEnvironmentFromResponse(environment, response)
   return response as RuntimeRpcResponse<TResult>
 }
@@ -211,20 +207,28 @@ export async function callRuntimeResult<TResult>(
   method: string,
   params?: unknown,
   timeoutMs?: number,
-  responseTimeoutMs?: number
+  responseTimeoutMs?: number,
+  executionHost?: ExecutionHostId
 ): Promise<TResult> {
   return unwrapRuntimeRpcResult(
-    await callRuntimeEnvelope<TResult>(method, params, timeoutMs, responseTimeoutMs)
+    await callRuntimeEnvelope<TResult>(method, params, timeoutMs, responseTimeoutMs, executionHost)
   )
 }
 
 export async function callRuntimeResultWithOwner<TResult>(
   method: string,
   params?: unknown,
-  timeoutMs?: number
+  timeoutMs?: number,
+  executionHost?: ExecutionHostId
 ): Promise<{ result: TResult; hostId: ExecutionHostId; environmentId: string }> {
-  const environmentId = requireActiveEnvironment().id
-  const result = await callRuntimeResult<TResult>(method, params, timeoutMs)
+  const environmentId = resolveWebExecutionHost(executionHost).id
+  const result = await callRuntimeResult<TResult>(
+    method,
+    params,
+    timeoutMs,
+    undefined,
+    toRuntimeExecutionHostId(environmentId)
+  )
   return { result, hostId: toRuntimeExecutionHostId(environmentId), environmentId }
 }
 
@@ -250,8 +254,10 @@ export function withRuntimeWorktreeOwner<T extends Worktree>(
   return { ...worktree, runtimeOwnerEnvironmentId: runtimeOwner.environmentId }
 }
 
-export async function getRemoteRuntimeStatus(): Promise<RuntimeStatus> {
-  return callRuntimeResult<RuntimeStatus>('status.get', undefined, 15_000)
+export async function getRemoteRuntimeStatus(
+  executionHost?: ExecutionHostId
+): Promise<RuntimeStatus> {
+  return callRuntimeResult<RuntimeStatus>('status.get', undefined, 15_000, undefined, executionHost)
 }
 
 export function pinnedWebSubscriptionOptions(

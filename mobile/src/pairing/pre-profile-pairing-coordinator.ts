@@ -1,3 +1,5 @@
+import { requireRelayInstallStatus } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
+import { requireBoundRelayRoute } from '../transport/self-hosted-endpoint'
 import { Platform } from 'react-native'
 import { connect, type ConnectOptions } from '../transport/rpc/direct-rpc-connect'
 import { resolvePairingHostIdentity, savePairedHost } from '../host-catalog/host-store'
@@ -9,6 +11,7 @@ import {
 } from './mobile-relay-pairing-operations'
 import {
   createMobileRelayPairingJournal,
+  movePairingJournal,
   type MobileRelayPairingJournal
 } from './mobile-relay-pairing-journal'
 import {
@@ -58,7 +61,7 @@ type Dependencies = {
   updateJournal: typeof updateMobileRelayPairingJournal
   clearJournal: typeof clearMobileRelayPairingJournal
   releaseJournal: typeof releaseMobileRelayPairingJournal
-  recoverPendingJournal: () => Promise<void>
+  recoverPendingJournal: () => ReturnType<typeof settleMobileRelayPairingRecovery>
   writeCredentialBundle: typeof writeMobileRelayCredentialBundle
   recordDescriptorFromStatus: typeof recordHostDescriptorFromStatus
   exchangeTicket: typeof exchangePairingTicket
@@ -113,9 +116,7 @@ export function startPreProfilePairing(args: {
     }
     disposed = true
     deadline.stop()
-    for (const client of clients) {
-      client.close()
-    }
+    clients.forEach((client) => client.close())
     clients.clear()
   }
 
@@ -178,8 +179,7 @@ async function runPairing(
   assertPairingActive(isDisposed)
   let journal: MobileRelayPairingJournal | null = null
   if (offer.relay && dependencies.platform !== 'web') {
-    // Give committed recovery a bounded publication chance before the new scan supersedes its journal.
-    await dependencies.recoverPendingJournal()
+    const recovered = await dependencies.recoverPendingJournal()
     assertPairingActive(isDisposed)
     journal = createMobileRelayPairingJournal({
       offer: { ...offer, relay: offer.relay },
@@ -187,6 +187,9 @@ async function runPairing(
       hostName,
       now
     })
+    if (recovered?.offerFingerprint === journal.metadata.offerFingerprint) {
+      return { hostId: recovered.hostId }
+    }
     await dependencies.saveJournal(journal)
     onJournalSaved(journal.metadata.journalId)
     assertPairingActive(isDisposed)
@@ -218,17 +221,7 @@ async function runPairing(
         }),
       resolveDirector: (relay) => dependencies.resolveInviteDirector({ relay }),
       persistMove: async (relay) => {
-        journal = {
-          ...journal!,
-          metadata: {
-            ...journal!.metadata,
-            relay: {
-              ...journal!.metadata.relay,
-              cellUrl: relay.cellUrl,
-              assignmentEpoch: relay.assignmentEpoch
-            }
-          }
-        }
+        journal = movePairingJournal(journal!, relay)
         await dependencies.updateJournal(journal.metadata.journalId, () => journal!.metadata)
       },
       now: dependencies.now,
@@ -295,11 +288,13 @@ async function runPairing(
   })
   onProgress()
   const endpoints = relayPairingEndpointsRead.interpret(endpointsReply)
+  requireRelayInstallStatus(endpoints, journal.metadata.installReqId)
   assertCommittedInstall(endpoints.installStatus, installed)
   if (!endpoints.relay) {
     throw new Error('desktop returned no relay endpoint after credential install')
   }
   assertPairingActive(isDisposed)
+  requireBoundRelayRoute(endpoints.relay, journal.secrets.relayIdentity)
   return commitRelayPairingResult({
     offer,
     hostId,

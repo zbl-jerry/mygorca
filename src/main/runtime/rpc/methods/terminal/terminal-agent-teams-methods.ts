@@ -38,7 +38,8 @@ export const TERMINAL_AGENT_TEAMS_METHODS = [
         const matches =
           session &&
           parseResumeInvocations(command).some(
-            ({ target }) =>
+            ({ target, forkSource }) =>
+              !forkSource &&
               target &&
               (target.toLowerCase() === session.id.toLowerCase() ||
                 target === session.transcriptPath)

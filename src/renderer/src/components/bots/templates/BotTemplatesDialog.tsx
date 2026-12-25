@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 // A narrow dialog shows the detail in place of the list, preserving the search and scroll position.
 import { useEffect, useId, useRef, useState } from 'react'
 import { ChevronLeft, Link2, Plus, X } from 'lucide-react'
@@ -211,18 +212,20 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
             </Button>
           ) : (
             <div className="flex items-center gap-2 @max-[36rem]:col-span-full @max-[36rem]:row-start-2 @max-[36rem]:grid @max-[36rem]:grid-cols-2">
-              <Button
-                variant="ghost"
-                size="responsive-sm"
-                className="h-auto min-h-8 whitespace-normal"
-                onClick={() => {
-                  onClose()
-                  openBotShareLink(null)
-                }}
-              >
-                <Link2 className="size-4" />
-                {t('bots.templates.fromLink', 'From a link')}
-              </Button>
+              {!selfHosted && (
+                <Button
+                  variant="ghost"
+                  size="responsive-sm"
+                  className="h-auto min-h-8 whitespace-normal"
+                  onClick={() => {
+                    onClose()
+                    openBotShareLink(null)
+                  }}
+                >
+                  <Link2 className="size-4" />
+                  {t('bots.templates.fromLink', 'From a link')}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="responsive-sm"

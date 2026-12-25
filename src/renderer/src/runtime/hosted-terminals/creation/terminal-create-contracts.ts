@@ -1,3 +1,4 @@
+import type { RuntimeEnvironmentRegistration } from '../../rpc/environment-revisions/runtime-environment-revision'
 import type {
   AgentProviderSessionMetadata,
   SleepingAgentLaunchConfig
@@ -22,6 +23,13 @@ export type CreateWebRuntimeSessionTerminalArgs = {
   environmentId?: string | null
   afterTabId?: string
   targetGroupId?: string
+  claudeProfile?: {
+    id: string
+    revision: number
+    environmentId: string
+    runtimeId: string
+    registration: RuntimeEnvironmentRegistration
+  }
   command?: string
   /** The Windows shell the terminal runs as, never typed into the host default shell. */
   shell?: string

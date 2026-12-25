@@ -165,8 +165,10 @@ export async function acquireClaudeSession(
   const emit = (event: Parameters<typeof callbacks.emit>[2]): void =>
     deliver(event, () => callbacks.emit(liveSession, input.events, event))
 
+  let releaseProfile: (() => void) | undefined
   try {
     const launch = await resolveClaudeAcquisitionLaunch({ ...args, previous, attempt })
+    releaseProfile = launch.releaseProfile
     launched = withClaudeAcquisitionUsage(input, deps.bindAccountRateLimits, launch)
     const permissions = claudeLaunchPermissions({ sessionId, prompts, emit }, launch, () =>
       liveSession ? claudeBypassRefused(liveSession) : false
@@ -180,6 +182,7 @@ export async function acquireClaudeSession(
         {
           pathToClaudeCodeExecutable: launch.pathToClaudeCodeExecutable,
           prefixArgs: launch.prefixArgs,
+          prepareProfileSpawn: launch.prepareProfileSpawn,
           options: launch.options,
           cwd: launch.cwd,
           env: withClaudeConfigDirEnv(launch.env, launch.claudeConfigDir),
@@ -191,6 +194,7 @@ export async function acquireClaudeSession(
           ...withoutKeptClaudeUsage(permissions.handlers, launched),
           onFault: childFailed,
           onExit: permissions.closeThen((error, exit) => {
+            launch.releaseProfile?.()
             if (exit?.expected) {
               naming?.failed()
               callbacks.finishClose(sessionId, attempt)
@@ -256,6 +260,7 @@ export async function acquireClaudeSession(
         naming
       }
     })
+    session.checkProfile = launch.checkProfile
     session.reportedOptions = observedOptions
     liveSession = session
     session.firstRootInit = firstRootInit
@@ -278,6 +283,7 @@ export async function acquireClaudeSession(
     })
     return acquisition
   } catch (error) {
+    releaseProfile?.()
     attempt.delivery.dispose()
     unbindReadingControl?.()
     throw await resolveClaudeAcquisitionError({

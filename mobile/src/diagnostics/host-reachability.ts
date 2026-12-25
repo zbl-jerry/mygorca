@@ -1,3 +1,4 @@
+import { requirePrivateEndpoint } from '../transport/self-hosted-endpoint'
 import { isTailscaleEndpoint } from '../../../src/shared/remote-runtime/remote-runtime-tailscale-hint'
 import { translate } from '../i18n/mobile-i18n'
 
@@ -8,6 +9,7 @@ export async function testHostReachability(endpoint: string): Promise<boolean> {
   return new Promise((resolve) => {
     let ws: WebSocket
     try {
+      requirePrivateEndpoint(endpoint)
       ws = new WebSocket(endpoint)
     } catch {
       resolve(false)

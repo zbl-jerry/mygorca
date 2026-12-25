@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Share2, Trash2 } from 'lucide-react'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
@@ -158,7 +159,7 @@ export default function SkillsPage(): React.JSX.Element {
   }, [loadSkills])
 
   useEffect(() => {
-    if (pendingSkillsSharedView) {
+    if (!selfHosted && pendingSkillsSharedView) {
       setView('shared')
       setFilters(NO_FILTERS)
       clearPendingSkillsSharedView()
@@ -166,7 +167,7 @@ export default function SkillsPage(): React.JSX.Element {
   }, [clearPendingSkillsSharedView, pendingSkillsSharedView])
 
   useEffect(() => {
-    if (!pendingSkillShareId) {
+    if (selfHosted || !pendingSkillShareId) {
       return
     }
     setInstallLink(`https://app.orca.dev/skills/share/${pendingSkillShareId}`)
@@ -393,7 +394,11 @@ export default function SkillsPage(): React.JSX.Element {
                   onSelectResults={(results) =>
                     setSelectedSkillIds((current) => addSelected(current, results))
                   }
-                  onShare={(skill) => setShareSkills([skill])}
+                  onShare={(skill) => {
+                    if (!selfHosted) {
+                      setShareSkills([skill])
+                    }
+                  }}
                   onDelete={(skill) => void deleteFlow.requestDelete([skill])}
                 />
               ) : skills.length > 0 ? (

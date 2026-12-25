@@ -1,3 +1,4 @@
+import { selfHostedOperationDisabled } from '../../../../shared/self-hosted/feature-policy'
 import type {
   RpcEnvelopeMeta,
   RpcMethod,
@@ -60,6 +61,14 @@ export function admitRpcRequest<M extends RpcMethod | RpcStreamingMethod>(
   isTransportSupported: (method: RpcMethod | RpcStreamingMethod) => method is M
 ) {
   const reject = (rejected: RpcResponse) => ({ rejected })
+  if (
+    process.env.ORCA_SELF_HOSTED === '1' &&
+    selfHostedOperationDisabled(rawRequest.method, rawRequest.params)
+  ) {
+    return reject(
+      errorResponse(rawRequest.id, meta, 'forbidden', 'This feature is disabled in Mygorca.')
+    )
+  }
   const method = registry.get(rawRequest.method)
   const callerScope = pinnedCallerScope ?? options?.callerScope ?? OWNER_RPC_CALLER_SCOPE
   const denial = denyRpcMethodForCaller(

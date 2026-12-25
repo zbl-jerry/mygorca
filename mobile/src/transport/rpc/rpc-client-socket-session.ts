@@ -1,3 +1,4 @@
+import { requirePrivateEndpoint } from '../self-hosted-endpoint'
 import type { PairedE2EEFraming } from '../../../../src/shared/remote-runtime/e2ee/paired-e2ee-client-handshake'
 import { PAIRED_E2EE_HANDSHAKE_DEADLINE_MS } from '../../../../src/shared/remote-runtime/e2ee/paired-e2ee-handshake-deadline'
 import type { PairedE2EEFramingPolicy } from '../../../../src/shared/remote-runtime/e2ee/paired-e2ee-framing-policy'
@@ -57,6 +58,7 @@ export class RpcClientSocketSession {
   private readonly deadlines: RpcSocketDeadlineTimers
 
   constructor(private readonly options: SocketSessionOptions) {
+    requirePrivateEndpoint(options.endpoint)
     this.socket = receiveBinaryAsBase64(new WebSocket(options.endpoint))
     this.deadlines = new RpcSocketDeadlineTimers({
       isPending: (kind) =>

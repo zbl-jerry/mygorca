@@ -16,11 +16,7 @@ import type { DesktopPairingNotification } from '../../../../shared/remote-runti
 import type { RuntimeHostDescriptor } from '../../../../shared/remote-runtime/host-status/runtime-host-descriptor'
 import type { UnpairedDeviceAuthThrottle } from '../mobile/unpaired-device-auth-throttle'
 import type { AuthenticatedMobileSocket, MobileSocketWiring } from '../mobile/mobile-socket-wiring'
-import {
-  isIdleExemptControlMessage,
-  isIdlePassiveControlSocket,
-  isIdlePassiveSocket
-} from '../mobile/mobile-socket-idle-passive'
+import { isIdleExemptSocketMessage } from '../mobile/mobile-socket-idle-passive'
 import type { MobileDesktopRelay } from '../../mobile-desktop-relay/mobile-desktop-relay'
 import type { MobileRelayHostCatalog } from '../../mobile-desktop-relay/mobile-relay-host-catalog'
 import { RelayRevokeOutbox } from '../../mobile-cloud-relay/pairing/relay-revoke-outbox'
@@ -253,11 +249,7 @@ export class RuntimeRpcState {
       reply(JSON.stringify(this.idleStopRefusal(plaintext)))
       return Promise.resolve()
     }
-    if (
-      isIdlePassiveSocket(socket) ||
-      (isIdlePassiveControlSocket(socket) &&
-        isIdleExemptControlMessage(plaintext, (method) => this.streamingMethods.has(method)))
-    ) {
+    if (isIdleExemptSocketMessage(socket, plaintext, this.streamingMethods)) {
       return work()
     }
     return this.trackClientRequest(work)

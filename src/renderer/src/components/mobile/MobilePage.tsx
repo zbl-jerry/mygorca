@@ -1,3 +1,4 @@
+import { hasMygo } from '@/web/preload-api/mygo'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import '@/assets/mobile-page.css'
 import { toast } from 'sonner'
@@ -13,11 +14,11 @@ import { translate } from '@/i18n/i18n'
 import { useMobilePageEscape } from './use-mobile-page-escape'
 import { MobilePageContent } from './MobilePageContent'
 import { useMobileInstallQr } from './use-mobile-install-qr'
+import type { MobilePairingConnectionMode } from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 import {
-  canMintMobilePairingOffer,
-  type MobilePairingConnectionMode
-} from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
-import { useMobilePairingConnectionMode } from './use-mobile-pairing-connection-mode'
+  canMintDesktopMobileOffer,
+  useMobilePairingConnectionMode
+} from './use-mobile-pairing-connection-mode'
 import { useMobilePairingRelayLocalPath } from './use-mobile-pairing-relay-local-path'
 import { useMobilePairingGeneration } from './use-mobile-pairing-generation'
 import { useMobilePairingQrInvalidation } from './use-mobile-pairing-qr-invalidation'
@@ -119,13 +120,13 @@ export default function MobilePage(): React.JSX.Element {
     pairingAddressChangeRef.current = ({ address, source }) => {
       const pairingContext = { connectionMode, signedIn }
       if (source === 'user') {
-        if (canMintMobilePairingOffer(pairingContext)) {
+        if (canMintDesktopMobileOffer(pairingContext)) {
           void generatePairing(true, address ?? '')
         }
         return
       }
       if (source === 'refresh') {
-        if (hasGeneratedRef.current && canMintMobilePairingOffer(pairingContext)) {
+        if (hasGeneratedRef.current && canMintDesktopMobileOffer(pairingContext)) {
           void generatePairing(true, address)
         }
         return
@@ -139,7 +140,7 @@ export default function MobilePage(): React.JSX.Element {
       setPairingQrError(false)
       setRelayMintFailure(null)
       setPairLoading(false)
-      if (shouldRegenerate && canMintMobilePairingOffer(pairingContext)) {
+      if (shouldRegenerate && canMintDesktopMobileOffer(pairingContext)) {
         void generatePairing(true, address ?? '')
       }
     }
@@ -147,7 +148,7 @@ export default function MobilePage(): React.JSX.Element {
 
   const handleConnectionModeChange = useCallback(
     (nextMode: MobilePairingConnectionMode): void => {
-      if (nextMode === connectionMode) {
+      if (nextMode === connectionMode || (hasMygo() && nextMode === 'local-only')) {
         return
       }
       // Central invalidation handles QR replacement for both this pick and cross-window preference changes.
@@ -242,7 +243,7 @@ export default function MobilePage(): React.JSX.Element {
 
   const beforeCustomAddressChange = useCallback(
     async (address: string): Promise<boolean> => {
-      if (!canMintMobilePairingOffer({ connectionMode, signedIn })) {
+      if (!canMintDesktopMobileOffer({ connectionMode, signedIn })) {
         return true
       }
       try {
@@ -256,7 +257,7 @@ export default function MobilePage(): React.JSX.Element {
   )
 
   // Auto-mint on Step 2 once its prerequisites settle; explicit regeneration owns subsequent mints.
-  const canGenerate = canMintMobilePairingOffer({ connectionMode, signedIn })
+  const canGenerate = canMintDesktopMobileOffer({ connectionMode, signedIn })
   useEffect(() => {
     if (stage !== 'flow' || stepIdx !== 1 || hasGeneratedRef.current) {
       return

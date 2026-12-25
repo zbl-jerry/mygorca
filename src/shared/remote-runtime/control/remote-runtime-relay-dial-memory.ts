@@ -251,6 +251,19 @@ function dialThroughDirector(
 export type RelayRuntimeDial = SharedHostRelayCredential | { kind: 'pending-resume'; token: string }
 
 /** A refused pending resume never committed: drop it, so the next dial installs on the invite. */
+export function credentialToDial(entry: SharedHostLinkEntry, now: number): RelayRuntimeDial | null {
+  if (entry.resume) {
+    return { kind: 'resume', token: entry.resume.token, version: entry.resume.version }
+  }
+  if (entry.pendingResume) {
+    return { kind: 'pending-resume', token: entry.pendingResume.token }
+  }
+  const invite = entry.offer?.relay
+  return invite && invite.inviteExpiresAt > now && invite.inviteToken !== entry.refusedInvite
+    ? { kind: 'invite', inviteToken: invite.inviteToken }
+    : null
+}
+
 export function withoutRefusedDial(
   entry: SharedHostLinkEntry,
   dial: RelayRuntimeDial

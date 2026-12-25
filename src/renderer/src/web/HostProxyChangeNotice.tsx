@@ -1,0 +1,73 @@
+import { useEffect, useRef } from 'react'
+import { toast } from 'sonner'
+import { invokeMygo } from './preload-api/mygo'
+import { useActiveWorktreeId } from '@/store/workspaces/selection/use-selected-worktree'
+import { getActiveWorktreeRuntimeEnvironmentId } from '@/components/terminal/workbench/terminal-workspace-model'
+import { createWebRuntimeSessionTerminalOnHost } from '@/runtime/hosted-terminals/creation/web-runtime-terminal-creation'
+
+export default function HostProxyChangeNotice() {
+  const workspace = useActiveWorktreeId()
+  const current = useRef(workspace)
+  useEffect(() => {
+    current.current = workspace
+  }, [workspace])
+  useEffect(() => {
+    let previous: string | undefined
+    let revision = 0
+    async function check() {
+      const request = ++revision
+      try {
+        const { revision: routeRevision, active } = await invokeMygo<{
+          revision: string
+          active: boolean
+        }>('settings.proxyStatus', 'watch')
+        if (request !== revision || typeof routeRevision !== 'string') {
+          return
+        }
+        const changed = previous !== undefined && previous !== routeRevision
+        previous = routeRevision
+        if (!changed) {
+          return
+        }
+        window.dispatchEvent(new Event('mygorca-proxy-changed'))
+        if (!active) {
+          return
+        }
+        toast('Local proxy settings changed. Existing sessions keep their previous environment.', {
+          id: 'local-proxy-changed',
+          action: {
+            label: 'New terminal',
+            onClick: async () => {
+              const worktreeId = current.current
+              const local = await window.api.runtimeEnvironments.resolve({ selector: 'active' })
+              if (!worktreeId || getActiveWorktreeRuntimeEnvironmentId(worktreeId) !== local.id) {
+                toast('Select a workspace on this Mac to open a new terminal.')
+                return
+              }
+              await createWebRuntimeSessionTerminalOnHost(
+                { worktreeId, environmentId: local.id, activate: true },
+                { userAct: true }
+              )
+            }
+          }
+        })
+      } catch {
+        // A disconnected bridge is not a route change. Retry on recovery.
+      }
+    }
+    void check()
+    const timer = window.setInterval(check, 60000)
+    const events = ['online', 'mygorca-resumed', 'mygorca-proxy-saved']
+    for (const event of events) {
+      window.addEventListener(event, check)
+    }
+    return () => {
+      revision++
+      window.clearInterval(timer)
+      for (const event of events) {
+        window.removeEventListener(event, check)
+      }
+    }
+  }, [])
+  return null
+}

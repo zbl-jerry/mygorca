@@ -1,3 +1,4 @@
+import { hasMygo } from '../../preload-api/mygo'
 import {
   DEVICE_KEY_EPHEMERAL_RUNTIME_CAPABILITY,
   DEVICE_KEY_RUNTIME_CAPABILITY
@@ -77,10 +78,12 @@ export function createWebRuntimeCredentialSource(args: {
   let unavailable = false
   let tokenForgotten = environment.deviceToken.startsWith(MIGRATED_DEVICE_TOKEN_PREFIX)
   let sessionKey: { key: WebDeviceSigningKey; deviceId?: string } | null = null
-  const legacy = (): WebRuntimeAuthPlan => ({
-    kind: 'legacy-token',
-    deviceToken: environment.deviceToken
-  })
+  const legacy = (): WebRuntimeAuthPlan => {
+    if (hasMygo()) {
+      throw new Error('Mygorca requires persistent device key authentication')
+    }
+    return { kind: 'legacy-token', deviceToken: environment.deviceToken }
+  }
 
   const persistentPlan = (
     allowMigration: boolean

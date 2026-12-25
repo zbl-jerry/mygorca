@@ -95,6 +95,7 @@ export type RuntimeOrchestrationEnvelope = {
   orchestrationCompatibilityEvidence?: OrchestrationCompatibilityEvidence
   /** A paired machine's own host this call is relayed to (runtime.client-relay.v1); absent runs it there. */
   executionHost?: `runtime:${string}`
+  expectedRuntimeId?: string
   /** Nobody asked for it (a probe): the host relayed to neither wakes for it nor counts it as use. */
   idlePassive?: true
 }

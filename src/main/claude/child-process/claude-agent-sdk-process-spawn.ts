@@ -1,3 +1,4 @@
+import type { ClaudeProfileSpawn } from '../structured/launch/claude-profile-spawn'
 import { withOrcaClaudeChatEntrypoint } from '../../../shared/agent-launch/startup/claude-chat-entrypoint'
 import { awaitProviderChildSpawn, type ProviderChild } from '../../provider-process/provider-child'
 import type { ProviderProcessSpawner } from '../../provider-process/provider-process-spawn'
@@ -97,6 +98,7 @@ export function createClaudeCodeProcessSpawn(
   launch?: {
     pathToClaudeCodeExecutable: string
     prefixArgs?: readonly string[]
+    prepareProfileSpawn?: ClaudeProfileSpawn
     /** The chat whose agent should run under the terminal daemon, so it outlives a restart. */
     relayChatKey?: string
     /** Its MCP servers, keyed in the relay's note so a reattach knows the set it launched with. */
@@ -122,8 +124,9 @@ export function createClaudeCodeProcessSpawn(
       }
       const inheritedEnv = withOrcaClaudeChatEntrypoint(definedEnv(options.env), platform)
       // SDK abort would kill the child outside Orca's ladder, losing observed exit proof.
-      const direct = (): ManagedProviderProcess =>
-        spawnManagedProviderProcess(processLaunch, {
+      const direct = (): ManagedProviderProcess => {
+        launch?.prepareProfileSpawn?.(processLaunch.command, inheritedEnv)
+        return spawnManagedProviderProcess(processLaunch, {
           spawnImpl,
           platform,
           inheritedEnv,
@@ -131,7 +134,9 @@ export function createClaudeCodeProcessSpawn(
           policy: (supervised) => claudeChildClosePolicy(supervised, platform),
           acceptClose: claudeChildCloseProven
         })
-      const tryRelay = relayChatKey !== undefined && providerRelayRouteInstalled()
+      }
+      const tryRelay =
+        !launch?.prepareProfileSpawn && relayChatKey !== undefined && providerRelayRouteInstalled()
       if (!tryRelay && !directProviderSpawnAdmission()) {
         managed = direct()
         if (onStdout) {

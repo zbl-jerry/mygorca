@@ -10,7 +10,6 @@ import { assertAgentPromptRequestActive } from '../../../../terminal/input/agent
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-mode-option-id'
 import {
   refuse,
-  agentSessionRefusalError,
   AgentSessionRefusalError
 } from '../../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type {
@@ -52,7 +51,10 @@ export type PreparedStructuredAgentSessionCreate = {
 }
 
 export { structuredAgentSessionCreateIntentFingerprint } from './structured-agent-session-create-intent'
-import { structuredAgentSessionCreateIntentFingerprint } from './structured-agent-session-create-intent'
+import {
+  structuredAgentSessionCreateIntentFingerprint,
+  validateStructuredCreateSources
+} from './structured-agent-session-create-intent'
 
 /** Run throwing pre-commit work inside resolveUncommittedStructuredCreate so clients receive a no-effects refusal. */
 export async function prepareStructuredAgentSessionCreateForWorktree(args: {
@@ -65,6 +67,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   agent: StructuredAgentId
   caller: StructuredAgentSessionCaller
   forkFrom?: { sessionId: string; throughItemId: string }
+  claudeEnvProfileId?: string
   resumeFrom?: StructuredAgentSessionResumeSource
   structuredAgentCliSourceEvidence?: StructuredAgentCliSourceEvidence
   /** Explicit picks override seed keys at rest; acquired in-process launches replace the seed. */
@@ -78,12 +81,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
   beforeFirstMessage?: () => void | Promise<void>
   beforeDelivery?: () => boolean
 }): Promise<PreparedStructuredAgentSessionCreate> {
-  const fork = args.forkFrom
-  if (fork && (args.resumeFrom || args.options || args.optionsMode || args.atRest !== true)) {
-    throw agentSessionRefusalError('agent_session_operation_invalid', {
-      reason: 'requestMalformed'
-    })
-  }
+  validateStructuredCreateSources(args)
   const structuredAgentCliSourceEvidence =
     args.structuredAgentCliSourceEvidence ??
     (args.resumeFrom?.cliSource
@@ -101,6 +99,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     worktree: args.worktree,
     agent: args.agent,
     callerKey: args.caller.callerKey,
+    claudeEnvProfileId: args.claudeEnvProfileId,
     structuredAgentCliSourceEvidence,
     ...(args.resumeFrom ? { resumeFrom: args.resumeFrom } : {}),
     ...(args.forkFrom ? { forkFrom: args.forkFrom } : {})
@@ -117,6 +116,7 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
       : host.deps.store.getOperationRow(args.caller.callerKey, args.envelope.clientOperationId)
   // A capability update cannot change the contract of an already-recorded create.
   const legacyReplay =
+    args.claudeEnvProfileId === undefined &&
     args.firstMessage === undefined &&
     args.options === undefined &&
     priorOperation?.fingerprint === attachFingerprint

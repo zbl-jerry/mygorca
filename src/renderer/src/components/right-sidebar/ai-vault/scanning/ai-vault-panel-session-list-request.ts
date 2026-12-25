@@ -1,10 +1,11 @@
+import { getActiveWebEnvironmentOrNull } from '@/web/runtime/client/web-active-environment-ref'
 import type { AppState } from '@/store/types'
 import { getAiVaultResumeWorkspaceExecutionHostId } from '@/lib/agent-session/resume/history/ai-vault-resume-target'
 import { getProjectHostSetupProjectionFromState } from '@/store/projects/project-host-setup-selector'
 import { getIndexedAllWorktrees } from '@/store/slices/worktrees/listing/worktree-catalog-index'
 import { resolveAiVaultHostScopeDefaults } from '../scope/ai-vault-host-scope'
 import { DEFAULT_AI_VAULT_SCOPE } from '../scope/ai-vault-scope-state'
-import { deriveAiVaultScopeSessionPaths } from '../../../../../../shared/ai-vault/scanning/ai-vault-scope-paths'
+import { derivePanelScanScope } from '../scope/ai-vault-panel-scan-scope'
 import { buildAiVaultProjectContext } from '../scope/ai-vault-session-projects'
 import { selectAiVaultPanelWorkspace } from '../scope/ai-vault-panel-workspace'
 import type { AiVaultSessionListRequest } from './ai-vault-session-list-request'
@@ -27,16 +28,18 @@ export function resolveAiVaultPanelSessionListRequest(
     activeWorktree: worktree,
     sessions: []
   })
+  const host = resolveAiVaultHostScopeDefaults(
+    getAiVaultResumeWorkspaceExecutionHostId(state, workspaceId),
+    workspaceId
+  ).defaultExecutionHostScope
+  const scan = derivePanelScanScope(worktree, allWorktrees, host, {
+    primaryEnvironmentId: getActiveWebEnvironmentOrNull('loaded')?.id,
+    scope: DEFAULT_AI_VAULT_SCOPE,
+    activeProjectKey,
+    projectHostSetupProjection
+  })
   return {
-    scopePaths: deriveAiVaultScopeSessionPaths(worktree, allWorktrees, {
-      scope: DEFAULT_AI_VAULT_SCOPE,
-      activeProjectKey,
-      projectHostSetupProjection
-    }),
-    executionHostScope: resolveAiVaultHostScopeDefaults(
-      getAiVaultResumeWorkspaceExecutionHostId(state, workspaceId),
-      workspaceId
-    ).defaultExecutionHostScope,
+    ...scan,
     sessionLimit: readAiVaultViewOptions().sessionLimit
   }
 }

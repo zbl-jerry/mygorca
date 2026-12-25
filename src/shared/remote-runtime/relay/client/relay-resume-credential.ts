@@ -1,6 +1,7 @@
 import type { RpcResponse } from '../../rpc/rpc-response-shape'
 import {
   DeviceCredentialInstalledSchema,
+  requireRelayInstallStatus,
   PairingGetEndpointsResultSchema,
   type DeviceCredentialInstalled,
   type DeviceResumeConfirmed,
@@ -23,9 +24,10 @@ export type PendingRelayResumeCredential = { token: string; hash: string; reqId:
 export async function installRelayResumeCredential(
   client: RelayRequestPort,
   pending: PendingRelayResumeCredential,
-  expectedCurrentHash?: string
+  expectedCurrentHash?: string,
+  validateRelay?: (relay: MobileRelayEndpoint) => void
 ): Promise<{ installed: DeviceCredentialInstalled; relay: MobileRelayEndpoint }> {
-  let endpoints = await readEndpoints(client, { installReqId: pending.reqId })
+  let endpoints = await readEndpoints(client, { installReqId: pending.reqId }, validateRelay)
   if (endpoints.installStatus?.state !== 'committed') {
     const installed = DeviceCredentialInstalledSchema.parse(
       resultOf(
@@ -36,7 +38,7 @@ export async function installRelayResumeCredential(
         })
       )
     )
-    endpoints = await readEndpoints(client, { installReqId: pending.reqId })
+    endpoints = await readEndpoints(client, { installReqId: pending.reqId }, validateRelay)
     if (
       endpoints.installStatus?.state !== 'committed' ||
       JSON.stringify(endpoints.installStatus.result) !== JSON.stringify(installed)
@@ -54,10 +56,14 @@ export async function installRelayResumeCredential(
 export async function confirmRelayResume(
   client: RelayRequestPort,
   resumeConfirmReqId: string,
-  relayHostId: string
+  relayHostId: string,
+  validateRelay?: (relay: MobileRelayEndpoint) => void
 ): Promise<DeviceResumeConfirmed> {
-  const endpoints = await readEndpoints(client, { resumeConfirmReqId })
-  if (!endpoints.resumeConfirmation || endpoints.relay?.relayHostId !== relayHostId) {
+  const endpoints = await readEndpoints(client, { resumeConfirmReqId }, validateRelay)
+  if (
+    endpoints.resumeConfirmation?.reqId !== resumeConfirmReqId ||
+    endpoints.relay?.relayHostId !== relayHostId
+  ) {
     throw new Error('relay resume confirmation missing')
   }
   return endpoints.resumeConfirmation
@@ -65,11 +71,22 @@ export async function confirmRelayResume(
 
 async function readEndpoints(
   client: RelayRequestPort,
-  params: PairingGetEndpointsParams
+  params: PairingGetEndpointsParams,
+  validateRelay?: (relay: MobileRelayEndpoint) => void
 ): Promise<PairingGetEndpointsResult> {
-  return PairingGetEndpointsResultSchema.parse(
+  const endpoints = PairingGetEndpointsResultSchema.parse(
     resultOf(await client.sendRequest('pairing.getEndpoints', params))
   )
+  if (params.installReqId && (validateRelay || endpoints.installStatus?.state === 'committed')) {
+    requireRelayInstallStatus(endpoints, params.installReqId)
+  }
+  if (validateRelay) {
+    if (!endpoints.relay) {
+      throw new Error('relay resume credential endpoint state missing')
+    }
+    validateRelay(endpoints.relay)
+  }
+  return endpoints
 }
 
 function resultOf(response: RpcResponse): unknown {

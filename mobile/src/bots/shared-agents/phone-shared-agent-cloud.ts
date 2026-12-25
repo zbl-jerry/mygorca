@@ -8,6 +8,7 @@ import {
   type ConnectorShareHoldRequest
 } from '../../../../src/shared/connector-share-contract'
 import type { z } from 'zod'
+import { selfHosted } from '../../distribution'
 
 const REQUEST_TIMEOUT_MS = 15_000
 
@@ -22,6 +23,9 @@ async function call<T>(
   schema: z.ZodType<T>,
   body?: unknown
 ): Promise<PhoneSharedAgentCloudAnswer<T>> {
+  if (selfHosted) {
+    return { ok: false, status: null }
+  }
   // Hermes has no AbortSignal.timeout.
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), REQUEST_TIMEOUT_MS)

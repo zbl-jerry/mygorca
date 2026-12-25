@@ -1,3 +1,4 @@
+import { checkClaudeReservation } from '../../../runtime/session-tabs/chat/structured-session-claude-profile'
 import type { StructuredAgentSessionCreateOptions } from './structured-agent-session-create-options'
 import { settleOpeningThenRegister } from './structured-agent-session-opening-withdrawal'
 import {
@@ -17,7 +18,10 @@ import { isAgentSessionCreateAdmissionRefusal } from '../../../../shared/agent-s
 
 import { agentSessionSendBodyFingerprint } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
 
-import { refuse } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import {
+  refuse,
+  agentSessionRefusalError
+} from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
 
 import type {
   AgentSessionAttachResult,
@@ -65,20 +69,16 @@ export async function foundConversation(
   params: AgentSessionAttachParams,
   options: StructuredAgentSessionCreateOptions
 ): Promise<AgentSessionMutationResult<AgentSessionAttachResult>> {
-  const { callerKey } = caller
   const { deps } = context
   const { store } = deps
   const sessionId = params.envelope.sessionId
   const prior = store.getRecord(sessionId)
   if (params.envelope.expectedRuntimeFence !== null || params.agent !== params.provider) {
-    return {
-      ok: false,
-      refusal: refuse(
-        'agent_session_operation_invalid',
-        { reason: 'requestMalformed' },
-        'The create request is malformed.'
-      )
-    }
+    throw agentSessionRefusalError(
+      'agent_session_operation_invalid',
+      { reason: 'requestMalformed' },
+      'The create request is malformed.'
+    )
   }
   if (
     prior
@@ -86,14 +86,11 @@ export async function foundConversation(
       : !deps.agents.definition(params.agent) ||
         !adapterSupportsCreateIfDeclared(deps.adapter, params.location, params.agent)
   ) {
-    return {
-      ok: false,
-      refusal: refuse(
-        'structured_agent_session_unsupported',
-        { reason: 'hostUnsupported' },
-        'This execution host cannot create the requested chat.'
-      )
-    }
+    throw agentSessionRefusalError(
+      'structured_agent_session_unsupported',
+      { reason: 'hostUnsupported' },
+      'This execution host cannot create the requested chat.'
+    )
   }
   // Pinned when the host named a folder (an adopted sub-folder conversation) or the workspace floats.
   const launchDirectory = prior
@@ -110,7 +107,7 @@ export async function foundConversation(
     params,
     models: prior ? undefined : options.catalogModels,
     userConversationName: options.userConversationName,
-    callerKey,
+    callerKey: caller.callerKey,
     fingerprint: params.envelope.payloadFingerprint,
     now: context.now(),
     authority: {
@@ -125,16 +122,14 @@ export async function foundConversation(
       ...(await pinnedAgentSessionLaunchEnv(deps.resolveLaunchEnv, params))
     }
   })
+  checkClaudeReservation(store, params)
   const candidate = store.founding.prepare(request)
   if (!hostCanStartRecord(deps, candidate.record)) {
-    return {
-      ok: false,
-      refusal: refuse(
-        'structured_agent_session_unsupported',
-        { reason: 'hostUnsupported' },
-        'This execution host cannot create the requested structured agent session.'
-      )
-    }
+    throw agentSessionRefusalError(
+      'structured_agent_session_unsupported',
+      { reason: 'hostUnsupported' },
+      'This execution host cannot create the requested structured agent session.'
+    )
   }
   const replayed = candidate.disposition === 'replayed'
   if (replayed && candidate.operationRow.outcome.status !== 'succeeded') {
@@ -154,6 +149,9 @@ export async function foundConversation(
               'The create outcome is unknown.'
             )
     }
+  }
+  if (replayed) {
+    await params.prepareChatRoute?.(false)
   }
   const prepared = replayed
     ? { ok: true as const, items: null }
@@ -187,8 +185,7 @@ export async function foundConversation(
   const { session } = opened
   const fence = candidate.record.lease.runtimeFence
   let committed = replayed
-  // The caller's last word on the opening message, then the chat joins the host; nothing delivers
-  // before that, and a withdrawal that fails leaves the chat closed and unregistered.
+  // Register only after settling the opening message. Failed withdrawal leaves the chat closed.
   const keep = () => existing || context.sessions.set(sessionId, session)
   const unsaved = () => (committed = false)
   const register = () =>
@@ -213,13 +210,14 @@ export async function foundConversation(
             {
               sessionId,
               forkInstall: installation,
+              prepareChatRoute: params.prepareChatRoute,
               journal: session.journal,
               fence,
               adapter: deps.adapter,
               agents: deps.agents,
               agent: params.agent,
               logger: deps.logger,
-              resolvedBy: callerKey,
+              resolvedBy: caller.callerKey,
               persistedOptions: candidate.record.options,
               persistOptions: async () => {},
               publish: () => {},
@@ -232,7 +230,7 @@ export async function foundConversation(
             {
               ...first,
               payloadFingerprint: agentSessionSendBodyFingerprint(sessionId, first.body),
-              ...(callerKey.startsWith('bot:')
+              ...(caller.callerKey.startsWith('bot:')
                 ? { origin: 'host' as const }
                 : { origin: 'client' as const, source: { kind: 'user' as const } }),
               ...(first.selection === undefined
@@ -265,6 +263,7 @@ export async function foundConversation(
             }))
           )
         } else {
+          await params.prepareChatRoute?.(true)
           await store.founding.commit(request)
         }
       }

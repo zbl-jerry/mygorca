@@ -1,3 +1,5 @@
+import { mygoForwards } from './mygo-port-forwards'
+import { hasMygo, invokeMygo } from '../mygo'
 import { createWebRuntimeEnvironmentSubscriber } from './web-runtime-subscription'
 import { pairedRuntimeConnectionFromOffer } from '../../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import {
@@ -26,6 +28,8 @@ import {
   getWebRuntimeStatus
 } from '../../runtime/client/web-runtime-calls'
 import {
+  disconnectRelay,
+  refreshWebRelays,
   closeActiveRuntimeClients,
   subscribeWebRuntimeStatus,
   readWebRuntimeStatusSnapshots,
@@ -38,14 +42,23 @@ import {
   webRuntimeState
 } from '../../runtime/client/web-runtime-session'
 export function createRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'] {
+  const localPairingMessage =
+    'Mygorca manages the local pairing. Use the desktop menu to add a Relay host.'
   return {
     onStatusChanged: subscribeWebRuntimeStatus,
     getStatusSnapshots: async () => readWebRuntimeStatusSnapshots(),
     list: async () => {
       const environment = requireActiveEnvironmentOrNull()
-      return environment ? [redactStoredWebRuntimeEnvironment(environment)] : []
+      if (!environment) {
+        return []
+      }
+      const remote = await refreshWebRelays(environment)
+      return [environment, ...remote].map(redactStoredWebRuntimeEnvironment)
     },
     addFromPairingCode: async ({ name, pairingCode }) => {
+      if (hasMygo()) {
+        throw new Error(localPairingMessage)
+      }
       const offer = parseWebPairingInput(pairingCode)
       if (!offer) {
         throw new Error('Invalid Orca pairing code.')
@@ -62,6 +75,9 @@ export function createRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'
       return { environment: redactStoredWebRuntimeEnvironment(webRuntimeState.activeEnvironment) }
     },
     verifyAndAddFromPairingCode: async ({ name, pairingCode, allowLoopback }) => {
+      if (hasMygo()) {
+        return { ok: false, kind: 'access-link-invalid', message: localPairingMessage }
+      }
       const parsed = parseHostAccessLink(pairingCode)
       if (!parsed.ok) {
         return {
@@ -185,7 +201,14 @@ export function createRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'
       redactStoredWebRuntimeEnvironment(resolveEnvironment(selector)),
     remove: async ({ selector }) => {
       const environment = resolveEnvironment(selector)
-      if (webRuntimeState.activeEnvironment?.id === environment.id) {
+      if (environment.id.startsWith('mygorca-')) {
+        await invokeMygo('relay.forget', environment.id)
+        disconnectRelay(environment.id)
+        await refreshWebRelays(resolveEnvironment('active'))
+      } else if (webRuntimeState.activeEnvironment?.id === environment.id) {
+        if (hasMygo()) {
+          throw new Error(localPairingMessage)
+        }
         removeActiveRuntimeEnvironment()
       }
       manuallyDisconnectedEnvironmentIds.delete(environment.id)
@@ -193,16 +216,25 @@ export function createRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'
     },
     disconnect: async ({ selector }) => {
       const environment = resolveEnvironment(selector)
-      if (webRuntimeState.activeEnvironment?.id === environment.id) {
+      if (environment.id.startsWith('mygorca-')) {
+        await invokeMygo('relay.suspend', environment.id)
+        disconnectRelay(environment.id)
+      } else if (webRuntimeState.activeEnvironment?.id === environment.id) {
         manuallyDisconnectedEnvironmentIds.add(environment.id)
         disconnectActiveRuntimeEnvironment()
       }
       return { disconnected: redactStoredWebRuntimeEnvironment(environment) }
     },
-    connect: ({ selector, timeoutMs }) => {
+    connect: async ({ selector, timeoutMs }) => {
       const environment = resolveEnvironment(selector)
+      if (environment.id.startsWith('mygorca-')) {
+        if (manuallyDisconnectedEnvironmentIds.has(environment.id)) {
+          await invokeMygo('relay.resume', environment.id)
+        }
+      } else {
+        closeActiveRuntimeClients()
+      }
       manuallyDisconnectedEnvironmentIds.delete(environment.id)
-      closeActiveRuntimeClients()
       return callEnvironmentEnvelope<RuntimeStatus>(
         environment.id,
         'status.get',
@@ -215,7 +247,7 @@ export function createRuntimeEnvironmentsApi(): PreloadApi['runtimeEnvironments'
     call: callWebRuntimeEnvironment,
     // Explicit undefined keeps the web fallback proxy from spoofing desktop-only sub-APIs.
     managedOrcad: undefined,
-    portForwards: undefined,
+    portForwards: hasMygo() ? mygoForwards() : undefined,
     wslHosts: undefined,
     ...createWebRuntimeSubscriptionApiControl(pendingSubscriptions),
     subscribe: createWebRuntimeEnvironmentSubscriber(pendingSubscriptions)

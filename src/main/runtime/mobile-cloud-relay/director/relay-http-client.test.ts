@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RelayAssignAbortedError, RelayAssignRateGate } from './relay-assign-rate-gate'
 import { RelayHttpError, requestRelayAssignment } from './relay-http-client'
 
@@ -30,6 +30,52 @@ function assign(fetch: typeof globalThis.fetch) {
     assignRateGate: new RelayAssignRateGate()
   })
 }
+
+describe('self-hosted Relay credentials', () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it('pins reconnects and token renewal to approved endpoints', async () => {
+    vi.stubEnv('ORCA_SELF_HOSTED', '1')
+    const directorUrl = 'https://127.0.0.1:9443'
+    const request = (fetch: typeof globalThis.fetch, url = directorUrl) =>
+      requestRelayAssignment({
+        directorUrl: url,
+        relayHostId: 'test',
+        relayToken: 'synthetic',
+        reconnect: true,
+        fallbackOrigin: CELL_URL,
+        fetch,
+        assignRateGate: new RelayAssignRateGate()
+      })
+    const director = fakeDirector(
+      assignmentAnswer({
+        cellUrl: directorUrl,
+        alternateCellUrls: [CELL_URL],
+        authOrigin: CELL_URL
+      })
+    )
+    for (const url of ['http://127.0.0.1:9443', 'https://relay.onorca.dev']) {
+      await expect(request(director.fetch, url)).rejects.toMatchObject({ statusCode: 400 })
+    }
+    expect(director.requests).toHaveLength(0)
+    await expect(request(director.fetch)).resolves.toStrictEqual(
+      assignmentAnswer({ cellUrl: directorUrl })
+    )
+    await expect(
+      request(fakeDirector(assignmentAnswer({ cellUrl: 'https://127.0.0.1:9444' })).fetch)
+    ).rejects.toMatchObject({ statusCode: 502 })
+    const attempts: string[] = []
+    await expect(
+      request(async (url) => {
+        attempts.push(String(url))
+        throw new Error('offline')
+      })
+    ).rejects.toThrow('offline')
+    expect(attempts).toEqual(['https://127.0.0.1:9443/v1/assign'])
+  })
+})
 
 describe('requestRelayAssignment origin alternates', () => {
   it('advertises origin-alternates-v1 on POST /v1/assign', async () => {

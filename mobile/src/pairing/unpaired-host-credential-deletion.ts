@@ -4,13 +4,22 @@ import {
   clearHostCredentialWriteRevision,
   getHostCredentialWriteRevision
 } from '../host-credentials/host-credential-write-revision'
-import { deleteMobileRelayCredentialBundle } from '../host-credentials/mobile-relay-credential-bundle'
+import { readStoredHostProfilesForMutation } from '../host-catalog/host-metadata-store'
+import { hostListMutationsSettled } from '../host-catalog/host-list-mutation-queue'
+import {
+  recordHostCredentialCleanupIntent,
+  cancelPendingHostCredentialCleanup
+} from '../host-credentials/host-credential-cleanup'
+import {
+  deleteMobileRelayCredentialBundle,
+  readMobileRelayCredentialBundle
+} from '../host-credentials/mobile-relay-credential-bundle'
 import { deleteMobileRelayDirectUpgradeJournal } from '../transport/relay/mobile-relay-direct-upgrade-journal'
 
 type DeletionDependencies = {
   waitForHostMutations: () => Promise<void>
   hasStoredHost: (hostId: string) => Promise<boolean>
-  onDeleted: (hostId: string) => void
+  onDeleted?: (hostId: string) => void
 }
 
 export function createUnpairedHostCredentialDeletion(dependencies: DeletionDependencies) {
@@ -59,6 +68,33 @@ export function createUnpairedHostCredentialDeletion(dependencies: DeletionDepen
     }
     assertWriteRevisionUnchanged(hostId, writeRevision)
     clearHostCredentialWriteRevision(hostId)
-    dependencies.onDeleted(hostId)
+    dependencies.onDeleted?.(hostId)
   }
+}
+
+async function hasStoredHost(hostId: string): Promise<boolean> {
+  return (await readStoredHostProfilesForMutation()).some(({ id }) => id === hostId)
+}
+
+const deleteUnpublishedCredentials = createUnpairedHostCredentialDeletion({
+  waitForHostMutations: hostListMutationsSettled,
+  hasStoredHost
+})
+
+export async function discardUnpublishedCredentials(
+  hostId: string,
+  pendingHash: string
+): Promise<void> {
+  const revision = getHostCredentialWriteRevision(hostId)
+  await hostListMutationsSettled()
+  if (await hasStoredHost(hostId)) {
+    return
+  }
+  const bundle = await readMobileRelayCredentialBundle(hostId)
+  if (bundle && bundle.current.hash !== pendingHash) {
+    return
+  }
+  await recordHostCredentialCleanupIntent(hostId)
+  await deleteUnpublishedCredentials(hostId, revision)
+  await cancelPendingHostCredentialCleanup(hostId)
 }

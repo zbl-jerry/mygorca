@@ -1,6 +1,7 @@
 // One relay link to the host of one shared agent: pairs on the host's invite, installs a resume
 // credential, then resumes. Requests and streams share the link, as the phone's do. Desktop and phone
 // each keep the entry and sign with the device key their own way.
+import type { MobileRelayEndpoint } from '../mobile-relay-credential-contract'
 import type { RpcResponse } from '../../rpc/rpc-response-shape'
 import { RelayOuterError } from './relay-e2ee-link'
 import type { RelayClientPlatform } from './relay-client-platform'
@@ -42,6 +43,7 @@ export type SharedHostLinkEntry = {
 
 export type SharedHostRelayLinkDeps<Entry extends SharedHostLinkEntry> = {
   platform: RelayClientPlatform
+  validateRelay?: (relay: MobileRelayEndpoint) => void
   /** What this device's client reads, declared to the host as a paired client of its kind does. */
   clientCapabilities: readonly string[]
   entry: () => Entry | undefined
@@ -84,16 +86,27 @@ export function relayRefusedCredential(error: Error): boolean {
 export async function keepRelayResumeCredential<Entry extends SharedHostLinkEntry>(
   client: RelayRequestPort,
   mode: 'install' | 'renew',
-  deps: Pick<SharedHostRelayLinkDeps<Entry>, 'entry' | 'save' | 'randomBytes' | 'newId'>,
+  deps: Pick<
+    SharedHostRelayLinkDeps<Entry>,
+    'entry' | 'save' | 'randomBytes' | 'newId' | 'validateRelay'
+  >,
   reqIdPrefix: string
 ): Promise<void> {
   const entry = deps.entry()
+  if (deps.validateRelay && (!entry || (mode === 'renew' && !entry.resume))) {
+    throw new Error('Missing pinned Relay credential')
+  }
   if (!entry) {
     return
   }
   if (mode === 'renew') {
     if (entry.resume) {
-      await confirmRelayResume(client, `confirm-${deps.newId()}`, entry.resume.relay.relayHostId)
+      await confirmRelayResume(
+        client,
+        `confirm-${deps.newId()}`,
+        entry.resume.relay.relayHostId,
+        deps.validateRelay
+      )
     }
     return
   }
@@ -102,7 +115,12 @@ export async function keepRelayResumeCredential<Entry extends SharedHostLinkEntr
     reqId: `${reqIdPrefix}-${deps.newId()}`
   }
   deps.save({ ...entry, pendingResume: pending })
-  const { installed, relay } = await installRelayResumeCredential(client, pending)
+  const { installed, relay } = await installRelayResumeCredential(
+    client,
+    pending,
+    undefined,
+    deps.validateRelay
+  )
   const current = deps.entry() ?? entry
   deps.save({
     ...current,

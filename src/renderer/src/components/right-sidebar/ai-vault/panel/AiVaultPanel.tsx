@@ -1,3 +1,5 @@
+import { getActiveWebEnvironmentOrNull } from '@/web/runtime/client/web-active-environment-ref'
+import { derivePanelScanScope } from '../scope/ai-vault-panel-scan-scope'
 import { useMemo, useRef } from 'react'
 import { useShallow } from '@/store/shallow'
 import { useAppStore } from '@/store/index'
@@ -5,10 +7,7 @@ import { useAllWorktrees } from '@/store/slices/worktrees/listing/use-worktree-c
 import { useProjectHostSetupProjection } from '@/store/projects/use-project-host-setup-projection'
 import { useRepos } from '@/store/repos/use-repository-catalog'
 import { useAiVaultPanelSessions } from '../session-list/ai-vault-session-filters'
-import {
-  deriveAiVaultScopeSessionPaths,
-  deriveAiVaultWorkspaceScopePaths
-} from '../../../../../../shared/ai-vault/scanning/ai-vault-scope-paths'
+import { deriveAiVaultWorkspaceScopePaths } from '../../../../../../shared/ai-vault/scanning/ai-vault-scope-paths'
 import {
   countAiVaultViewAdjustments,
   DEFAULT_AI_VAULT_HIDE_EMPTY_SESSIONS
@@ -110,7 +109,6 @@ export default function AiVaultPanel({
   const { executionHostScope, onExecutionHostScopeChange, hostScopeOptions } =
     useAiVaultPanelHostScope(activeWorktreeId ?? null, resumeTargetState)
   useAiVaultResumeCatalogs(executionHostScope)
-  const activeWorktreePath = activeWorktree?.path ?? null
   // Why: AI Vault ownership is cwd-based, so we must consider live worktrees across all repos.
   const activeWorktreePaths = useMemo(
     () => deriveAiVaultWorkspaceScopePaths(activeWorktree ?? null, allWorktrees),
@@ -128,11 +126,11 @@ export default function AiVaultPanel({
       }),
     [activeRepo, activeWorktree, allWorktrees, projectHostSetupProjection, repos]
   )
-  const activeProjectKey = projectScopeContext.activeProjectKey
+  const { activeProjectKey, projectLabelByKey } = projectScopeContext
   const { scope, preferredScope, handleScopeChange, collapsedGroups, toggleGroup } =
     useAiVaultPanelScope({
       activeProjectKey,
-      activeWorktreePath,
+      activeWorktreePath: activeWorktree?.path ?? null,
       local: workspace !== undefined
     })
   const [query, setQuery, querySubmitted] = useAiVaultPanelQuery(initialQuery, {
@@ -140,16 +138,25 @@ export default function AiVaultPanel({
     activeWorktreeId,
     activeProjectKey
   })
-  const projectLabelByKey = projectScopeContext.projectLabelByKey
+  const primaryEnvironmentId = getActiveWebEnvironmentOrNull('loaded')?.id
   // Sent to the scanner so scoped views surface sessions older than the global cap.
-  const scopePaths = useMemo(
+  const { scopePaths, executionHostScope: scanHost } = useMemo(
     () =>
-      deriveAiVaultScopeSessionPaths(activeWorktree ?? null, allWorktrees, {
+      derivePanelScanScope(activeWorktree ?? null, allWorktrees, executionHostScope, {
+        primaryEnvironmentId,
         scope,
         activeProjectKey,
         projectHostSetupProjection
       }),
-    [activeProjectKey, activeWorktree, allWorktrees, projectHostSetupProjection, scope]
+    [
+      activeProjectKey,
+      activeWorktree,
+      allWorktrees,
+      executionHostScope,
+      primaryEnvironmentId,
+      projectHostSetupProjection,
+      scope
+    ]
   )
   const {
     error,
@@ -159,7 +166,7 @@ export default function AiVaultPanel({
     scanResult,
     sessions: history,
     loadedSessionLimit
-  } = useAiVaultSessionRefresh(scopePaths, executionHostScope, sessionLimit, scope !== 'all')
+  } = useAiVaultSessionRefresh(scopePaths, scanHost, sessionLimit, scope !== 'all')
   // Send scope identity: the host owns project worktree enumeration, and hundreds of paths cannot fit a request.
   const searchWithin = useMemo(
     () =>
@@ -170,7 +177,7 @@ export default function AiVaultPanel({
       }),
     [activeProjectKey, activeWorktree?.id, scope]
   )
-  const search = useAiVaultPanelSearch(query, agents, searchWithin, executionHostScope, {
+  const search = useAiVaultPanelSearch(query, agents, searchWithin, scanHost, {
     sort: searchSort,
     submitted: querySubmitted
   })
@@ -290,7 +297,7 @@ export default function AiVaultPanel({
         searching={searching}
         loading={searching ? search.loading : loading}
         hasScanResult={Boolean(scanResult)}
-        activeWorktreePath={activeWorktreePath}
+        activeWorktreePath={activeWorktree?.path ?? null}
         activeProjectKey={activeProjectKey}
         scope={scope}
         executionHostScope={executionHostScope}

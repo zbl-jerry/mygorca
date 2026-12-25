@@ -1,6 +1,7 @@
+import { resolveCodexHostProxyPlan } from '../rate-limits/providers/codex/codex-rpc-proxy-env'
 import { getEventListeners } from 'node:events'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { setNetworkProxySettingsSource } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
+import { setNetworkProxySettingsSource } from './network-proxy-settings-source'
 import { setDefaultProxySessionResolver, type ProxySession } from './electron-default-proxy-session'
 import { applyProxySettingsToSession } from './proxy-settings'
 import { resolveConfiguredOrSystemProxyEnv } from './system-proxy-child-env'
@@ -546,4 +547,32 @@ describe('resolveConfiguredOrSystemProxyEnv', () => {
       vi.useRealTimers()
     }
   })
+})
+
+it('keeps saved credentials out of new self-hosted child environments after a mode switch', async () => {
+  vi.stubEnv('ORCA_SELF_HOSTED', '1')
+  const saved = { httpProxyUrl: 'http://alice:secret@proxy.example:8080' }
+  const base = { HTTPS_PROXY: 'http://stale.example', no_proxy: '*', PATH: '/bin' }
+  try {
+    for (const hostProxyMode of ['manual', 'disabled'] as const) {
+      setNetworkProxySettingsSource(() => ({ ...saved, hostProxyMode }))
+      const go = await resolveConfiguredOrSystemProxyEnv(base, {
+        settings: saved,
+        targetUrls: TARGET_URLS
+      })
+      const codex = await resolveCodexHostProxyPlan(base, saved, undefined)
+      for (const env of [go.env, codex.attempts[0].env]) {
+        if (hostProxyMode === 'manual') {
+          expect(env?.https_proxy).toBe('http://alice:secret@proxy.example:8080')
+          expect(env?.no_proxy).toBe('localhost,127.0.0.1,::1')
+        } else {
+          expect(env).toEqual({ PATH: '/bin' })
+        }
+      }
+    }
+    expect(base.HTTPS_PROXY).toBe('http://stale.example')
+  } finally {
+    setNetworkProxySettingsSource(null)
+    vi.unstubAllEnvs()
+  }
 })

@@ -1,3 +1,4 @@
+import { selfHosted } from '../distribution'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useDictationCapture } from '../platform/audio-capture/dictation-capture'
 import { useOnDeviceSpeech } from '../platform/speech/on-device-speech'
@@ -33,7 +34,8 @@ import type {
 export type { UseMobileDictationResult } from './mobile-dictation-session-state'
 
 export function useMobileDictation(options: UseMobileDictationOptions): UseMobileDictationResult {
-  const { client, enabled, onTranscript, onError, removeFillerWords, onAudioLimitReached } = options
+  const enabled = !selfHosted && options.enabled
+  const { client, onTranscript, onError, removeFillerWords, onAudioLimitReached } = options
   const { dictationTerms, worktreeId } = options
   // Both capture seams hold the screen while the microphone is open; native uses the device directly and page uses shell audio verbs.
   const capture = useDictationCapture()

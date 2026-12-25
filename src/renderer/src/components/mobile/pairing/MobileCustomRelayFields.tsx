@@ -1,5 +1,6 @@
 // @protected-copy: preserve copy used by security settings.
 import { useId } from 'react'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -103,10 +104,15 @@ export function MobileCustomRelayFields({
           spellCheck={false}
         />
         <p id={`${id}-push-hint`} className="text-xs text-muted-foreground">
-          {t(
-            'settings.customRelay.pushUrlHint',
-            "Leave blank to use Orca's push gateway. Must match the Firebase project bundled in your mobile app."
-          )}
+          {hasMygo()
+            ? t(
+                'settings.customRelay.privatePushHint',
+                'Leave blank to disable push unless the host sets a push gateway. The gateway must match the mobile app’s Firebase project.'
+              )
+            : t(
+                'settings.customRelay.pushUrlHint',
+                "Leave blank to use Orca's push gateway. Must match the Firebase project bundled in your mobile app."
+              )}
         </p>
       </div>
       <p className="text-xs text-muted-foreground">

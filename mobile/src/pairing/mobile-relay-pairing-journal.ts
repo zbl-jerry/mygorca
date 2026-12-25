@@ -1,3 +1,5 @@
+import { selfHosted } from '../distribution'
+import { relayIdentity, RelayIdentitySchema } from '../transport/self-hosted-endpoint'
 import { randomSecureBytes } from '../platform/random-secure-bytes'
 import { sha256 } from '@noble/hashes/sha256'
 import * as z from 'zod'
@@ -37,6 +39,7 @@ export const MobileRelayPairingJournalMetadataSchema = z
     installReqId: z.string().min(1).max(128),
     resumeConfirmReqId: z.string().min(1).max(128),
     pendingResumeTokenHash: Base64Url32ByteSchema,
+    hostPublished: z.literal(true).optional(),
     winner: z.enum(['direct', 'relay']).optional(),
     authorizationMode: z.enum(['authenticated-direct', 'relay-basis']).optional()
   })
@@ -48,6 +51,7 @@ export const MobileRelayPairingJournalSecretsSchema = z
     journalId: z.string().min(1).max(128),
     deviceToken: z.string().min(1),
     inviteToken: Base64Url32ByteSchema,
+    relayIdentity: RelayIdentitySchema.optional(),
     pendingResumeToken: Base64Url32ByteSchema
   })
   .strict()
@@ -97,10 +101,20 @@ export function createMobileRelayPairingJournal(args: {
       v: 1,
       journalId,
       deviceToken: args.offer.deviceToken,
+      ...(selfHosted ? { relayIdentity: relayIdentity(relayMetadata) } : {}),
       inviteToken,
       pendingResumeToken
     }
   }
+}
+
+export function movePairingJournal(
+  journal: MobileRelayPairingJournal,
+  { cellUrl, assignmentEpoch }: PairingRelay
+): MobileRelayPairingJournal {
+  const { metadata } = journal
+  const relay = { ...metadata.relay, cellUrl, assignmentEpoch }
+  return { ...journal, metadata: { ...metadata, relay } }
 }
 
 function encodeBase64Url(value: Uint8Array | string): string {

@@ -1,7 +1,4 @@
-import {
-  createSessionSearchClient,
-  unavailableSessionSearchStatus
-} from '../../../../../shared/ai-vault/search/ai-vault-search-client'
+import { createSessionSearchClient } from '../../../../../shared/ai-vault/search/ai-vault-search-client'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import type {
   AiVaultPrepareSessionResumeRequest,
@@ -22,121 +19,144 @@ import type {
   AiVaultListResult
 } from '../../../../../shared/ai-vault/contracts/ai-vault-types'
 import {
-  normalizeExecutionHostId,
-  normalizeExecutionHostScope,
+  parseRoutableExecutionHostId,
   toRuntimeExecutionHostId,
-  type ExecutionHostId,
-  type ExecutionHostScope
+  type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
 
 import {
-  assertEnvironmentPairing,
-  callRuntimeEnvelope,
+  resolveWebExecutionHost,
+  callEnvironmentEnvelope,
   callRuntimeResult
 } from '../../runtime/client/web-runtime-calls'
 import {
   readRuntimeAiVaultDeleteSessionResponse,
   runtimeAiVaultDeleteSessionParams
 } from '../../../../../shared/ai-vault/contracts/ai-vault-runtime-session-delete'
-import { requireActiveEnvironment } from '../../runtime/client/web-runtime-session'
+import {
+  isRecoverableRemoteRuntimeConnectionError,
+  toRemoteRuntimeClientErrorLike
+} from '../../../../../shared/remote-runtime/remote-runtime-client-error-classification'
+import { RuntimeConnectionChangedBeforeSendError } from '../../../runtime/rpc/calls/runtime-rpc-result'
+import { relays } from '../../runtime/client/web-runtime-relays'
+import {
+  requestedAiVaultSessionDepth,
+  truncateAiVaultListResult
+} from '../../../../../shared/ai-vault/scanning/ai-vault-session-depth'
 import { noopUnsubscribe } from '../web-storage'
 import { translate } from '@/i18n/i18n'
 
 export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault']> {
-  const search = createSessionSearchClient(
-    (method, params) => callRuntimeResult(method, params),
-    'relay'
-  )
+  const search = (host: ExecutionHostId) =>
+    createSessionSearchClient(
+      (method, params) => callRuntimeResult(method, params, undefined, undefined, host),
+      'relay'
+    )
   return {
-    // A browser searches only its selected paired runtime.
-    searchSessions: (request, executionHostScope) =>
-      addressesOwnRuntime(executionHostScope)
-        ? search.searchSessions(request)
-        : Promise.resolve({ kind: 'unavailable', reason: 'no-service' }),
-    searchStatus: (executionHostScope) =>
-      addressesOwnRuntime(executionHostScope)
-        ? search.searchStatus()
-        : Promise.resolve(unavailableSessionSearchStatus()),
+    searchSessions: async (request, scope) => {
+      if (
+        scope === 'all' ||
+        (scope !== undefined && scope !== 'local' && !isRuntimeTarget(scope)) ||
+        ((request.within || request.filters?.scopePaths?.length || request.namedSessions?.length) &&
+          !isRuntimeTarget(scope))
+      ) {
+        return { kind: 'unavailable', reason: 'no-service' }
+      }
+      const executionHostId = toRuntimeExecutionHostId(resolveWebExecutionHost(scope).id)
+      const result = await search(executionHostId).searchSessions(request)
+      return result.kind === 'results'
+        ? { ...result, hits: result.hits.map((hit) => ({ ...hit, executionHostId })) }
+        : result
+    },
+    searchStatus: async (scope) =>
+      search(toRuntimeExecutionHostId(resolveWebExecutionHost(scope).id)).searchStatus(),
     // Host-index consent requires the desktop operator’s settings surface.
     setSearchEnabled: () => Promise.reject(new Error('unsupported')),
     clearSearchIndex: () =>
       Promise.reject(new Error('Clearing Agent Session History is unavailable in the browser.')),
-    listSessions: (args?: AiVaultListArgs) => {
-      const environment = requireActiveEnvironment()
-      const executionHostId = toRuntimeExecutionHostId(environment.id)
-      const requestedScope = normalizeExecutionHostScope(
-        args?.executionHostScope ?? executionHostId
-      )
-      if (requestedScope !== 'all' && requestedScope !== executionHostId) {
-        return Promise.resolve(webAiVaultUnavailableResult(requestedScope))
+    listSessions: async (args?: AiVaultListArgs) => {
+      if (
+        args?.scopeOnly &&
+        (!isRuntimeTarget(args.executionHostScope) || !args.scopePaths?.length)
+      ) {
+        throw new Error('Scoped Session History requires a known runtime and workspace paths.')
       }
-      const hostPairingRevision = environment.pairingRevision ?? environment.createdAt
-      // Why: no local filesystem in the browser, so every history scan runs on and is stamped as the paired runtime host.
-      return callRuntimeResult<AiVaultListResult>('aiVault.listSessions', {
-        includeAntigravityIdeSessions: args?.includeAntigravityIdeSessions,
-        limit: args?.limit,
-        unlimited: args?.unlimited,
-        force: args?.force,
-        ...(requestedScope === executionHostId && args?.afterFingerprint !== undefined
-          ? { afterFingerprint: args.afterFingerprint }
-          : {}),
-        scopePaths: args?.scopePaths,
-        ...(args?.scopeOnly === true ? { scopeOnly: true } : {}),
-        executionHostId
-      }).then((result) =>
-        // Fence later host mutations on these rows to the pairing that listed them.
-        result.sessions
-          ? {
-              ...result,
-              sessions: result.sessions.map((session) => ({ ...session, hostPairingRevision }))
-            }
-          : result
+      if (args?.executionHostScope !== 'all') {
+        return listHost(args, args?.executionHostScope)
+      }
+      const hosts = [resolveWebExecutionHost().id, ...relays.keys()].map(toRuntimeExecutionHostId)
+      const results = await Promise.all(
+        hosts.map((host) =>
+          listHost({ ...args, scopePaths: undefined, afterFingerprint: undefined }, host).catch(
+            (error: unknown) => webAiVaultUnavailableResult(host, hostFailureDiagnostic(error))
+          )
+        )
+      )
+      return truncateAiVaultListResult(
+        {
+          sessions: results
+            .flatMap((result) => result.sessions)
+            .sort(
+              (a, b) =>
+                Date.parse(b.updatedAt ?? b.modifiedAt) - Date.parse(a.updatedAt ?? a.modifiedAt)
+            ),
+          issues: results.flatMap((result) => result.issues),
+          scannedAt: results
+            .map((result) => result.scannedAt)
+            .sort()
+            .at(-1)!,
+          hiddenRowCount: results.reduce((count, result) => count + (result.hiddenRowCount ?? 0), 0)
+        },
+        requestedAiVaultSessionDepth(args)
       )
     },
-    resolveSessionTitles: (args: AiVaultSessionTitlesArgs) => {
-      const environment = requireActiveEnvironment()
-      const executionHostId = toRuntimeExecutionHostId(environment.id)
-      if (
-        args.executionHostScope &&
-        normalizeExecutionHostScope(args.executionHostScope) !== executionHostId
-      ) {
-        return Promise.resolve({ titles: [] })
-      }
-      return callRuntimeResult<AiVaultSessionTitlesResult>('aiVault.resolveSessionTitles', {
-        requests: args.requests
-      }).catch(() => ({ titles: [] }))
+    resolveSessionTitles: async (args: AiVaultSessionTitlesArgs) => {
+      const host = toRuntimeExecutionHostId(resolveWebExecutionHost(args.executionHostScope).id)
+      return callRuntimeResult<AiVaultSessionTitlesResult>(
+        'aiVault.resolveSessionTitles',
+        { requests: args.requests },
+        undefined,
+        undefined,
+        host
+      )
     },
     // No RPC cancel verb; refreshId drops late results, but the unused scan runs until its timeout.
     cancelListSessions: () => Promise.resolve(),
-    prepareSessionResume: (args: AiVaultPrepareSessionResumeRequest) =>
-      callRuntimeResult<AiVaultPrepareSessionResumeResult>('aiVault.prepareSessionResume', args),
-    // A browser reaches only its own paired runtime; an older one leaves the preview hand-off.
+    prepareSessionResume: async (args: AiVaultPrepareSessionResumeRequest) =>
+      callRuntimeResult<AiVaultPrepareSessionResumeResult>(
+        'aiVault.prepareSessionResume',
+        args,
+        undefined,
+        undefined,
+        toRuntimeExecutionHostId(resolveWebExecutionHost(args.executionHostId).id)
+      ),
     prepareSessionHandoff: async (args: AiVaultSessionHandoffArgs) => {
-      if (!addressesOwnRuntime(args.executionHostId)) {
-        return {}
-      }
+      const host = toRuntimeExecutionHostId(resolveWebExecutionHost(args.executionHostId).id)
       const result = await callRuntimeResult<unknown>(
         'aiVault.prepareSessionHandoff',
         { agent: args.agent, filePath: args.filePath, sessionId: args.sessionId },
-        AI_VAULT_SESSION_HANDOFF_TIMEOUT_MS
-      ).catch(() => null)
+        AI_VAULT_SESSION_HANDOFF_TIMEOUT_MS,
+        undefined,
+        host
+      )
       return readAiVaultSessionHandoffResult(result)
     },
     // Why: no server-side RPC for subagent transcript listing yet, so report an empty (not erroring) result.
     listSubagentSessions: () => Promise.resolve({ sessions: [], issues: [] }),
     // Why: full first-prompt re-parse is local-FS only; web/runtime falls back to preview text.
     getFirstUserPrompt: () => Promise.resolve({ prompt: null }),
-    // A browser can delete only on its own paired runtime, which validates the path itself.
     deleteSession: async (args: AiVaultDeleteSessionArgs) => {
-      if (!addressesOwnRuntime(args.executionHostId)) {
-        return { outcome: 'rejected', agent: args.agent, reason: 'non-local-host' }
-      }
-      assertEnvironmentPairing(
-        requireActiveEnvironment().id,
-        args.expectedEnvironmentPairingRevision
-      )
+      const environment = resolveWebExecutionHost(args.executionHostId)
       return readRuntimeAiVaultDeleteSessionResponse(
-        await callRuntimeEnvelope('aiVault.deleteSession', runtimeAiVaultDeleteSessionParams(args)),
+        await callEnvironmentEnvelope(
+          environment.id,
+          'aiVault.deleteSession',
+          runtimeAiVaultDeleteSessionParams(args),
+          undefined,
+          args.expectedEnvironmentPairingRevision ??
+            environment.pairingRevision ??
+            environment.createdAt
+        ),
         args.agent
       )
     },
@@ -148,22 +168,92 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
   }
 }
 
-// Malformed scopes must not become everything; all is a desktop merge and cannot address this browser’s runtime.
-function addressesOwnRuntime(executionHostScope: ExecutionHostScope | undefined): boolean {
-  const ownRuntimeId = toRuntimeExecutionHostId(requireActiveEnvironment().id)
-  return (
-    executionHostScope === undefined ||
-    normalizeExecutionHostId(executionHostScope) === ownRuntimeId
+async function listHost(
+  args: AiVaultListArgs | undefined,
+  host?: ExecutionHostId
+): Promise<AiVaultListResult> {
+  if (host !== undefined && host !== 'local' && !isRuntimeTarget(host)) {
+    throw new Error('Unsupported Session History target')
+  }
+  const environment = resolveWebExecutionHost(host)
+  const executionHostId = toRuntimeExecutionHostId(environment.id)
+  const hostPairingRevision = environment.pairingRevision ?? environment.createdAt
+  // Why: no local filesystem in the browser, so every history scan runs on and is stamped as the paired runtime host.
+  return callRuntimeResult<AiVaultListResult>(
+    'aiVault.listSessions',
+    {
+      includeAntigravityIdeSessions: args?.includeAntigravityIdeSessions,
+      limit: args?.limit,
+      unlimited: args?.unlimited,
+      force: args?.force,
+      ...(args?.afterFingerprint !== undefined ? { afterFingerprint: args.afterFingerprint } : {}),
+      ...(args?.executionHostScope === executionHostId && args.scopePaths?.length
+        ? { scopePaths: args.scopePaths }
+        : {}),
+      ...(args?.scopeOnly === true ? { scopeOnly: true } : {}),
+      executionHostId
+    },
+    undefined,
+    undefined,
+    executionHostId
+  ).then((result) =>
+    // Fence later host mutations on these rows to the pairing that listed them.
+    result.sessions
+      ? {
+          ...result,
+          issues: result.issues.map((issue) => ({ ...issue, executionHostId })),
+          sessions: result.sessions.map((session) => ({
+            ...session,
+            executionHostId,
+            hostPairingRevision,
+            id: `${executionHostId}:${session.agent}:${session.sessionId}:${session.filePath}`
+          }))
+        }
+      : result
   )
 }
 
-export function webAiVaultUnavailableResult(executionHostId: ExecutionHostId): AiVaultListResult {
+function isRuntimeTarget(scope: string | undefined): boolean {
+  const host = parseRoutableExecutionHostId(scope)
+  return host?.kind === 'runtime' && toRuntimeExecutionHostId(host.environmentId) === scope
+}
+
+function hostFailureDiagnostic(error: unknown): string {
+  const failure = toRemoteRuntimeClientErrorLike(error)
+  if (isRecoverableRemoteRuntimeConnectionError(failure)) {
+    return failure.code || 'connection unavailable'
+  }
+  switch (failure.code) {
+    case 'method_not_found':
+    case 'forbidden':
+    case 'unauthorized':
+    case 'runtime_manually_disconnected':
+      return failure.code
+  }
+  if (error instanceof RuntimeConnectionChangedBeforeSendError) {
+    return 'pairing changed'
+  }
+  if (failure.message === 'Request timed out: aiVault.listSessions') {
+    return 'request timeout'
+  }
+  if (failure.message === 'runtime_manually_disconnected') {
+    return 'runtime_manually_disconnected'
+  }
+  throw error
+}
+
+export function webAiVaultUnavailableResult(
+  executionHostId: ExecutionHostId,
+  messageDetail?: string
+): AiVaultListResult {
   return {
     sessions: [],
     issues: [
       {
         executionHostId,
         agent: 'codex',
+        kind: 'host',
+        messageDetail,
         path: executionHostId,
         message: translate(
           'auto.web.webPreloadApi.aiVaultUnavailableForHost',

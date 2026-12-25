@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 import {
   ORCAD_SERVER_BUILD_TARGET,
   ORCAD_CHILD_ENTRY_POINTS,
+  shippedOrcadChildEntries,
   ORCAD_COMMONJS_MODULE_OPTIONS,
   orcadChildOutputFilename
 } from './orcad-entry-build.mjs'
@@ -210,7 +211,11 @@ const emojiDatasetOutput = join(OUT_DIR, ORCAD_EMOJI_SHORTCODE_DATASET)
 mkdirSync(dirname(emojiDatasetOutput), { recursive: true })
 copyFileSync(join(ROOT, 'src/shared/text/emojibase-en-shortcodes.json'), emojiDatasetOutput)
 // The desktop template omits it: ~10 MB per target, and orcad already treats it as optional.
-if (existsSync(AGENT_BROWSER_SOURCE) && process.env.ORCAD_OMIT_AGENT_BROWSER !== '1') {
+if (
+  process.env.ORCA_SELF_HOSTED !== '1' &&
+  existsSync(AGENT_BROWSER_SOURCE) &&
+  process.env.ORCAD_OMIT_AGENT_BROWSER !== '1'
+) {
   copyFileSync(AGENT_BROWSER_SOURCE, AGENT_BROWSER_OUTPUT)
   if (!targetIsWindows) {
     chmodSync(AGENT_BROWSER_OUTPUT, 0o755)
@@ -235,7 +240,9 @@ cpSync(join(ROOT, 'resources', 'licenses', 'ripgrep'), join(OUT_DIR, 'ripgrep', 
 cpSync(join(ROOT, 'resources', 'native-chat-visuals'), join(OUT_DIR, 'native-chat-visuals'), {
   recursive: true
 })
-for (const artifact of ORCAD_COMPUTER_USE_RUNTIME_ARTIFACTS) {
+for (const artifact of process.env.ORCA_SELF_HOSTED === '1'
+  ? []
+  : ORCAD_COMPUTER_USE_RUNTIME_ARTIFACTS) {
   mkdirSync(dirname(join(OUT_DIR, artifact)), { recursive: true })
   copyFileSync(join(ROOT, 'native', ...artifact.split('/')), join(OUT_DIR, ...artifact.split('/')))
 }
@@ -248,7 +255,7 @@ if (sharedJavaScript) {
     ORCAD_LAUNCHER_FILENAME,
     ORCAD_CLI_ENTRY_FILENAME,
     ORCAD_CLI_PACKAGE_FILENAME,
-    ...Object.values(ORCAD_CHILD_ENTRY_POINTS).map(orcadChildOutputFilename)
+    ...shippedOrcadChildEntries().map(orcadChildOutputFilename)
   ]) {
     const destination = join(OUT_DIR, file)
     mkdirSync(dirname(destination), { recursive: true })

@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 // One drill-in of the settings view: each mounts the section component that owns it.
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
@@ -87,6 +88,6 @@ export function BotSettingsSubpage({
       )
     case 'sharing':
       // Keyed, so an update or picks in flight for one agent never land on the next.
-      return <BotSharingPage key={bot.id} bot={bot} />
+      return selfHosted ? null : <BotSharingPage key={bot.id} bot={bot} />
   }
 }

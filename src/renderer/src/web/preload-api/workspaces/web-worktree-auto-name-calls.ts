@@ -18,24 +18,40 @@ export const webWorktreeAutoNameCalls: Pick<
   | 'dismissBranchAutoRename'
   | 'waitBranchAutoRenameAttempt'
 > = {
-  getBranchAutoRenameRetryAvailability: ({ worktreeId }) =>
-    callRuntimeResult<BranchAutoRenameRetryAvailability>(AUTO_NAME_RPC_METHODS.availability, {
-      worktreeId
-    }).catch(() => ({ available: false, runningAttemptId: null })),
-  retryBranchAutoRename: ({ worktreeId }) =>
+  getBranchAutoRenameRetryAvailability: ({ executionHostId, worktreeId }) =>
+    callRuntimeResult<BranchAutoRenameRetryAvailability>(
+      AUTO_NAME_RPC_METHODS.availability,
+      {
+        worktreeId
+      },
+      undefined,
+      undefined,
+      executionHostId
+    ).catch(() => ({ available: false, runningAttemptId: null })),
+  retryBranchAutoRename: ({ executionHostId, worktreeId }) =>
     callRuntimeResult<BranchAutoRenameRetryResult>(
       AUTO_NAME_RPC_METHODS.retry,
       { worktreeId },
-      AUTO_NAME_RETRY_TIMEOUT_MS
+      AUTO_NAME_RETRY_TIMEOUT_MS,
+      undefined,
+      executionHostId
     ),
-  waitBranchAutoRenameAttempt: ({ worktreeId, attemptId }) =>
+  waitBranchAutoRenameAttempt: ({ executionHostId, worktreeId, attemptId }) =>
     callRuntimeResult<BranchAutoRenameRetryResult | null>(
       AUTO_NAME_RPC_METHODS.wait,
       { worktreeId, attemptId },
-      AUTO_NAME_RETRY_TIMEOUT_MS
+      AUTO_NAME_RETRY_TIMEOUT_MS,
+      undefined,
+      executionHostId
     ),
-  dismissBranchAutoRename: ({ worktreeId }) =>
-    callRuntimeResult<BranchAutoRenameDismissResult>(AUTO_NAME_RPC_METHODS.dismiss, {
-      worktreeId
-    })
+  dismissBranchAutoRename: ({ executionHostId, worktreeId }) =>
+    callRuntimeResult<BranchAutoRenameDismissResult>(
+      AUTO_NAME_RPC_METHODS.dismiss,
+      {
+        worktreeId
+      },
+      undefined,
+      undefined,
+      executionHostId
+    )
 }

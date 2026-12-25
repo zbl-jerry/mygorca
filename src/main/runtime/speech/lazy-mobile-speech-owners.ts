@@ -12,6 +12,14 @@ export type LazyMobileSpeechOwners = {
 export function createLazyMobileSpeechOwners(
   getStore: () => RuntimeStore | null
 ): LazyMobileSpeechOwners {
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    const disabled = () => Promise.reject(new Error('Speech recognition is disabled on this host'))
+    return {
+      loadMobileSpeech: disabled,
+      loadMobileDictation: disabled,
+      getLoadedMobileDictation: () => null
+    }
+  }
   let speechInstance: RuntimeMobileSpeechCatalog | null = null
   let speechPromise: Promise<RuntimeMobileSpeechCatalog> | null = null
   let dictationInstance: RuntimeMobileDictationController | null = null

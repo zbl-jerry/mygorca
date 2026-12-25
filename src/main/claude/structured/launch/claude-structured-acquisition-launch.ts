@@ -1,3 +1,8 @@
+import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { refuseManagedClaudeResume } from '../../claude-terminal-route'
+import { managedClaudeSpawn, type ClaudeProfileSpawn } from './claude-profile-spawn'
+import { isNativeLocalLocation } from '../../../../shared/execution-host/execution-host'
+import { hostClaudeProfiles } from '../../claude-env-profiles'
 import { homedir } from 'node:os'
 import { resolveClaudeDefaultHome } from '../../../claude-accounts/profiles/claude-profile-paths'
 import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
@@ -89,6 +94,9 @@ export async function verifyClaudeTargetAuth(
 }
 
 export type ClaudeAcquisitionLaunch = ClaudeStructuredLaunch & {
+  prepareProfileSpawn?: ClaudeProfileSpawn
+  releaseProfile?: () => void
+  checkProfile: () => void
   savedOptions: Omit<ClaudeStructuredSpawnOptions, 'sdkOptions'>
 }
 
@@ -249,8 +257,42 @@ export async function resolveClaudeAcquisitionLaunch(args: {
         }
       }
     }
+    const profiles = hostClaudeProfiles()
+    if (profiles) {
+      profiles.terminals.checkAdoption(
+        launch.providerSessionId,
+        sessionId,
+        getStructuredAgentSessionHost()?.deps.store.getRecord(sessionId)
+      )
+    } else {
+      refuseManagedClaudeResume(launch.providerSessionId)
+    }
+    const profileStamp = profiles?.resolve(sessionId)
+    let release: (() => void) | undefined
+    let spawned = false
+    if (profileStamp && (!input.launch || !isNativeLocalLocation(input.launch.location))) {
+      throw launchAccountFencedError()
+    }
+    const prepare =
+      profiles && profileStamp && managedClaudeSpawn(launch, profiles, sessionId, profileStamp)
     return {
       ...launch,
+      ...(prepare && profiles && profileStamp
+        ? {
+            appBoundGrants: true as const,
+            prepareProfileSpawn: (command: string, env: Record<string, string>) => {
+              prepare(command, env)
+              release = profiles.track(
+                `chat:${sessionId}`,
+                JSON.parse(profileStamp).claudeEnvProfileId,
+                process.pid
+              )
+              spawned = true
+            }
+          }
+        : {}),
+      releaseProfile: () => release?.(),
+      checkProfile: () => profiles?.checkLive(sessionId, spawned ? profileStamp : undefined),
       options: sdkOptions,
       savedOptions: { ...savedOptions, cliFlag: launch.cliFlag, flagSettingsControl }
     }

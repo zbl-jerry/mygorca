@@ -1,3 +1,4 @@
+import { selfHosted } from '../distribution'
 import { useRef, useState } from 'react'
 import { Pressable, Text, type HostInstance } from 'react-native'
 import {
@@ -192,7 +193,7 @@ export function HostScreenHeader({ controller }: { controller: HostScreenControl
           }
         ]
       : []),
-    ...(listsBots
+    ...(!selfHosted && listsBots
       ? [
           {
             id: 'shared-links',

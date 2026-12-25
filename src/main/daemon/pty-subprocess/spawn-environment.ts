@@ -1,3 +1,4 @@
+import { PROXY_ENVIRONMENT_KEYS } from '../../../shared/network/network-proxy'
 import { isBunAotExecutable } from '../../../shared/runtime/bun-compiled-executable'
 import { getLegacyOpenCodeEnvKeysToDelete } from '../../opencode/status-hooks/legacy-shared-config-dir'
 import { restoreManagedDataAccountEnvironment } from '../../../shared/agent-launch/environment/managed-data-account-environment'
@@ -179,6 +180,11 @@ function removeInheritedDevAgentHookEndpoint(
 /** A persistent daemon's inherited environment cannot supply ownership for a new pane. */
 export function createDaemonPtyEnvironment(opts: PtySubprocessOptions): Record<string, string> {
   const inheritedEnv = stripInheritedBuildModeEnv(process.env)
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    for (const key of PROXY_ENVIRONMENT_KEYS) {
+      delete inheritedEnv[key]
+    }
+  }
   restoreManagedDataAccountEnvironment(inheritedEnv)
   removeChromiumCrashpadPipeName(inheritedEnv)
   const env: Record<string, string> = {

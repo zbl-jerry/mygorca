@@ -1,3 +1,4 @@
+import { requirePrivateRelayRoute } from '../transport/self-hosted-endpoint'
 import type { PairingOffer } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 
 /** A runtime-scope link pairs as another Orca: the host refuses the phone's capabilities and hides its chats. */
@@ -10,5 +11,8 @@ export class RuntimeAccessLinkError extends Error {
 export function assertMobilePairingOffer(offer: PairingOffer): void {
   if (offer.scope === 'runtime') {
     throw new RuntimeAccessLinkError()
+  }
+  if (offer.relay) {
+    requirePrivateRelayRoute(offer.relay)
   }
 }

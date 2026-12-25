@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { Mic, Square } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -22,12 +23,15 @@ export function NativeChatDictationButton({
   onHoldEnd: () => void
   /** Compact 24px button for inline fields such as Needs-you "Other…" rows. */
   compact?: boolean
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
   const label = isDictating
     ? t('components.native-chat.composer.stopDictation', 'Stop dictation')
     : t('components.native-chat.composer.startDictation', 'Start dictation')
   const shortcut = useOptionalShortcutLabel('voice.dictation')
+  if (selfHosted && disabled) {
+    return null
+  }
   const holds = isHoldMode && !disabled
   return (
     <Tooltip>
@@ -38,9 +42,17 @@ export function NativeChatDictationButton({
           size={compact ? 'icon-xs' : 'icon-sm'}
           aria-label={label}
           disabled={disabled}
-          onClick={isHoldMode ? undefined : onToggle}
+          onClick={
+            isHoldMode
+              ? undefined
+              : (event) => {
+                  if (!selfHosted || event.isTrusted) {
+                    onToggle()
+                  }
+                }
+          }
           onPointerDown={(event) => {
-            if (!holds) {
+            if (!holds || (selfHosted && (!event.isTrusted || event.button !== 0))) {
               return
             }
             event.preventDefault()
@@ -72,7 +84,7 @@ export function NativeChatDictationButton({
       </TooltipTrigger>
       <TooltipContent side="top" sideOffset={4}>
         {label}
-        {shortcut ? <span className="ml-2 opacity-60">{shortcut}</span> : null}
+        {shortcut && !selfHosted ? <span className="ml-2 opacity-60">{shortcut}</span> : null}
       </TooltipContent>
     </Tooltip>
   )

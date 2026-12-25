@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { withInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { writeStdoutLine } from '../output/stdout-line'
@@ -20,11 +22,10 @@ type HostGate = (markdown: string) => Promise<string>
 function createHostGate(ctx: HandlerContext): HostGate {
   let enabled: ReturnType<typeof readEnabledHostCapabilities> | undefined
   return async (markdown) => {
-    if (!hasHostCapabilityBlocks(markdown)) {
-      return markdown
-    }
-    enabled ??= readEnabledHostCapabilities(ctx)
-    return filterHostCapabilityBlocks(markdown, await enabled)
+    const gated = hasHostCapabilityBlocks(markdown)
+      ? filterHostCapabilityBlocks(markdown, await (enabled ??= readEnabledHostCapabilities(ctx)))
+      : markdown
+    return isSelfHostedBuild() ? withInvokedCliCommand(gated) : gated
   }
 }
 

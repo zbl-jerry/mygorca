@@ -1,5 +1,6 @@
 // One authenticated device's call, once its message is parsed and routed: shared by full pairings and
 // teammates' share devices, which get only what `dispatchForDevice` gives every device.
+import { isBoundRuntimeRelayDevice } from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
 import { parseRuntimeClientCapabilities } from '../callers/runtime-client-capabilities'
 import { randomUUID } from 'node:crypto'
 import type { WebSocket } from 'ws'
@@ -233,7 +234,24 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcBotShareDevices {
         // A stream on a channel reads by what its own socket would have declared.
         clientCapabilities: channel?.capabilities.current ?? caps,
         capabilitySource: channel?.capabilities ?? authenticatedSocket?.capabilitySource,
-        pairing: socketPairingRpcContext(this.mobileRelayPairingProvider, authenticatedSocket),
+        pairing: socketPairingRpcContext(
+          this.mobileRelayPairingProvider,
+          authenticatedSocket,
+          authenticatedSocket?.transport.transport === 'relay' &&
+            callerScope.kind === 'runtime-paired' &&
+            callerScope.relayCredentialSelf
+            ? () => {
+                const current = this.deviceRegistry?.resolveAuthenticatedPrincipal(
+                  authenticatedSocket.device
+                )
+                return (
+                  !!current &&
+                  isBoundRuntimeRelayDevice(current) &&
+                  this.revokeDevicesNow([current], true)
+                )
+              }
+            : undefined
+        ),
         ...paired,
         signal,
         sendBinary: channel?.sendBinary ?? sendBinary,

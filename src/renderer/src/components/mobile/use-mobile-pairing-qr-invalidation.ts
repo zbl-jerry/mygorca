@@ -1,8 +1,6 @@
+import { canMintDesktopMobileOffer } from './use-mobile-pairing-connection-mode'
 import { useEffect, useRef } from 'react'
-import {
-  canMintMobilePairingOffer,
-  type MobilePairingConnectionMode
-} from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
+import type { MobilePairingConnectionMode } from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 
 type MutableRef<T> = { current: T }
 
@@ -55,7 +53,7 @@ export function useMobilePairingQrInvalidation(params: {
     setPairQrDataUrl(null)
     setPairQrSize(null)
     setRelayMintFailure?.(null)
-    if (signedIn && canMintMobilePairingOffer({ connectionMode, signedIn })) {
+    if (signedIn && canMintDesktopMobileOffer({ connectionMode, signedIn })) {
       // Rotate after sign-in because the token cleared at sign-out may already have been exposed.
       regenerate(connectionMode, { rotate: true })
     } else {
@@ -90,7 +88,7 @@ export function useMobilePairingQrInvalidation(params: {
     setPairQrDataUrl(null)
     setPairQrSize(null)
     setRelayMintFailure?.(null)
-    if (shouldRegenerate && canMintMobilePairingOffer({ connectionMode, signedIn })) {
+    if (shouldRegenerate && canMintDesktopMobileOffer({ connectionMode, signedIn })) {
       // Main rotates once on policy mismatch so windows reacting to the same preference share one new token.
       regenerate(connectionMode, { rotate: false })
     } else {

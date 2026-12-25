@@ -9,12 +9,19 @@ import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 export function startOrcadDesktopPushService(
   runtime: OrcaRuntimeService,
   runtimeRpc: OrcaRuntimeRpcServer
-): void {
-  const pushService = DesktopPushService.create({
-    runtime,
-    runtimeRpc,
-    gatewayUrl: getOrcaPushGatewayUrl(process.env, getAppEnvironment().isPackaged())
-  })
+): () => void {
+  const create = () =>
+    DesktopPushService.create({
+      runtime,
+      runtimeRpc,
+      gatewayUrl: getOrcaPushGatewayUrl(process.env, getAppEnvironment().isPackaged())
+    })
+  let pushService = create()
   pushService?.start()
   getAppEnvironment().onWillQuit(() => pushService?.stop())
+  return () => {
+    pushService?.stop()
+    pushService = create()
+    pushService?.start()
+  }
 }

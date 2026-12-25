@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type { SkillCloudOwnedShare } from '../../../../../shared/skills/sharing/skill-cloud-contract'
@@ -26,12 +27,15 @@ export type OwnedSkillShares = {
 
 export function useOwnedSkillShares(): OwnedSkillShares {
   const [shares, setShares] = useState<SkillCloudOwnedShare[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!selfHosted)
   const [busyShareId, setBusyShareId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const generation = useRef(0)
 
   const load = useCallback(async (): Promise<void> => {
+    if (selfHosted) {
+      return
+    }
     const current = ++generation.current
     setLoading(true)
     setError(null)

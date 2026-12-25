@@ -8,6 +8,7 @@ import {
   ALL_EXECUTION_HOSTS_SCOPE,
   LOCAL_EXECUTION_HOST_ID,
   parseExecutionHostId,
+  parseRoutableExecutionHostId,
   type ExecutionHostId,
   type ExecutionHostScope
 } from '../../../../../../shared/execution-host/execution-host'
@@ -227,7 +228,7 @@ export function useAiVaultPanelSearch(
 ) {
   const settings = useAppStoreKey('settings', (settings) => settings?.aiVaultSearch)
   const policy = resolveAiVaultSearchSettings({ aiVaultSearch: settings })
-  const host = parseExecutionHostId(executionHostScope)?.id ?? null
+  const host = parseRoutableExecutionHostId(executionHostScope)?.id ?? null
   const scope: ExecutionHostScope | null =
     executionHostScope === ALL_EXECUTION_HOSTS_SCOPE ? ALL_EXECUTION_HOSTS_SCOPE : host
   const trimmed = query.trim()

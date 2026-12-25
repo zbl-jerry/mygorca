@@ -11,13 +11,14 @@ import {
 import { skipsLinuxOrcaCliRename } from '../../../../../shared/cli/orca-cli-command-name'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import type { TerminalAgent } from '../../../../../shared/agent-status/identity/terminal-agent'
+import { isSelfHostedBuild } from '../../../../../shared/self-hosted/feature-policy'
 import {
   readStructuredAgentSessionRecord,
   resolveStructuredWorkerIdentity,
   structuredWorkerSession
 } from '../../terminal-authority/structured-sessions/structured-worker-authority'
 
-export type OrchestrationCliCommand = 'orca' | 'orca-dev' | 'orca-ide'
+export type OrchestrationCliCommand = 'orca' | 'orca-dev' | 'orca-ide' | 'mygorca'
 
 /** Dev builds run the CLI as `orca-dev`; a packaged app, or a process with no app, must not advertise it. */
 export function runtimeOrchestrationCliCommand(): OrchestrationCliCommand | undefined {
@@ -27,7 +28,10 @@ export function runtimeOrchestrationCliCommand(): OrchestrationCliCommand | unde
 function nativeHostOrchestrationCliCommand(
   hostPlatform: NodeJS.Platform = process.platform,
   skipLinuxRename: boolean = skipsLinuxOrcaCliRename(false)
-): 'orca' | 'orca-ide' {
+): 'orca' | 'orca-ide' | 'mygorca' {
+  if (isSelfHostedBuild()) {
+    return 'mygorca'
+  }
   // GNOME's screen reader installs `/usr/bin/orca` on Linux desktops; headless Linux servers keep `orca`.
   return hostPlatform === 'linux' && !skipLinuxRename ? 'orca-ide' : 'orca'
 }
@@ -54,7 +58,7 @@ export function resolveTerminalOrchestrationCliCommand(args: {
   skipLinuxRename?: boolean
 }): OrchestrationCliCommand {
   if (args.connectionId) {
-    return 'orca'
+    return isSelfHostedBuild() ? 'mygorca' : 'orca'
   }
   if (args.runtimeCliCommand) {
     return args.runtimeCliCommand

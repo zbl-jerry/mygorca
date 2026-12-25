@@ -1402,6 +1402,8 @@
       "notNow": "Not now",
       "skipNotifications": "Skip notifications for now",
       "sessionViewLine": "You can change this any time in Settings → Chat.",
+      "liveAlertsLine": "Get alerts when an agent finishes or needs your input. Keep Mygorca open and connected to your host to receive them.",
+      "privatePushLine": "Your server can send alerts through Google when an agent finishes or needs your input.",
       "notificationsLine": "Orca’s push service tells this phone when an agent finishes or needs you while your computer is idle."
     },
     "notificationOnboardingPreview": {

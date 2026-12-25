@@ -1,10 +1,28 @@
-# Orca Mobile
+# Mygorca Mobile
 
-React Native companion app for Orca. Monitor worktrees, view terminal output, and send commands from your phone.
+React Native companion app for **Mygorca** (built on upstream Orca Mobile). Monitor worktrees, view terminal output, and send commands from your phone over LAN or your self-hosted Relay.
+
+## Mygorca Android Release APK (`com.mygorca.app`)
+
+From the repository root, build a locally signed self-hosted Android APK (disables cleartext HTTP, built-in dictation, `RECORD_AUDIO`, official feedback, and Play Store update prompts):
+
+```bash
+# Default build without FCM (add --init-key once to create ~/.android/mygorca/)
+bash mobile/scripts/build-mygorca-apk.sh
+
+# Build with your own Firebase project for self-hosted FCM push notifications
+bash mobile/scripts/build-mygorca-apk.sh --with-fcm /path/to/google-services.json
+```
+
+See [docs/self-hosted/README.md](../docs/self-hosted/README.md#android-本地签名) and the [Mygorca private Android build](#mygorca-private-android-build) section below for full signing, manifest checks, and self-hosted push setup.
+
+---
+
+## Local Development
 
 Local development uses two processes:
 
-- Orca desktop/Electron from the repo root. This hosts the mobile WebSocket RPC server on port `6768`.
+- Mygorca / Orca desktop host from the repo root. This hosts the mobile WebSocket RPC server on port `6768`.
 - Expo Metro from `mobile/`. This serves the React Native app on port `8081`.
 
 Unless a command says otherwise, run mobile app commands from the `mobile/` directory.
@@ -322,3 +340,42 @@ mobile/
 │   └── mock-server.ts     # Standalone mock WebSocket server
 └── assets/                # App icons and splash screen
 ```
+
+## Mygorca private Android build
+
+### Local signing without FCM
+
+Run the following from `mobile/` on macOS or Linux with mobile dependencies installed, JDK 17, `ANDROID_HOME` set, Android command-line tools in `cmdline-tools/latest`, Build Tools 37.0.0, `rsync`, `openssl` and `shasum`. Set `ANDROID_BUILD_TOOLS` to select another installed version.
+
+```sh
+# First signing identity only. Skip if you already have the local key.
+bash scripts/build-mygorca-apk.sh --init-key
+# Reuse that key for every build.
+bash scripts/build-mygorca-apk.sh
+```
+
+The script builds a fresh Android project beside `mobile/`, leaving `mobile/android/` untouched. It checks the signer against the local certificate, inspects the APK manifest and writes the APK and SHA-256 file to `../out/mygorca-android/`. Run `bash scripts/build-mygorca-apk.sh --verify /path/to/file.apk` to repeat those checks. This build disables FCM. Use a mobile Relay invitation from `orca pair --mobile --relay`.
+
+Back up **both** `~/.android/mygorca/release.p12` and `~/.android/mygorca/release.pass` securely. Keep them out of the repo and away from distributed files. When moving machines, restore them with owner-only access. A replacement key cannot update the installed APK in place. Increment the private `config.android.versionCode` in `app.config.js` for each Mygorca update.
+
+### Custom signing or private FCM
+
+Use a clean checkout or an isolated build directory with dependencies installed. Keep `ORCA_SELF_HOSTED=1` set for Expo prebuild, Gradle and the host's mobile-web bundle build. Do not reuse the generated Android project from an official build.
+
+```sh
+export ORCA_SELF_HOSTED=1 EXPO_NO_TELEMETRY=1
+# Optional FCM. Use a client file for com.mygorca.app, never the service account.
+# export ORCA_ANDROID_GOOGLE_SERVICES_FILE=/absolute/path/to/google-services.json
+node_modules/.bin/expo prebuild --platform android --no-install
+cd android
+./gradlew :app:processReleaseMainManifest
+ORCA_ANDROID_REQUIRE_RELEASE_SIGNING=true ./gradlew :app:assembleRelease
+```
+
+Set the four signing variables documented in `plugins/android-release-signing.js` from a private signing environment for release. Verify package `com.mygorca.app`, launcher name Mygorca, scheme `mygorca`, disabled cleartext, no microphone permissions and the expected signing certificate on the final APK. Without FCM, verify no Firebase initialization provider or token registration. With FCM, confirm a background notification on a paired test phone. The build accepts trusted WSS direct connections and HTTPS/WSS Relay via the existing QR format. Plain `ws://` LAN pairing is disabled. Scan again to change servers. Do not distribute builds without testing reconnect and offline behavior.
+
+### Private Android updates
+
+Mygorca checks for updates only when built with `ORCA_ANDROID_UPDATE_URL`, for example `https://updates.example.net/android/latest.json`. Use an HTTPS URL without secrets, query strings or fragments. Serve `{"versionCode":53}` and the matching `Mygorca-53.apk` in the same directory, both with HTTP 200 and no redirects. Copy the signed release APK to that name before publishing the JSON. Increment the Android version code for every update and keep the same package and signing key.
+
+The app checks daily while active and on request from About. It sends no cookies. Choose a folder to save the APK, then open it in a file manager and confirm the upgrade in Android. No store account or automatic installation is involved.

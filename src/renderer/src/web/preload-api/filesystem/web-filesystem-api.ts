@@ -8,21 +8,19 @@ import type { RuntimeRpcResponse } from '../../../../../shared/remote-runtime/rp
 import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { SshConnectionState } from '../../../../../shared/remote-runtime/ssh/ssh-types'
 import { toRuntimeWorktreeSelector } from '../../../runtime/rpc/targets/runtime-worktree-selector'
-import { createWebFileMutationMethods } from './web-file-mutation-methods'
+import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { createWebFileMutationMethods, type WebFileMethods } from './web-file-mutation-methods'
 import { createWebRuntimeFilePreviewGrant } from './web-media-preview-grant'
 import { RUNTIME_CONNECTION_CHANGED_MESSAGE } from '../../runtime/client/web-runtime-request-registry'
-import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
+import { resolveWebExecutionHost } from '../../runtime/client/web-runtime-calls'
 import type {
   WebRuntimeEnvelopeCaller,
   WebRuntimeResultCaller
 } from '../../runtime/client/web-runtime-calls'
 import {
   getClientForEnvironment,
-  requireActiveEnvironment,
-  requireActiveEnvironmentOrNull,
   runtimeCallQueuePool,
-  updateEnvironmentFromResponse,
-  webRuntimeState
+  updateEnvironmentFromResponse
 } from '../../runtime/client/web-runtime-session'
 import {
   isMissingPathError,
@@ -35,7 +33,25 @@ import {
   uploadBrowserFilesToWebAgentSessionAttachments
 } from '../agents/web-agent-session-attachment-upload'
 
-export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
+async function resolveRead(path: string, host?: ExecutionHostId) {
+  const session = captureWebFileMutationSession(host, true)
+  return { file: await session.resolveFilePath(path), callRuntimeResult: session.callRuntimeResult }
+}
+
+type RoutedFileMethods = WebFileMethods<
+  | 'readFileChunk'
+  | 'readDir'
+  | 'readFile'
+  | 'stat'
+  | 'pathExists'
+  | 'listFiles'
+  | 'listMarkdownDocuments'
+  | 'search'
+  | 'cancelSearch'
+> &
+  ReturnType<typeof createWebFileMutationMethods>
+export function createFileApi(): Omit<NonNullable<PreloadApi['fs']>, keyof RoutedFileMethods> &
+  RoutedFileMethods {
   const searches = new Map<string, AbortController>()
   const grantRuntimeFilePreview = createWebRuntimeFilePreviewGrant()
   return {
@@ -50,8 +66,8 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
       throw new Error('Converted images are not saved in the web client')
     },
     discardConvertedImages: async () => {},
-    readFileChunk: async ({ filePath, offset, length }) => {
-      const file = await resolveRuntimeFilePath(filePath)
+    readFileChunk: async ({ executionHost, filePath, offset, length }) => {
+      const { file, callRuntimeResult } = await resolveRead(filePath, executionHost)
       return callRuntimeResult('files.readChunk', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         relativePath: file.relativePath,
@@ -59,8 +75,8 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
         length
       })
     },
-    readDir: async ({ dirPath }) => {
-      const file = await resolveRuntimeFilePath(dirPath)
+    readDir: async ({ executionHost, dirPath }) => {
+      const { file, callRuntimeResult } = await resolveRead(dirPath, executionHost)
       return callRuntimeResult<DirEntry[]>('files.readDir', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         relativePath: file.relativePath
@@ -71,8 +87,8 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
     readPreviewRange: async () => {
       throw new Error('Preview ranges are not available in the web client')
     },
-    readFile: async ({ filePath }) => {
-      const file = await resolveRuntimeFilePath(filePath)
+    readFile: async ({ executionHost, filePath }) => {
+      const { file, callRuntimeResult } = await resolveRead(filePath, executionHost)
       return callRuntimeResult('files.readPreview', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         relativePath: file.relativePath
@@ -104,8 +120,8 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
     cancelDownloadedFile: async () => {
       throw new Error('Remote file download is unavailable in paired web clients.')
     },
-    listMarkdownDocuments: async ({ rootPath }) => {
-      const file = await resolveRuntimeFilePath(rootPath)
+    listMarkdownDocuments: async ({ executionHost, rootPath }) => {
+      const { file, callRuntimeResult } = await resolveRead(rootPath, executionHost)
       return callRuntimeResult('files.listMarkdownDocuments', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id)
       })
@@ -113,16 +129,16 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
     ...createWebFileMutationMethods({
       captureSession: captureWebFileMutationSession
     }),
-    stat: async ({ filePath }) => {
-      const file = await resolveRuntimeFilePath(filePath)
+    stat: async ({ executionHost, filePath }) => {
+      const { file, callRuntimeResult } = await resolveRead(filePath, executionHost)
       return callRuntimeResult('files.stat', {
         worktree: toRuntimeWorktreeSelector(file.worktree.id),
         relativePath: file.relativePath
       })
     },
-    pathExists: async ({ filePath }) => {
+    pathExists: async ({ executionHost, filePath }) => {
       try {
-        const file = await resolveRuntimeFilePath(filePath)
+        const { file, callRuntimeResult } = await resolveRead(filePath, executionHost)
         await callRuntimeResult('files.stat', {
           worktree: toRuntimeWorktreeSelector(file.worktree.id),
           relativePath: file.relativePath
@@ -135,8 +151,8 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
         throw error
       }
     },
-    listFiles: async ({ rootPath, excludePaths }) => {
-      const file = await resolveRuntimeFilePath(rootPath)
+    listFiles: async ({ executionHost, rootPath, excludePaths }) => {
+      const { file, callRuntimeResult } = await resolveRead(rootPath, executionHost)
       const result = await callRuntimeResult<{ files: { relativePath: string }[] }>(
         'files.listAll',
         {
@@ -149,19 +165,21 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
     cancelListFiles: async () => {
       // Runtime RPC owns its timeout; no host-side search cancellation exists here.
     },
-    cancelSearch: async ({ requestToken }) => {
-      searches.get(requestToken)?.abort()
+    cancelSearch: async ({ executionHost, requestToken }) => {
+      searches.get(`${resolveWebExecutionHost(executionHost).id}\0${requestToken}`)?.abort()
     },
     search: async (args) => {
+      const session = captureWebFileMutationSession(args.executionHost, true)
+      const searchKey = `${session.environmentId}\0${args.requestToken}`
       const controller = new AbortController()
       if (args.requestToken) {
-        searches.get(args.requestToken)?.abort()
-        searches.set(args.requestToken, controller)
+        searches.get(searchKey)?.abort()
+        searches.set(searchKey, controller)
       }
       try {
-        const file = await resolveRuntimeFilePath(args.rootPath)
+        const file = await session.resolveFilePath(args.rootPath)
         const response = await callAbortableRuntimeEnvironment(
-          requireActiveEnvironment().id,
+          session.environmentId,
           'files.search',
           {
             worktree: toRuntimeWorktreeSelector(file.worktree.id),
@@ -179,8 +197,8 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
         // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: files.search publishes the same SearchResult contract as the native bridge.
         return unwrapRuntimeRpcResult(response as RuntimeRpcResponse<SearchResult>)
       } finally {
-        if (args.requestToken && searches.get(args.requestToken) === controller) {
-          searches.delete(args.requestToken)
+        if (args.requestToken && searches.get(searchKey) === controller) {
+          searches.delete(searchKey)
         }
       }
     },
@@ -208,23 +226,24 @@ export function createFileApi(): NonNullable<Partial<PreloadApi>['fs']> {
   }
 }
 
-export function captureWebFileMutationSession(): {
+export function captureWebFileMutationSession(
+  executionHost?: ExecutionHostId,
+  useCache = false
+): {
+  environmentId: string
   resolveFilePath: (filePath: string) => Promise<Awaited<ReturnType<typeof resolveRuntimeFilePath>>>
   assertMutationSupported: (options: { pinConnection: boolean }) => Promise<readonly string[]>
   callRuntimeResult: WebRuntimeResultCaller
   getSshState: (targetId: string) => Promise<SshConnectionState | null>
 } {
-  const environment = requireActiveEnvironment()
+  const environment = resolveWebExecutionHost(executionHost)
   const client = getClientForEnvironment(environment)
   const assertCurrent = (): void => {
-    if (
-      webRuntimeState.activeClient !== client ||
-      requireActiveEnvironmentOrNull()?.id !== environment.id
-    ) {
+    if (getClientForEnvironment(environment) !== client) {
       throw new Error('Runtime pairing changed; refresh and try again')
     }
   }
-  let probedEpoch: number | undefined
+  let pin: { expectedConnectionEpoch: number; expectedRuntimeId: string } | undefined
   const callBoundRuntimeEnvelope: WebRuntimeEnvelopeCaller = async <TResult>(
     method: string,
     params?: unknown,
@@ -233,7 +252,7 @@ export function captureWebFileMutationSession(): {
     assertCurrent()
     const response = await runtimeCallQueuePool.enqueue(environment.id, method, () => {
       assertCurrent()
-      return client.call(method, params, { timeoutMs, expectedConnectionEpoch: probedEpoch })
+      return client.call(method, params, { timeoutMs, ...pin })
     })
     assertCurrent()
     updateEnvironmentFromResponse(environment, response)
@@ -249,27 +268,30 @@ export function captureWebFileMutationSession(): {
     )
   }
   return {
+    environmentId: environment.id,
     resolveFilePath: (filePath) =>
       resolveRuntimeFilePath(
         filePath,
         undefined,
         callBoundRuntimeResult,
         callBoundRuntimeEnvelope,
-        false,
+        useCache,
         environment.id
       ),
     assertMutationSupported: async ({ pinConnection }) => {
       const epochBeforeProbe = client.connectionEpoch
-      const status = await callBoundRuntimeResult<RuntimeStatus>('status.get', undefined, 15_000)
+      const probe = await callBoundRuntimeEnvelope<RuntimeStatus>('status.get', undefined, 15000)
+      const status = unwrapRuntimeRpcResult(probe)
       assertFileMutationOwnershipCapability(status)
-      if (!pinConnection) {
+      if (!pinConnection && !environment.id.startsWith('mygorca-')) {
         return status.capabilities ?? []
       }
       // Why: the same client reconnects internally; a guarded write must reach the runtime that answered.
-      if (client.connectionEpoch !== epochBeforeProbe) {
+      const id = probe._meta?.runtimeId
+      if (!id || id !== status.runtimeId || client.connectionEpoch !== epochBeforeProbe) {
         throw new Error(RUNTIME_CONNECTION_CHANGED_MESSAGE)
       }
-      probedEpoch = epochBeforeProbe
+      pin = { expectedConnectionEpoch: epochBeforeProbe, expectedRuntimeId: id }
       return status.capabilities ?? []
     },
     callRuntimeResult: callBoundRuntimeResult,

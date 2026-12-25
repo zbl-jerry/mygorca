@@ -5,7 +5,9 @@ import type { StructuredProviderSessionOwnership } from '../../native-chat/agent
 import { parseResumeInvocations, resumesOwnedSession } from './history-row-ownership-lookup'
 
 const targets = (command: string) =>
-  parseResumeInvocations(command).map(({ provider, target }) => ({ provider, target }))
+  parseResumeInvocations(command)
+    .filter((entry) => !entry.forkSource)
+    .map(({ provider, target }) => ({ provider, target }))
 
 function ownedSession(
   provider: StructuredAgentId,
@@ -125,6 +127,12 @@ describe('parseResumeInvocations for hermes', () => {
 })
 
 describe('parseResumeInvocations for Claude and CodeBuddy --fork-session and --session-id', () => {
+  it('does not take a writer lease on the fork source', () => {
+    const command = 'claude --resume sess-1 --fork-session --session-id sess-2'
+    expect(resumesOwned(command, ownedSession('claude', 'sess-1'))).toBe(false)
+    expect(resumesOwned(command, ownedSession('claude', 'sess-2'))).toBe(true)
+  })
+
   it('treats --fork-session without --session-id as a new conversation', () => {
     expect(targets('claude --resume sess-1 --fork-session')).toEqual([])
     expect(targets('claude --continue --fork-session')).toEqual([])

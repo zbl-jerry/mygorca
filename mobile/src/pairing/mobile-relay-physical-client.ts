@@ -1,3 +1,4 @@
+import { requirePrivateRelayRoute } from '../transport/self-hosted-endpoint'
 import type { PairingRelay } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { connectRelayRpcClient } from '../../../src/shared/remote-runtime/relay/client/relay-rpc-client'
 import { relayConnectWebSocketUrl } from '../../../src/shared/remote-runtime/relay/client/relay-connect-url'
@@ -25,6 +26,7 @@ export function connectMobileRelayForPairing(args: {
   requestTimeoutMs?: number
   onLog?: ConnectionLogSink
 }): PairingCandidateClient {
+  requirePrivateRelayRoute(args.relay)
   const log = createPairingRelayLogger(args.onLog)
   const cellHost = redactSocketEndpoint(
     relayConnectWebSocketUrl(args.relay.cellUrl, args.relay.relayHostId)

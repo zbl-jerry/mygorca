@@ -42,11 +42,16 @@ export function createReposApi(): NonNullable<Partial<PreloadApi>['repos']> {
     reorderForHost: async () => {
       throw new Error('Host-scoped project reordering is unavailable in paired web clients.')
     },
-    update: async ({ repoId, updates }) => {
-      const owned = await callRuntimeResultWithOwner<{ repo: Repo }>('repo.update', {
-        repo: repoId,
-        updates
-      })
+    update: async ({ repoId, updates, hostId }) => {
+      const owned = await callRuntimeResultWithOwner<{ repo: Repo }>(
+        'repo.update',
+        {
+          repo: repoId,
+          updates
+        },
+        undefined,
+        hostId
+      )
       return withRuntimeRepoOwner(owned.result.repo, owned.hostId)
     },
     pickFolder: () => Promise.resolve(null),
@@ -77,25 +82,37 @@ export function createReposApi(): NonNullable<Partial<PreloadApi>['repos']> {
     getDefaultCreateProjectParent: async () =>
       getRuntimeDefaultCreateProjectParent(requireActiveEnvironment().id, 15_000),
     onCloneProgress: () => noopUnsubscribe,
-    getBaseRefDefault: async ({ repoId }) =>
-      callRuntimeResult('repo.baseRefDefault', { repo: repoId }),
-    searchBaseRefs: async ({ repoId, query, limit }) =>
+    getBaseRefDefault: async ({ repoId, hostId }) =>
+      callRuntimeResult('repo.baseRefDefault', { repo: repoId }, undefined, undefined, hostId),
+    searchBaseRefs: async ({ repoId, query, limit, hostId }) =>
       (
-        await callRuntimeResult<{ refs: string[] }>('repo.searchRefs', {
-          repo: repoId,
-          query,
-          limit
-        })
+        await callRuntimeResult<{ refs: string[] }>(
+          'repo.searchRefs',
+          {
+            repo: repoId,
+            query,
+            limit
+          },
+          undefined,
+          undefined,
+          hostId
+        )
       ).refs,
-    searchBaseRefDetails: async ({ repoId, query, limit }) => {
+    searchBaseRefDetails: async ({ repoId, query, limit, hostId }) => {
       const result = await callRuntimeResult<{
         refs: string[]
         refDetails?: { refName: string; localBranchName: string }[]
-      }>('repo.searchRefs', {
-        repo: repoId,
-        query,
-        limit
-      })
+      }>(
+        'repo.searchRefs',
+        {
+          repo: repoId,
+          query,
+          limit
+        },
+        undefined,
+        undefined,
+        hostId
+      )
       return result.refDetails ?? result.refs.map(legacyBaseRefSearchResult)
     },
     onChanged: () => noopUnsubscribe

@@ -16,7 +16,13 @@ export function mintTokenDevice(
   scope: DeviceScope,
   pairingReach: RuntimePairingReach,
   grants: readonly RuntimeDeviceGrant[],
-  { offerTtlMs, createdByDeviceId, deviceId, accountPhone }: PendingOfferOptions = {}
+  {
+    offerTtlMs,
+    createdByDeviceId,
+    deviceId,
+    accountPhone,
+    runtimeRelayBinding
+  }: PendingOfferOptions = {}
 ): TokenDeviceEntry {
   const validatedGrants = validGrants(grants, scope)
   const pairedAt = Date.now()
@@ -30,7 +36,9 @@ export function mintTokenDevice(
     pairedAt,
     lastSeenAt: 0,
     // Every new offer can be exchanged for a client-held credential; legacy clients ignore this.
-    ticket: true,
+    ...(runtimeRelayBinding
+      ? { relayBinding: runtimeRelayBinding, delegatedBrowser: true as const }
+      : { ticket: true as const }),
     pairingReach,
     ...(validatedGrants ? { grants: validatedGrants } : {}),
     ...(offerTtlMs !== undefined ? { offerExpiresAt: pairedAt + offerTtlMs } : {}),

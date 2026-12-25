@@ -1,6 +1,7 @@
+import { executionHostRequestProxy } from './execution-host-proxy'
 import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
 import type { LookupFunction } from 'node:net'
-import { readNetworkProxySettings } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
+import { readNetworkProxySettings } from './network-proxy-settings-source'
 import { resolveEnvProxyUrlForWebSocket } from '../../shared/network/websocket/env-proxy-websocket-agent'
 import {
   RoutedWebSocketAgent,
@@ -25,6 +26,13 @@ const MAX_CACHED_ORIGINS = 32
  * environment and Orca's setting are explicit choices and stay strict.
  */
 export async function lookupWebSocketRoute(target: URL): Promise<WebSocketRoute | null> {
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    if (['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)) {
+      return null
+    }
+    const proxy = resolveEnvProxyUrlForWebSocket(target, executionHostRequestProxy()(target))
+    return proxy ? { proxy, directFallback: false } : null
+  }
   const httpTarget = new URL(target.href)
   httpTarget.protocol = target.protocol === 'wss:' ? 'https:' : 'http:'
   let resolved: Awaited<ReturnType<typeof resolveConfiguredOrSystemProxyEnv>> | null
@@ -89,7 +97,10 @@ onProxySessionReadinessChanged(() => {
   }
 })
 
-const resolveWebSocketProxy: WebSocketProxyResolver = defaultResolver.resolve
+const resolveWebSocketProxy: WebSocketProxyResolver = (target) =>
+  process.env.ORCA_SELF_HOSTED === '1'
+    ? lookupWebSocketRoute(target)
+    : defaultResolver.resolve(target)
 
 /**
  * Node resolves on libuv's 4-thread pool, which file calls stuck on a hung folder fill for as long

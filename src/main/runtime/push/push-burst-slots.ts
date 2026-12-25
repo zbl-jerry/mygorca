@@ -1,3 +1,4 @@
+import { pushCoverageDigest } from './push-token-digest'
 import {
   isNotificationCooldownActive,
   reserveNotificationCooldown
@@ -32,7 +33,7 @@ export type ExecutionHostPushCoverage = {
   ) => Promise<ReadonlySet<string>>
 }
 
-type SlotDevice = { pushRegistration?: { tokenDigest?: string } }
+type SlotDevice = { pushRegistration?: { tokenDigest?: string; gatewayOrigin?: string } }
 
 /** One push per phone and subject per cooldown, whichever host's push the gateway took first. */
 export class PushBurstSlots {
@@ -67,7 +68,9 @@ export class PushBurstSlots {
     now: number
   ): Promise<string[]> {
     const registered = new Set(
-      devices.flatMap(({ pushRegistration }) => pushRegistration?.tokenDigest ?? [])
+      devices.flatMap(({ pushRegistration }) =>
+        pushRegistration ? (pushCoverageDigest(pushRegistration) ?? []) : []
+      )
     )
     const asked = [...new Set(request.tokenDigests)].filter((digest) => registered.has(digest))
     // Answer before the asker gives up, so one stalled retry doesn't cost the other phones their coverage.

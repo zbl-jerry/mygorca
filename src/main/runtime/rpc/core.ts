@@ -76,6 +76,7 @@ export type DeviceSelfRpcContext = {
 }
 
 export type PairingRpcContext = {
+  retireRelaySelf?: () => boolean
   getEndpoints(params: PairingGetEndpointsParams): Promise<PairingGetEndpointsResult>
   provisionRelay(params: PairingProvisionRelayParams): Promise<DeviceCredentialInstalled>
 }
@@ -92,9 +93,7 @@ export type PairingAdminRpcContext = {
   revokeDevice(deviceId: string): PairingRevokeDeviceResult
 }
 
-export type RpcEnvelopeMeta = {
-  runtimeId: string
-}
+export type RpcEnvelopeMeta = { runtimeId: string }
 
 export type RpcSuccess = {
   id: string
@@ -130,6 +129,7 @@ export type RpcRequest = {
   orchestrationCompatibilityEvidence?: OrchestrationCompatibilityEvidence
   // Untrusted wire evidence; runtime-source-admission validates it.
   expectedRuntimeSource?: unknown
+  expectedRuntimeId?: unknown
   // Phone-supplied runtime target; validate at its point of use.
   executionHost?: unknown
   // Untrusted: the binary channel this stream's frames ride (runtime-binary-channel.ts).

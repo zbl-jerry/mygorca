@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../../shared/workspace/identity/floating-workspace-id'
 import '../../../../../../shared/remote-runtime/protocol/protocol-version'
 import { BROWSER_SCREENCAST_RUNTIME_CAPABILITY } from '../../../../../../shared/browser/runtime/browser-runtime-capabilities'
@@ -82,9 +83,8 @@ export function resolveClientCreationActionPolicy(args: {
   /** The runtime is another person's shared workspace host, reached as a collaborator. */
   sharedWorkspaceHost?: boolean
 }): ClientCreationActionPolicy {
-  const browserStreamingAvailable = args.runtimeStatus?.capabilities?.includes(
-    BROWSER_SCREENCAST_RUNTIME_CAPABILITY
-  )
+  const browserStreamingAvailable =
+    !selfHosted && args.runtimeStatus?.capabilities?.includes(BROWSER_SCREENCAST_RUNTIME_CAPABILITY)
 
   if (args.surface === 'electron') {
     return {
@@ -226,8 +226,9 @@ export function assertRuntimeManagedBrowserCreationAvailable(
   const statuses = readAppRuntimeStatuses()
   const capabilities = hostStatusOf(statuses, runtimeEnvironmentId)?.capabilities
   if (
-    !capabilities?.includes(BROWSER_SCREENCAST_RUNTIME_CAPABILITY) &&
-    !runtimeHostsPagesOnThisDesktop(state, runtimeEnvironmentId, statuses)
+    selfHosted ||
+    (!capabilities?.includes(BROWSER_SCREENCAST_RUNTIME_CAPABILITY) &&
+      !runtimeHostsPagesOnThisDesktop(state, runtimeEnvironmentId, statuses))
   ) {
     throw new Error(getRuntimeBrowserUnavailableMessage())
   }

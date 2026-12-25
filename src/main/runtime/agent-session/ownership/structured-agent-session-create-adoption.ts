@@ -38,6 +38,7 @@ export type StructuredAgentSessionCreateIntentInput = {
   callerKey?: string
   forkFrom?: { sessionId: string; throughItemId: string }
   resumeFrom?: StructuredAgentSessionResumeSource
+  claudeEnvProfileId?: string
   structuredAgentCliSourceEvidence?: StructuredAgentCliSourceEvidence
 }
 

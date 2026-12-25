@@ -31,7 +31,7 @@ function isCanonicalHttpsOrigin(value: string): boolean {
   }
 }
 
-function isCanonicalBase64Key(value: string): boolean {
+export function isCanonicalBase64Key(value: string): boolean {
   if (!/^[A-Za-z0-9+/]{43}=$/.test(value)) {
     return false
   }
@@ -58,8 +58,8 @@ export const PAIRING_RELAY_OFFER_FIELDS = {
   e2eeFraming: lazyZodSchema(() => z.literal(2))
 }
 
-export function createPairingOfferSchema(now: () => number = () => Date.now()) {
-  const relaySchema = z.object({
+export function createPairingRelaySchema(now: () => number = () => Date.now()) {
+  return z.object({
     ...PAIRING_RELAY_OFFER_FIELDS,
     inviteExpiresAt: z
       .number()
@@ -72,7 +72,9 @@ export function createPairingOfferSchema(now: () => number = () => Date.now()) {
         )
       }, 'Expected a future invite expiry no more than 10 minutes away')
   })
-
+}
+export function createPairingOfferSchema(now: () => number = () => Date.now()) {
+  const relaySchema = createPairingRelaySchema(now)
   return z
     .object({
       v: z.literal(PAIRING_OFFER_VERSION),

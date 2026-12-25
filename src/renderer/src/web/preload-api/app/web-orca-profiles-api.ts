@@ -1,3 +1,5 @@
+import { hasMygo } from '../mygo'
+import { mygoAccountApi } from './mygo-account'
 import { DEFAULT_CLOUD_SERVER } from '../../../../../shared/settings/custom-cloud-server'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import {
@@ -84,7 +86,8 @@ export function createWebOrcaProfilesApi(): Partial<PreloadApi> {
         status: 'failed',
         error: '',
         errorCode: 'unconfigured'
-      })
+      }),
+      ...(hasMygo() ? mygoAccountApi() : {})
     }
   }
 }

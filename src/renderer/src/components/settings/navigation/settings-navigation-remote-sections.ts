@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { projectGroupHookOwner } from '../../../../../shared/workspace-setup/hooks/workspace-hook-owner'
 import { getRepositoryGitHooksSearchEntries } from '@/components/settings/repository/hooks/repository-git-hooks-search-entries'
 import { getAdvancedPaneSearchEntries } from '@/components/settings/advanced/advanced-search'
@@ -100,7 +101,7 @@ export function buildRemoteSettingsSections(
       searchEntries: getPrivacyPaneSearchEntries(),
       group: 'security'
     },
-    ...(showDesktopOnlySettings
+    ...(showDesktopOnlySettings || selfHosted
       ? [
           {
             id: 'advanced',
@@ -110,9 +111,25 @@ export function buildRemoteSettingsSections(
               'Low-level compatibility settings for troubleshooting.'
             ),
             icon: Wrench,
-            searchEntries: getAdvancedPaneSearchEntries({
-              includeDeleteAccount: accountSelfDeleteAvailable
-            }),
+            searchEntries: isWebClient
+              ? [
+                  {
+                    title: 'Host proxy',
+                    keywords: ['network', 'http', 'system', 'manual', '代理']
+                  },
+                  {
+                    title: 'Claude Code profiles',
+                    keywords: ['gateway', 'token', 'model', '网关']
+                  },
+                  { title: 'External voice input', keywords: ['shortcut', 'hotkey', '语音'] },
+                  {
+                    title: 'External automation tools',
+                    keywords: ['Ego Lite', 'Cua Driver', '自动化']
+                  }
+                ]
+              : getAdvancedPaneSearchEntries({
+                  includeDeleteAccount: accountSelfDeleteAvailable
+                }),
             group: 'advanced'
           }
         ]

@@ -66,5 +66,7 @@ export function installOrcadHostAdapters(): void {
   setAppEnvironment(createNodeAppEnvironment())
   orcadSecretStore = createOrcadSecretStore()
   setSecretStore(orcadSecretStore)
-  setSpeechServiceFactories(orcadSpeechServiceFactories)
+  setSpeechServiceFactories(
+    process.env.ORCA_SELF_HOSTED === '1' ? null : orcadSpeechServiceFactories
+  )
 }

@@ -1,21 +1,155 @@
+import { hasMygo, invokeMygo } from '../mygo'
 import type { PreloadApi } from '../../../../../preload/api-types'
-import { getBrowserPlatform } from '../web-storage'
+import { structuredPromptWasSettled } from '../../../../../shared/agent-session/view/agent-session-attention'
+import {
+  notificationWasAcknowledged,
+  NotificationAttentionReadFrontiers
+} from '../../../../../shared/notifications/notification-attention-acknowledgement'
+import {
+  getEffectiveNotificationSoundId,
+  type NotificationDispatchRequest,
+  type NotificationDismissResult
+} from '../../../../../shared/notifications/notification-settings-types'
+import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
+import { getDefaultNotificationSettings } from '../../../../../shared/notifications/notification-settings-defaults'
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { getBrowserPlatform, readJson, SETTINGS_STORAGE_KEY } from '../web-storage'
+
+function soundSettings() {
+  return {
+    ...getDefaultNotificationSettings(),
+    ...readJson<Partial<GlobalSettings>>(SETTINGS_STORAGE_KEY, {}).notifications
+  }
+}
+
+type Banner = Pick<
+  NotificationDispatchRequest,
+  'worktreeId' | 'workspaceExecutionHostId' | 'executionHost' | 'paneKey' | 'viewedPrompt'
+> & { origin: NotificationDispatchRequest['structuredOrigin'] }
 
 export function createNotificationsApi(): NonNullable<Partial<PreloadApi>['notifications']> {
+  const banners = new Map<string, Banner>()
+  const frontiers = new NotificationAttentionReadFrontiers()
+  const retire = async (op: string, matches: (banner: Banner, id: string) => boolean) => {
+    const entries = [...banners].filter(([id, banner]) => matches(banner, id))
+    if (!entries.length) {
+      return { dismissed: 0 }
+    }
+    const result = await invokeMygo<NotificationDismissResult>(
+      op,
+      JSON.stringify(entries.map(([id]) => id))
+    )
+    for (const [id, banner] of entries) {
+      if (banners.get(id) === banner) {
+        banners.delete(id)
+      }
+    }
+    return result
+  }
   return {
     getDesktopAwayState: async () => undefined,
-    dispatch: () => Promise.resolve({ delivered: false, reason: 'not-supported' }),
-    acknowledgeAttention: () => Promise.resolve({ dismissed: 0 }),
-    dismiss: () => Promise.resolve({ dismissed: 0 }),
-    // The browser client relays nothing to phones, so there is nothing to settle.
-    settleStructuredPrompts: () => Promise.resolve(),
-    structuredChatClosed: () => Promise.resolve(),
-    openSystemSettings: () => Promise.resolve(),
+    dispatch: async (args) => {
+      if (!hasMygo()) {
+        return { delivered: false, reason: 'not-supported' }
+      }
+      const {
+        worktreeId,
+        workspaceExecutionHostId,
+        executionHost,
+        paneKey,
+        viewedPrompt,
+        structuredOrigin: origin
+      } = args
+      const banner = {
+        worktreeId,
+        workspaceExecutionHostId,
+        executionHost,
+        paneKey,
+        viewedPrompt,
+        origin
+      }
+      if (frontiers.covers(banner)) {
+        return { delivered: false, reason: 'already-read' }
+      }
+      const id = args.notificationId || createNonSecureContextUuid()
+      if (!banners.has(id) && banners.size >= 256) {
+        const oldest = banners.keys().next().value
+        await retire('notify.dismiss', (_, key) => key === oldest)
+      }
+      const silent = getEffectiveNotificationSoundId(soundSettings()) !== 'system'
+      banners.set(id, banner)
+      try {
+        await invokeMygo(
+          'notify',
+          JSON.stringify({
+            id,
+            body: args.worktreeLabel ?? args.terminalTitle ?? 'Workspace activity',
+            silent
+          })
+        )
+        return { delivered: true }
+      } catch (error) {
+        if (banners.get(id) === banner) {
+          banners.delete(id)
+        }
+        throw error
+      }
+    },
+    acknowledgeAttention: (ack, host) => {
+      frontiers.accept(ack, host)
+      return retire(
+        'notify.ack',
+        (banner) => !banner.viewedPrompt && notificationWasAcknowledged(banner, ack, host)
+      )
+    },
+    dismiss: (ids, paneKeys = [], reads = []) => {
+      for (const read of reads) {
+        frontiers.accept({ reads: [read] }, read.executionHost)
+      }
+      return retire('notify.dismiss', (banner, id) =>
+        banner.origin
+          ? reads.some(
+              (read) =>
+                (!banner.viewedPrompt || read.intent === 'explicit') &&
+                notificationWasAcknowledged(banner, { reads: [read] }, read.executionHost)
+            )
+          : ids.includes(id) || (!!banner.paneKey && paneKeys.includes(banner.paneKey))
+      )
+    },
+    settleStructuredPrompts: async (scope, sessionId, executionHost, journalCursor) => {
+      await retire('notify.dismiss', (banner) =>
+        structuredPromptWasSettled(banner.origin, banner.executionHost, {
+          scope,
+          sessionId,
+          executionHost,
+          journalCursor,
+          pendingPromptIds: []
+        })
+      )
+    },
+    structuredChatClosed: async (paneKey) => {
+      await retire(
+        'notify.dismiss',
+        (banner) => banner.viewedPrompt === true && banner.paneKey === paneKey
+      )
+    },
+    openSystemSettings: () => invokeMygo('notify.settings'),
     getPermissionStatus: () =>
-      Promise.resolve({ supported: false, platform: getBrowserPlatform(), requested: false }),
+      Promise.resolve({ supported: hasMygo(), platform: getBrowserPlatform(), requested: false }),
     probeDelivery: () => Promise.resolve({ state: 'unsupported' as const, authoritative: false }),
-    playSound: () => Promise.resolve({ played: false, reason: 'missing-path' }),
-    // The browser client's host never shows a native banner, so nothing asks it to play a sound.
+    playSound: (options) => {
+      const settings = soundSettings()
+      return invokeMygo(
+        'notify.sound',
+        JSON.stringify({
+          id: getEffectiveNotificationSoundId(settings),
+          path: settings.customSoundPath,
+          volume: options?.volume ?? settings.customSoundVolume,
+          force: options?.force
+        })
+      )
+    },
+    // MyGo has no main-process owner notices; the dispatch caller plays the chosen sound.
     onPlayRequested: () => () => {}
   }
 }

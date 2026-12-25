@@ -1,3 +1,4 @@
+import { requirePrivateRelayRoute } from '../transport/self-hosted-endpoint'
 import {
   PairingOfferSchema,
   type PairingOffer
@@ -73,5 +74,9 @@ export function parsePairingCode(input: string): PairingOffer | null {
 function decodePairingBase64(base64url: string): PairingOffer {
   // Restore desktop-stripped QR padding for runtimes that reject unpadded atob input.
   const json = atob(normalizePairingBase64(base64url))
-  return PairingOfferSchema.parse(JSON.parse(json))
+  const offer = PairingOfferSchema.parse(JSON.parse(json))
+  if (offer.relay) {
+    requirePrivateRelayRoute(offer.relay)
+  }
+  return offer
 }

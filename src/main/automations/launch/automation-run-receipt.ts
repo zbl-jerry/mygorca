@@ -29,6 +29,7 @@ export function readAutomationRunReceipt(
   run: Pick<AutomationRun, 'id' | 'createdAt'>
 ): AutomationRunReceipt | null {
   const callerKey = rpcCallerOperationKey(AUTOMATION_AGENT_CALLER)
+  let unprompted: AutomationRunReceipt | null = null
   for (const purpose of ['fresh-launch'] as const) {
     const row = store.getOperationRow(callerKey, automationRunOperationId(run, purpose))
     if (!row) {
@@ -42,13 +43,18 @@ export function readAutomationRunReceipt(
       return null
     }
     if (launch.outcome.kind === 'structured') {
-      return {
+      const receipt: AutomationRunReceipt = {
         kind: 'chat',
         sessionId: launch.outcome.sessionId,
         workspaceId: launch.worktreeId,
         messageId: launch.prompt?.outcome === 'journaled' ? launch.prompt.messageId : null,
         accepted: launch.prompt?.outcome === 'journaled'
       }
+      if (launch.prompt) {
+        return receipt
+      }
+      unprompted = receipt
+      continue
     }
     if (launch.outcome.kind === 'terminal') {
       return {
@@ -61,8 +67,11 @@ export function readAutomationRunReceipt(
   }
   const messageId = automationRunOperationId(run, 'reuse-send')
   const send = store.getOperationRow(callerKey, messageId)
-  if (send?.outcome.status !== 'succeeded') {
-    return null
+  if (
+    send?.outcome.status !== 'succeeded' ||
+    (unprompted && unprompted.sessionId !== send.outcome.sessionId)
+  ) {
+    return unprompted
   }
   const conversation = store.getConversation(send.outcome.sessionId)
   return conversation

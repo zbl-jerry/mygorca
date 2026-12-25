@@ -86,6 +86,7 @@ export type DeviceEntry = {
 }
 
 export type PendingOfferOptions = {
+  runtimeRelayBinding?: RelayDeviceBinding
   // Desktop UI only; absent keeps headless offers valid until scanned.
   offerTtlMs?: number
   createdByDeviceId?: string

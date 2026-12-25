@@ -1,3 +1,5 @@
+import { selfHosted } from '../distribution'
+import { privateAlertDescription } from '../notifications/delivery-policy/private-alert-description'
 import { ScrollView, Text, View } from 'react-native'
 import { MessageSquare } from 'lucide-react-native'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -68,10 +70,12 @@ export function MobileOnboardingPage({
                 'onboarding.onboardingPage.sessionViewLine',
                 'You can change this any time in Settings → Chat.'
               )
-            : t(
-                'onboarding.onboardingPage.notificationsLine',
-                'Orca’s push service tells this phone when an agent finishes or needs you while your computer is idle.'
-              )}
+            : selfHosted
+              ? privateAlertDescription(t)
+              : t(
+                  'onboarding.onboardingPage.notificationsLine',
+                  'Orca’s push service tells this phone when an agent finishes or needs you while your computer is idle.'
+                )}
         </Text>
       </View>
 

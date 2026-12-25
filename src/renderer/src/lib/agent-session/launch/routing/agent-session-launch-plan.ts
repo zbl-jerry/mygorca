@@ -83,6 +83,7 @@ export type AgentSessionStructuredFeasibilityRequest = AgentLaunchRouteArgs & {
 }
 
 export type AgentSessionLaunchTarget = {
+  claudeEnvProfileId?: string
   surfaceAddress?: StructuredLaunchSurfaceAddress
   /** Overrides the verdict's workspace when it was created after planning. */
   worktreeId?: string
@@ -142,6 +143,7 @@ function beginStructuredPlanLaunch(
       verdict.agent,
       {
         ...structuredLaunchOptions(verdict),
+        ...(target?.claudeEnvProfileId ? { claudeEnvProfileId: target.claudeEnvProfileId } : {}),
         ...(target?.surfaceAddress ? { surfaceAddress: target.surfaceAddress } : {}),
         ...(executionHostId ? { executionHostId } : {}),
         ...(target?.seedOptions ? { hostSeedOptions: target.seedOptions } : {})

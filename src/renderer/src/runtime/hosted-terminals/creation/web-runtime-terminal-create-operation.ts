@@ -23,7 +23,6 @@ import {
 } from '../placement/web-session-terminal-placement'
 import {
   captureRuntimeEnvironmentCall,
-  captureWebSessionIntentOwner,
   isWebRuntimeSessionActive,
   matchesWebSessionIntentOwner
 } from '../../web-session-tabs-sync/identity/web-runtime-session-environment'
@@ -49,7 +48,11 @@ import {
   releaseTerminalCreateSelection,
   settleWebRuntimeTerminalPlacement
 } from '../placement/web-runtime-terminal-placement-settlement'
-import { buildPlainCreateTerminalParams } from './web-runtime-plain-terminal-create-params'
+import {
+  terminalCreateOwner,
+  createPlainTerminal,
+  staleProfile
+} from './web-runtime-plain-terminal-create-params'
 import {
   createAgentSessionTrustWorktreeOptions,
   agentSessionCreateRequest
@@ -70,7 +73,10 @@ export async function createWebRuntimeSessionTerminalResult(
       }
     }
   }
-  const intentOwner = captureWebSessionIntentOwner(environmentId)
+  const intentOwner = terminalCreateOwner(environmentId, args)
+  if (!intentOwner) {
+    return { outcome: { status: 'failed', message: staleProfile } }
+  }
   const callEnvironment = captureRuntimeEnvironmentCall(environmentId, intentOwner.pairingRevision)
 
   let workspaceSelectionRollback: WebRuntimeSessionWorkspaceSelectionRollback | null = null
@@ -217,11 +223,7 @@ export async function createWebRuntimeSessionTerminalResult(
         })
       }
     } else {
-      const response = await callEnvironment({
-        method: 'session.tabs.createTerminal',
-        params: await buildPlainCreateTerminalParams(environmentId, args),
-        timeoutMs: 15_000
-      })
+      const response = await createPlainTerminal(environmentId, args, callEnvironment)
       const created = unwrapRuntimeRpcResult(
         response as RuntimeRpcResponse<RuntimeMobileSessionCreateTerminalResult>
       )

@@ -1,3 +1,4 @@
+import { trackMygoSocket } from '../../../orcad/mygo-device'
 import { randomBytes } from 'node:crypto'
 import type { WebSocket } from 'ws'
 import type { DeviceEntry } from '../server/pairing/device-entry'
@@ -232,6 +233,9 @@ export class MobileSocketWiring {
             readyChannel.capabilitySource.replace(next)
           },
           transport: metadata
+        }
+        if (trackMygoSocket(socket, this.options.deviceRegistry) === false) {
+          return
         }
         this.authenticatedSockets.set(ws, socket)
         transport.setClientId(ws, device.deviceId)

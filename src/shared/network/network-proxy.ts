@@ -1,4 +1,5 @@
 export type NetworkProxySettings = {
+  hostProxyMode?: 'system' | 'manual' | 'disabled'
   httpProxyUrl?: string | null
   httpProxyBypassRules?: string | null
 }
@@ -21,8 +22,8 @@ function proxyUrlFailure(code: ProxyUrlFailureCode): ProxyUrlValidationResult {
   return { ok: false, value: '', message: PROXY_URL_FAILURE_COPY[code], code }
 }
 
-const PROXY_URL_MAX_LENGTH = 2048
-const PROXY_BYPASS_RULES_MAX_LENGTH = 4096
+export const PROXY_URL_MAX_LENGTH = 2048
+export const PROXY_BYPASS_RULES_MAX_LENGTH = 4096
 const PROXY_PROTOCOLS = new Set(['http:', 'https:', 'socks:', 'socks4:', 'socks5:'])
 const URL_SCHEME_RE = /^([a-z][a-z0-9+.-]*):(\/?)/i
 export const PROXY_ENV_KEYS = [

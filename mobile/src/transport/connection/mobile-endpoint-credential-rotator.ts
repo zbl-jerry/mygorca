@@ -1,3 +1,5 @@
+import { selfHosted } from '../../distribution'
+import { createRelayRecoveryLog } from '../../diagnostics/connection/mobile-relay-recovery-log'
 import {
   mobileRelayCredentialNeedsRotation,
   rotateMobileRelayCredential
@@ -16,7 +18,7 @@ export class MobileEndpointCredentialRotator {
       logical: StableLogicalRpcClient
       dependencies: Pick<
         MobileEndpointSupervisorDependencies,
-        'now' | 'writeBundle' | 'randomBytes'
+        'now' | 'writeBundle' | 'randomBytes' | 'onLog'
       >
       isStopped: () => boolean
       bundle: () => MobileRelayCredentialBundle | null
@@ -57,10 +59,17 @@ export class MobileEndpointCredentialRotator {
       })
       args.adoptBundle(result.bundle)
       // Why: a scheduled rotation can finish after the old credential enters the rejection gate.
-      credentialRefreshed = true
+      credentialRefreshed = !selfHosted
       await args.adoptRelay(result.relay)
+      credentialRefreshed = true
     } catch {
-      // Retain pending material for direct reconciliation before generating another install key.
+      if (selfHosted && !args.isStopped()) {
+        createRelayRecoveryLog(args.dependencies.now, args.dependencies.onLog)(
+          'credential rotation could not be confirmed',
+          undefined,
+          { level: 'warn' }
+        )
+      }
     } finally {
       if (credentialRefreshed) {
         args.completeCredentialRefresh()

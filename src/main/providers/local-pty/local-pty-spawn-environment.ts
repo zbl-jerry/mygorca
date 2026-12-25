@@ -1,3 +1,4 @@
+import { PROXY_ENVIRONMENT_KEYS } from '../../../shared/network/network-proxy'
 import { mergeGitConfigEnvProtocol } from '../../../shared/git/commands/git-credential-prompt-env'
 import { createWindowsAppPathSnapshot } from '../../pty/environment/windows-app-path'
 import { restoreManagedDataAccountEnvironment } from '../../../shared/agent-launch/environment/managed-data-account-environment'
@@ -59,6 +60,11 @@ export function buildInheritedLocalPtyEnvironment(
   envToDelete: readonly string[] = []
 ): Record<string, string> {
   const inheritedEnv = stripInheritedBuildModeEnv(process.env)
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    for (const key of PROXY_ENVIRONMENT_KEYS) {
+      delete inheritedEnv[key]
+    }
+  }
   restoreManagedDataAccountEnvironment(inheritedEnv)
   removeChromiumCrashpadPipeName(inheritedEnv)
   const spawnEnv: Record<string, string> = {

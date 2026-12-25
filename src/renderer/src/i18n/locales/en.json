@@ -2756,6 +2756,11 @@
       "searchSelfHosted": "Self-hosted",
       "pushUrl": "Push gateway URL (optional)",
       "pushUrlPlaceholder": "https://push.example.com",
+      "environmentOwned": "The sign-in server and relay are set by environment variables.",
+      "environmentInvalid": "Check the server URLs and client ID in the environment variables, then restart the app.",
+      "relayBlocked": "Your team has disabled Relay.",
+      "signInDetail": "Sign in to your server to connect your phone through your relay.",
+      "privatePushHint": "Leave blank to disable push unless the host sets a push gateway. The gateway must match the mobile app’s Firebase project.",
       "pushUrlHint": "Leave blank to use Orca's push gateway. Must match the Firebase project bundled in your mobile app.",
       "pushSuccess": "Push gateway: connected",
       "pushFailure": "Push gateway: connection failed"
@@ -19135,6 +19140,9 @@
           "relay-note": "Pairing still works over Orca Relay — allowing this only adds the faster local connection."
         },
         "MobileRelayMintFailureNotice": {
+          "customCertificate": "Couldn’t verify the Relay server’s certificate.",
+          "customRateLimited": "Wait a minute and retry.",
+          "customSettings": "Check your Relay server settings and sign-in status.",
           "retryingTitle": "Retrying Orca Relay…",
           "unavailableTitle": "Orca Relay isn’t available on this desktop.",
           "title": "Couldn’t create a Relay pairing code.",

@@ -28,7 +28,10 @@ import {
   agentTabLaunchStore,
   resolveAgentLaunchExecutionContext
 } from '@/lib/agent-session/launch/new-tab/launch-agent-execution-context'
-import { launchStructuredAgentFromNewTab } from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-structured-route'
+import {
+  launchStructuredAgentFromNewTab,
+  supportsClaudeProfileRoute
+} from '@/lib/agent-session/launch/new-tab/launch-agent-in-new-tab-structured-route'
 import '@/lib/agent-session/launch/routing/agent-launch-route-input'
 import { workspaceKindForWorktreeId } from '../../../../../../shared/agent-launch/contracts/workspace-launch-kind'
 import { launchOnceHostAnswered, routeNewTabLaunch } from './launch-agent-in-new-tab-host-agents'
@@ -114,10 +117,15 @@ function openAgentInNewTab(
     )
   }
   const { plan } = route
+  if (args.claudeEnvProfileId && !supportsClaudeProfileRoute(args, plan)) {
+    const reason = 'This host cannot start a Claude chat with the selected profile.'
+    return refuseAgentTabLaunch(args, reason, () => toast.error(reason), notifyFailure)
+  }
   if (plan?.route === 'structured-native-chat') {
     const structured = launchStructuredAgentFromNewTab({
       plan,
       worktreeId,
+      ...(args.claudeEnvProfileId ? { claudeEnvProfileId: args.claudeEnvProfileId } : {}),
       ...(args.focusIntent ? { focusIntent: args.focusIntent } : {}),
       ...(groupId ? { groupId } : {}),
       ...(beforeSurfaceOpen ? { beforeSurfaceOpen } : {}),

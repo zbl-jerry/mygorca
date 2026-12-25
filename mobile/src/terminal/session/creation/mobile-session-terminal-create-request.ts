@@ -5,6 +5,7 @@ import type { MobileNewTabAgentOption } from '../../../session/agent-launch/mobi
 import { sessionTabCreateTerminal } from '../../../session/tabs/mobile-session-tab-write-operations'
 
 export type MobileSessionTerminalCreateOptions = NewTabAgentLaunchOptions & {
+  claudeEnvProfileId?: string
   errorToast?: string
   sourceChatFork?: { sessionId: string; agent: string }
   /** One of desktop's Windows shell entries; only sent to hosts that take a shell pick. */

@@ -5,8 +5,8 @@ import { posix, resolve, win32 } from 'node:path'
 import type { RequestPermissionRequest } from '../generated/acp-protocol.generated'
 import { tokenizeSimpleCommand } from './acp-simple-command-tokenizer'
 
-const BARE_ORCA_LAUNCHER_POSIX = /^orca(?:-dev|-ide)?$/
-const BARE_ORCA_LAUNCHER_WIN32 = /^orca(?:-dev|-ide)?(?:\.exe)?$/i
+const BARE_ORCA_LAUNCHER_POSIX = /^(?:mygorca|orca)(?:-dev|-ide)?$/
+const BARE_ORCA_LAUNCHER_WIN32 = /^(?:mygorca|orca)(?:-dev|-ide)?(?:\.exe)?$/i
 
 const COMMAND_INPUT_KEYS = ['CommandLine', 'command_line', 'commandLine', 'command'] as const
 const CWD_INPUT_KEYS = ['Cwd', 'WorkingDirectory', 'working_dir', 'workingDir', 'cwd'] as const

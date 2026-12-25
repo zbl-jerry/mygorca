@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setNetworkProxySettingsSource } from '../browser/network/execution-routes/browser-network-proxy-settings-source'
+import { setNetworkProxySettingsSource } from './network-proxy-settings-source'
 import { setDefaultProxySessionResolver } from './electron-default-proxy-session'
 import { notifyProxySessionReadinessChanged } from './proxy-session-readiness-listeners'
 import {

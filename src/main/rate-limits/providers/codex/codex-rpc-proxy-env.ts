@@ -1,3 +1,5 @@
+import { applyHostProxy } from '../../../network/execution-host-proxy'
+import { readNetworkProxySettings } from '../../../network/network-proxy-settings-source'
 import { resolve } from 'node:path'
 import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
 import {
@@ -145,6 +147,11 @@ export async function resolveCodexHostProxyPlan(
   signal: AbortSignal | undefined,
   now = Date.now()
 ): Promise<CodexHostProxyPlan> {
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    const env = { ...baseEnv }
+    applyHostProxy(env, readNetworkProxySettings() ?? settings)
+    return { attempts: [{ env, routeKey: null, isDirect: !env.HTTPS_PROXY }] }
+  }
   if (settings?.httpProxyUrl?.trim()) {
     return {
       attempts: [

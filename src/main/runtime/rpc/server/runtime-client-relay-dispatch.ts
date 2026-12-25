@@ -1,3 +1,7 @@
+import {
+  isBoundRuntimeRelayDevice,
+  RUNTIME_RELAY_CAPABILITY
+} from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
 import { readTerminalStreamFrameId } from '../../../../shared/terminal/stream/terminal-stream-protocol'
 import { RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY } from '../../../../shared/remote-runtime/relay/mobile-desktop-relay-contract'
 import type { MobileDesktopRelay } from '../../mobile-desktop-relay/mobile-desktop-relay'
@@ -125,10 +129,13 @@ function forwardRelayedCall(
 /** Per-connection, on status.get: only an encrypted, directly paired desktop/web socket on a
  *  desktop that relays learns it may name a WSL host. Older clients never look for it. */
 export function runtimeClientRelayCapabilities(
-  device: Pick<DeviceEntry, 'scope' | 'parentDeviceId'>,
+  device: DeviceEntry,
   socket: AuthenticatedMobileSocket | undefined,
   relay: MobileDesktopRelay | null
 ): readonly string[] {
+  if (socket?.transport.transport === 'relay' && isBoundRuntimeRelayDevice(device)) {
+    return [RUNTIME_RELAY_CAPABILITY]
+  }
   return device.scope === 'runtime' && device.parentDeviceId === undefined && socket && relay
     ? [RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY]
     : []

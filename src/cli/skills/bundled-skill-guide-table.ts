@@ -1,3 +1,4 @@
+import { bundledSkillAvailable } from '../../shared/self-hosted/feature-policy'
 import { RuntimeClientError } from '../runtime/connection/types'
 
 export type BundledSkillGuideReference = {
@@ -22,7 +23,7 @@ function canonicalGuides(guides: readonly BundledSkillGuide[]): BundledSkillGuid
 /** Defer the large guide table so unrelated commands avoid its startup cost. */
 export async function loadCanonicalGuides(): Promise<BundledSkillGuide[]> {
   const { BUNDLED_SKILL_GUIDES } = await import('./bundled-skill-guides.js')
-  return canonicalGuides(BUNDLED_SKILL_GUIDES)
+  return canonicalGuides(BUNDLED_SKILL_GUIDES.filter(bundledSkillAvailable))
 }
 
 export function requireTopic(

@@ -1,3 +1,4 @@
+import { selfHosted } from '../../distribution'
 import { Platform, View } from 'react-native'
 import { CircleAlert, WifiOff } from 'lucide-react-native'
 import { MobileStateView } from '../../components/feedback/MobileStateView'
@@ -78,8 +79,10 @@ export function PageRouteUnavailableScreen({
                   'This screen needs a newer Orca.'
                 )
           }
-          action={{ label: update.label, onPress: () => openExternalLink(update.url) }}
-          secondaryAction={back}
+          action={
+            selfHosted ? back : { label: update.label, onPress: () => openExternalLink(update.url) }
+          }
+          secondaryAction={selfHosted ? undefined : back}
         />
       )}
     </View>

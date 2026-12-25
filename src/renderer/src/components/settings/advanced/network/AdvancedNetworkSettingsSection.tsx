@@ -1,3 +1,5 @@
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { WebHostProxySettings } from './WebHostProxySettings'
 import type React from 'react'
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
@@ -152,6 +154,29 @@ export function AdvancedNetworkSettingsSection({
   settings,
   updateSettings
 }: AdvancedNetworkSettingsSectionProps): React.JSX.Element {
+  if (isWebClientLocation()) {
+    const environmentId = settings.activeRuntimeEnvironmentId ?? null
+    return (
+      <SearchableSetting
+        title="Network"
+        description="Host proxy settings"
+        keywords={getAdvancedNetworkSearchEntries()[0]?.keywords}
+        className="space-y-3 py-3"
+      >
+        <WebHostProxySettings key={environmentId} environmentId={environmentId} />
+        <div id={NODE_DIST_MIRROR_SETTINGS_TARGET_ID}>
+          <NodeDistMirrorSettingField
+            value={settings.nodeDistMirrorUrl}
+            onCommit={(nodeDistMirrorUrl) => updateSettings({ nodeDistMirrorUrl })}
+          />
+        </div>
+      </SearchableSetting>
+    )
+  }
+  return <DesktopNetworkSettings settings={settings} updateSettings={updateSettings} />
+}
+
+function DesktopNetworkSettings({ settings, updateSettings }: AdvancedNetworkSettingsSectionProps) {
   const t = useTranslate()
   const searchQuery = useAppStoreKey('settingsSearchQuery')
   const [proxyConfigOpen, setProxyConfigOpen] = useState(false)

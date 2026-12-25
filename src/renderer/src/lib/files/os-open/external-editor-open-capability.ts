@@ -1,7 +1,25 @@
+import { hasMygo, isMygoLocalEndpoint } from '@/web/preload-api/mygo'
+import { getActiveWebEnvironmentOrNull } from '@/web/runtime/client/web-active-environment-ref'
 import { isRemoteSshEditorCommand } from '../../../../../shared/editor/launch/remote-ssh-editor-launcher'
 import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
 import { getWindowsPathAccess } from './windows-path-access'
 import type { WorkspaceEditorSshHost } from '../../../components/file-actions/workspace-editor-ssh-target'
+
+export function isMygoEditorOwner(owner: string): boolean {
+  if (!hasMygo()) {
+    return false
+  }
+  if (owner === 'local') {
+    return true
+  }
+  const primary = getActiveWebEnvironmentOrNull('loaded')
+  return (
+    !!primary?.id &&
+    owner === toRuntimeExecutionHostId(primary.id) &&
+    primary.endpoints.length === 1 &&
+    isMygoLocalEndpoint(primary.endpoints[0].endpoint)
+  )
+}
 
 export type ExternalEditorOpenCapability =
   | {
@@ -25,6 +43,12 @@ export function getExternalEditorOpenCapability(context: {
   const runtimeEnvironmentId = context.runtimeEnvironmentId?.trim()
   if (context.ownerUnresolved) {
     return { allowed: false, reason: 'remote-runtime' }
+  }
+  if (hasMygo()) {
+    const owner = runtimeEnvironmentId ? toRuntimeExecutionHostId(runtimeEnvironmentId) : 'local'
+    return !context.connectionId && !context.runtimeSshHost && isMygoEditorOwner(owner)
+      ? { allowed: true, remote: false }
+      : { allowed: false, reason: 'remote-runtime' }
   }
   if (runtimeEnvironmentId) {
     // Why: a WSL host's files open from Windows; main sends VS Code and Cursor `--remote wsl+`.

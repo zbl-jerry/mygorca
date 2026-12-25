@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import type { E2EEKeypair } from '../../rpc/server/pairing/e2ee-keypair'
 import { cancelUnreadResponseBody } from '../../../lib/unread-response-body'
+import { isSelfHostedEndpoint } from '../../../../shared/network/cloud-service-url'
 import { parseRetryAfterHeaderMs } from '../../../../shared/network/retry-after-header'
 import {
   RelayAssignAbortedError,
@@ -169,7 +170,11 @@ type RelayAssignmentRequest = {
 export async function requestRelayAssignment(
   input: RelayAssignmentRequest
 ): Promise<RelayAssignment> {
-  if (!isAllowedRelayOrigin(input.directorUrl)) {
+  const selfHosted = process.env.ORCA_SELF_HOSTED === '1'
+  if (
+    !isAllowedRelayOrigin(input.directorUrl) ||
+    (selfHosted && !isSelfHostedEndpoint(input.directorUrl))
+  ) {
     throw new RelayHttpError('assignment', 400)
   }
   const gate = input.assignRateGate ?? sharedRelayAssignRateGate
@@ -183,8 +188,9 @@ export async function requestRelayAssignment(
     }
     throw error
   }
-  return await sendRelayAssignment(input, (retryAfterMs) =>
-    gate.noteRetryAfter(rateKey, retryAfterMs)
+  return await sendRelayAssignment(
+    selfHosted ? { ...input, fallbackOrigin: undefined } : input,
+    (retryAfterMs) => gate.noteRetryAfter(rateKey, retryAfterMs)
   )
 }
 
@@ -274,6 +280,13 @@ async function sendRelayAssignment(
     authOrigin: rawAuthOrigin,
     ...assignment
   } = parsed.data
+  // Self-hosting authorizes one HTTPS origin, including during control failover and renewal.
+  if (process.env.ORCA_SELF_HOSTED === '1') {
+    if (assignment.cellUrl !== input.directorUrl) {
+      throw new RelayHttpError('assignment', 502)
+    }
+    return assignment
+  }
   const alternateCellUrls = relayAlternateCellUrls(rawAlternateCellUrls, assignment.cellUrl)
   const authOrigin = relayAuthOrigin(
     rawAuthOrigin,

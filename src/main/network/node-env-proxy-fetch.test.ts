@@ -88,6 +88,24 @@ describe('fetchWithNodeEnvProxy', () => {
     }
   })
 
+  it('rechecks dynamic routing when a direct hop without proxy variables redirects', async () => {
+    const origin = createHttpServer((req, res) => {
+      if (req.url === '/') {
+        res.writeHead(302, { location: '/next' }).end()
+      } else {
+        res.end('unexpected direct request')
+      }
+    })
+    const port = await listen(origin, cleanups)
+    const request = proxyFetch(`http://127.0.0.1:${port}`, {}, (target) => {
+      if (target.pathname === '/next') {
+        throw new Error('Proxy unavailable')
+      }
+      return {}
+    })
+    await expect(request).rejects.toThrow('Proxy unavailable')
+  })
+
   it('fences a pending POST but lets a submitted rotation follow its redirect', async () => {
     let active = true
     const proxy = await startProxy(cleanups, {

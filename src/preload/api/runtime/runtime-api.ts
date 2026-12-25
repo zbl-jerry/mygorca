@@ -1,3 +1,4 @@
+import type { ExecutionHostId } from '../../../shared/execution-host/execution-host'
 import type { RelayedWslHostMachine } from '../../../shared/remote-runtime/relay/relayed-wsl-host-view'
 import type {
   RendererStatusPublication,
@@ -45,13 +46,14 @@ export type RuntimeApi = {
     ) => Promise<RuntimeSyncWindowGraphResult>
     getStatus: () => Promise<RuntimeStatus>
     call: (args: {
+      executionHost?: ExecutionHostId
       method: string
       params?: unknown
       /** An orchestration mutation's contract and idempotency key, as the CLI sends them. */
       orchestration?: { contractVersion: number; requestId: string }
     }) => Promise<RuntimeRpcResponse<unknown>>
     subscribe: (
-      args: { method: string; params?: unknown },
+      args: { method: string; params?: unknown; executionHost?: ExecutionHostId },
       callback: (response: RuntimeRpcResponse<unknown>) => void
     ) => Promise<RuntimeEnvironmentSubscriptionHandle>
     getTerminalFitOverrides: () => Promise<

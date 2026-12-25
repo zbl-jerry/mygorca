@@ -56,7 +56,8 @@ export function createAppUpdateChecker(deps: AppUpdateCheckerDeps) {
       deps.source &&
       latest &&
       deps.installedVersion &&
-      isNewerReleaseVersion(latest.version, deps.installedVersion)
+      (deps.source.isAvailable?.(latest, deps.installedVersion) ??
+        isNewerReleaseVersion(latest.version, deps.installedVersion))
         ? latest
         : null
     return {

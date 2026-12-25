@@ -24,16 +24,12 @@ import {
   type MobileSessionTerminalCreateOptions
 } from './mobile-session-terminal-create-request'
 import { isAgentSessionHandleProvider } from '../../../../../src/shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import { createMobileStructuredAgentSession } from '../../../session/native-chat/agent-session/mobile-structured-agent-session-launch'
+import { launchMobileNewTabChat } from './launch-mobile-new-tab-chat'
 import {
   launchesThroughHost,
   launchNewTabAgentThroughHost
 } from '../../../session/agent-launch/new-tab-agent-host-launch'
-import {
-  launchedSelection,
-  withLaunchReply,
-  withoutUnansweredLaunch
-} from '../../../session/tabs/pending-session-selection'
+import { withoutUnansweredLaunch } from '../../../session/tabs/pending-session-selection'
 import { clearPendingTerminalSelection } from '../streaming/mobile-terminal-stream-subscribe'
 import { releaseTerminalCreateLock } from './terminal-create-lock'
 import { hostViewModeForNewAgentTab } from '../../../storage/session-view-preferences'
@@ -73,6 +69,7 @@ export function useMobileSessionTerminalCreateActions(scope: MobileSessionAttach
     options?: MobileSessionTerminalCreateOptions,
     nativeChatDefault?: boolean
   ): Promise<CreateOutcome | undefined> {
+    const profileId = options?.claudeEnvProfileId
     const sourceFork = options?.sourceChatFork
     const sourceOutcome = (value: CreateOutcome): CreateOutcome | undefined =>
       sourceFork ? value : undefined
@@ -110,6 +107,7 @@ export function useMobileSessionTerminalCreateActions(scope: MobileSessionAttach
 
     try {
       if (
+        profileId === undefined &&
         agent &&
         launchesThroughHost(options) &&
         (await launchNewTabAgentThroughHost({
@@ -133,25 +131,21 @@ export function useMobileSessionTerminalCreateActions(scope: MobileSessionAttach
       }
       // COMPAT(agent.launch.v2): hosts before v1.4.206 keep the paths below; remove once none remain.
       // Bare structured-provider launches follow host createSupport; prompted launches keep their startup semantics.
-      if (isAgentSessionHandleProvider(agent) && options === undefined) {
-        // Arm before requesting so later user tab picks supersede the launch.
-        pendingSelectionRef.current = launchedSelection(clientMutationId, {}, null)
-        const structured = await createMobileStructuredAgentSession(client, worktreeId, agent)
-        if (structured.kind === 'created') {
-          const reply = { sessionId: structured.sessionId }
-          pendingSelectionRef.current = withLaunchReply(
-            pendingSelectionRef.current,
-            clientMutationId,
-            reply
-          )
-          void fetchSessionTabs()
-          return sourceOutcome('accepted')
-        }
-        if (structured.kind === 'unknown') {
-          setCreateError(structured.message)
-          triggerError()
-          showToast(structured.message, 1800)
-          return sourceOutcome('reported-failure')
+      if (
+        profileId !== undefined ||
+        (isAgentSessionHandleProvider(agent) && options === undefined)
+      ) {
+        const outcome = await launchMobileNewTabChat({
+          client,
+          scope,
+          agent,
+          profileId,
+          isCurrent,
+          clientMutationId,
+          reportCreateFailure
+        })
+        if (outcome) {
+          return sourceOutcome(outcome)
         }
       }
       const afterTabId = activeSessionTabId ?? undefined

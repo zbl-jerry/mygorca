@@ -1,3 +1,4 @@
+import { recoverClaudeRoutes } from '@/components/native-chat-recovery/ClaudeProfileRecovery'
 import type { AgentJournalCursor } from '../../../../../../../shared/agent-session/journal/agent-session-journal-identity'
 import type { AgentJournalSubmission } from '../../../../../../../shared/agent-session/journal/agent-session-journal-types'
 import type {
@@ -143,6 +144,15 @@ export async function attemptStructuredAgentSessionSend(args: {
     // A shared host is checked by its share (and holds the message while away), not by a probe.
     if (target.kind === 'environment' && !shared) {
       await ensureRuntimeEnvironmentCompatible(target.environmentId)
+    }
+    if (!shared && (!entry.optionsAgent || entry.optionsAgent === 'claude')) {
+      const skipped = await recoverClaudeRoutes(target, [entry.sessionId], () => !args.abandoned())
+      if (args.abandoned()) {
+        return null
+      }
+      if (skipped.has(entry.sessionId)) {
+        return { kind: 'not-sent', parts: NOT_SENT }
+      }
     }
     fence = shared ? null : await knownFence(target, entry.sessionId)
     if (

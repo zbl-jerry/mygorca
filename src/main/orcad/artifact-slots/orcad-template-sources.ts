@@ -51,7 +51,11 @@ export function resolveTemplateArtifactSources(
       : orcadTemplateTargetFilenames(resolvedTarget)
   )
   const allFilenames = standalone
-    ? orcadStandaloneArtifactFilenames(resolvedTarget, mobileWebAssets)
+    ? orcadStandaloneArtifactFilenames(
+        resolvedTarget,
+        mobileWebAssets,
+        process.env.ORCA_SELF_HOSTED === '1'
+      )
     : orcadArtifactFilenames(resolvedTarget, mobileWebAssets)
   const required = allFilenames.map((filename) => {
     const rel = shared && Object.hasOwn(shared, filename) ? shared[filename] : undefined

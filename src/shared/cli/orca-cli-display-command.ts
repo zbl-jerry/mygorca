@@ -1,11 +1,14 @@
 import { isCommandToolName } from '../native-chat/tools/native-chat-tool-activity'
+import { isSelfHostedBuild } from '../self-hosted/feature-policy'
 import { escapeRegex } from '../text/regex-escaping'
 
 /** How bot prompts launch this session's Orca CLI on POSIX shells; a login shell's PATH can name another install. */
-export const ORCA_CLI_SHELL_LAUNCHER = '"${ORCA_CLI_COMMAND:-orca}"'
+export const ORCA_CLI_SHELL_LAUNCHER = isSelfHostedBuild()
+  ? '"${ORCA_CLI_COMMAND:-mygorca}"'
+  : '"${ORCA_CLI_COMMAND:-orca}"'
 
 /** The launcher's absolute path as one plain word, as a local Codex bot is given it. */
-const ORCA_CLI_PATH = String.raw`/(?:[\w./:=@,+-]*/)?orca(?:-dev|-ide)?`
+const ORCA_CLI_PATH = String.raw`/(?:[\w./:=@,+-]*/)?(?:mygorca|orca)(?:-dev|-ide)?`
 const WHOLE_ORCA_CLI_PATH = new RegExp(`^${ORCA_CLI_PATH}$`)
 
 /** By name only: a client can't know its host's launcher path, so this never approves a command. */
@@ -30,7 +33,7 @@ const LAUNCHER_AT_RUN_POSITION = atRunPosition(
 )
 
 function plainLauncher(match: string, runPrefix: string | undefined): string {
-  return runPrefix === undefined ? match : `${runPrefix}orca`
+  return runPrefix === undefined ? match : `${runPrefix}${isSelfHostedBuild() ? 'mygorca' : 'orca'}`
 }
 
 /** A shell tool's command as the owner reads it: the launcher reads `orca` where it runs, and a search for it stays as written. Display only.
@@ -41,7 +44,8 @@ export function orcaCliDisplayToolInput(
   shortensPath = false
 ): string {
   const mayRunLauncher =
-    input.includes(ORCA_CLI_SHELL_LAUNCHER) || (shortensPath && input.includes('/orca'))
+    input.includes(ORCA_CLI_SHELL_LAUNCHER) ||
+    (shortensPath && (input.includes('/orca') || input.includes('/mygorca')))
   return mayRunLauncher && isCommandToolName(toolName ?? '')
     ? input.replace(
         shortensPath ? LAUNCHER_AT_RUN_POSITION : SHELL_LAUNCHER_AT_RUN_POSITION,

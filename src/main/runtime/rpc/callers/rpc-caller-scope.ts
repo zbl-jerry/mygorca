@@ -13,7 +13,7 @@ export type RpcCallerScope =
       kind: 'runtime-paired'
       grants: readonly RuntimeDeviceGrant[]
       browser?: true
-      /** Test-only: a desktop paired over Relay keeps its own Relay credential, as a phone does. */
+      /** A desktop paired over Relay keeps its own Relay credential, as a phone does. */
       relayCredentialSelf?: true
     }
   /** A teammate the owner shared one bot with, by the share row their device key signed in as. */
@@ -81,8 +81,31 @@ export function denyRpcMethodForCaller(
   if (scope.kind === 'owner' || permission === undefined) {
     return null
   }
+  if (
+    scope.browser &&
+    !scope.relayCredentialSelf &&
+    process.env.ORCA_SELF_HOSTED === '1' &&
+    methodName === 'network.portForward'
+  ) {
+    return 'Port forwarding requires native confirmation'
+  }
+  if (
+    scope.browser &&
+    process.env.ORCA_SELF_HOSTED === '1' &&
+    methodName.startsWith('orcaAccount.') &&
+    !['orcaAccount.status', 'orcaAccount.subscribe', 'orcaAccount.unsubscribe'].includes(methodName)
+  ) {
+    return 'Account changes require native confirmation'
+  }
   if (scope.relayCredentialSelf && RELAY_CREDENTIAL_SELF_METHODS.has(methodName)) {
     return null
+  }
+  if (
+    scope.relayCredentialSelf &&
+    scope.browser &&
+    (methodName.startsWith('pairing.') || methodName.startsWith('mobileRelay.'))
+  ) {
+    return 'A Relay browser cannot administer or delegate pairings'
   }
   return !RUNTIME_PAIRED_STANDARD.has(permission) &&
     !scope.grants.some((grant) => grant === permission)

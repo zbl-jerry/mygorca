@@ -50,6 +50,7 @@ export function structuredAgentSessionCreateFingerprint(input: {
   agent: StructuredAgentId
   forkFrom?: StructuredAgentSessionForkSource
   resumeFrom?: StructuredAgentSessionResumeSource
+  claudeEnvProfileId?: string
   tabId?: string
   firstMessage?: StructuredAgentSessionFirstMessage
   optionsMode?: 'replace-model-selection'
@@ -61,6 +62,7 @@ export function structuredAgentSessionCreateFingerprint(input: {
     fields: {
       worktree: input.worktree,
       agent: input.agent,
+      claudeEnvProfileId: input.claudeEnvProfileId,
       // Dropping undefined preserves blank-create digests; resume intent must not replay as blank create.
       resumeFrom: input.resumeFrom,
       forkFrom: input.forkFrom,

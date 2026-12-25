@@ -1,3 +1,4 @@
+import { requirePrivateRelayRoute, permittedRelayRoute } from '../transport/self-hosted-endpoint'
 import type { PairingRelay } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { relayConnectWebSocketUrl } from '../../../src/shared/remote-runtime/relay/client/relay-connect-url'
 import { RelayMovedSchema } from '../../../src/shared/remote-runtime/relay/mobile-relay-phone-protocol'
@@ -28,6 +29,7 @@ export function resolvePairingInviteThroughDirector(args: {
   timeoutMs?: number
   createSocket?: (url: string) => WebSocket
 }): Promise<PairingRelay> {
+  requirePrivateRelayRoute(args.relay)
   const socket = (args.createSocket ?? ((url) => new WebSocket(url)))(
     relayConnectWebSocketUrl(args.relay.directorUrl, args.relay.relayHostId)
   )
@@ -60,7 +62,10 @@ export function resolvePairingInviteThroughDirector(args: {
         return
       }
       const moved = RelayMovedSchema.safeParse(value)
-      if (!moved.success) {
+      if (
+        !moved.success ||
+        !permittedRelayRoute({ directorUrl: args.relay.directorUrl, cellUrl: moved.data.cellUrl })
+      ) {
         finish(new Error('invalid relay director move'))
         return
       }

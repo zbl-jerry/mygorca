@@ -1,21 +1,20 @@
+import { requireRelayInstallStatus } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
+import { matchesRelayIdentity, requireBoundRelayRoute } from '../transport/self-hosted-endpoint'
 import { Platform } from 'react-native'
-import type {
-  DeviceCredentialInstalled,
-  PairingGetEndpointsResult
-} from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
-import type { PairingRelay } from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import { selfHosted } from '../distribution'
+import type { PairingGetEndpointsResult } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
 import { loadHosts, savePairedHost } from '../host-catalog/host-store'
 import {
   promotePairingJournalCredential,
   readMobileRelayCredentialBundle,
-  writeMobileRelayCredentialBundle,
-  type MobileRelayCredentialBundle
+  writeMobileRelayCredentialBundle
 } from '../host-credentials/mobile-relay-credential-bundle'
 import { resolvePairingInviteThroughDirector } from './mobile-relay-invite-director'
-import type { MobileRelayPairingJournal } from './mobile-relay-pairing-journal'
+import { movePairingJournal, type MobileRelayPairingJournal } from './mobile-relay-pairing-journal'
 import {
   claimMobileRelayPairingJournalPublication,
   clearMobileRelayPairingJournal,
+  finishRelayPairingPublication,
   loadMobileRelayPairingJournal,
   updateMobileRelayPairingJournal
 } from './mobile-relay-pairing-journal-store'
@@ -25,7 +24,7 @@ import {
 } from './mobile-relay-physical-client'
 import { isExplicitCredentialRejection } from '../transport/relay/relay-credential-eligibility'
 import { createRecoveringPairingRelayCandidate } from './pairing-relay-candidate'
-import { relayHost } from './pairing-relay-host'
+import { assertCommittedInstall, relayHost } from './pairing-relay-host'
 import {
   relayCredentialProvision,
   relayPairingEndpointsRead
@@ -66,11 +65,19 @@ const defaultDependencies: RecoveryDependencies = {
 // Allow another invite lifetime after expiry so brief outages do not discard recoverable journals.
 const ABANDON_GRACE_MS = 10 * 60 * 1000
 
-let recoveryPromise: Promise<MobileRelayPairingRecoveryResult> | null = null
+type RecoveredPairing = { hostId: string; offerFingerprint: string }
+type RecoveryOutcome = Exclude<MobileRelayPairingRecoveryResult, 'recovered'> | RecoveredPairing
+let recoveryPromise: Promise<RecoveryOutcome> | null = null
 
 export function recoverMobileRelayPairing(
   overrides: Partial<RecoveryDependencies> = {}
 ): Promise<MobileRelayPairingRecoveryResult> {
+  return sharedRecovery(overrides).then((result) =>
+    typeof result === 'string' ? result : 'recovered'
+  )
+}
+
+function sharedRecovery(overrides: Partial<RecoveryDependencies>): Promise<RecoveryOutcome> {
   if (recoveryPromise) {
     return recoveryPromise
   }
@@ -85,43 +92,62 @@ export function recoverMobileRelayPairing(
 export async function settleMobileRelayPairingRecovery(
   timeoutMs: number,
   overrides: Partial<RecoveryDependencies> = {}
-): Promise<void> {
+): Promise<RecoveredPairing | void> {
   let timer: ReturnType<typeof setTimeout> | undefined
-  await Promise.race([
-    recoverMobileRelayPairing(overrides).catch(() => {}),
+  const result = await Promise.race([
+    sharedRecovery(overrides).catch(() => {}),
     new Promise<void>((resolve) => {
       timer = setTimeout(resolve, timeoutMs)
     })
   ])
   clearTimeout(timer)
+  if (selfHosted && typeof result === 'object') {
+    return result
+  }
 }
 
-async function runRecovery(
-  dependencies: RecoveryDependencies
-): Promise<MobileRelayPairingRecoveryResult> {
+async function runRecovery(dependencies: RecoveryDependencies): Promise<RecoveryOutcome> {
   if (dependencies.platform === 'web') {
     return 'none'
   }
-  let journal: MobileRelayPairingJournal | null
-  try {
-    journal = await dependencies.loadJournal()
-  } catch {
+  let journal = await dependencies.loadJournal().catch(() => undefined)
+  if (!journal) {
+    return journal === null ? 'none' : 'deferred'
+  }
+  if (!matchesRelayIdentity(journal.metadata.relay, journal.secrets.relayIdentity)) {
     return 'deferred'
   }
-  if (!journal) {
-    return 'none'
+  // No install was sent before path selection. Replaying this invite can consume a manual retry.
+  if (selfHosted && !journal.metadata.winner && !journal.metadata.authorizationMode) {
+    return 'deferred'
   }
-  const bundle = await dependencies.readCredentialBundle(journal.metadata.host.id).catch(() => null)
-  const hosts = await dependencies.loadHosts().catch(() => [])
-  const existing = hosts.find(({ id }) => id === journal!.metadata.host.id)
-  if (existing?.relay?.relayHostId === journal.metadata.relay.relayHostId && bundle) {
+  const hostId = journal.metadata.host.id
+  const recovered = { hostId, offerFingerprint: journal.metadata.offerFingerprint }
+  const saved = await dependencies.readCredentialBundle(hostId).catch(() => undefined)
+  const hosts = await dependencies.loadHosts().catch(() => undefined)
+  if (selfHosted && (!hosts || saved === undefined)) {
+    return 'deferred'
+  }
+  const bundle = matchesRelayIdentity(journal.metadata.relay, saved?.relayIdentity) ? saved : null
+  const committedBundle = bundle?.current.token === journal.secrets.pendingResumeToken
+  const existing = hosts?.find(({ id }) => id === hostId)
+  if (
+    existing?.relay?.relayHostId === journal.metadata.relay.relayHostId &&
+    bundle &&
+    (!selfHosted ||
+      (committedBundle &&
+        journal.metadata.hostPublished &&
+        existing.publicKeyB64 === journal.metadata.host.publicKeyB64 &&
+        matchesRelayIdentity(existing.relay, bundle.relayIdentity)))
+  ) {
     await dependencies.clearJournal(journal.metadata.journalId)
-    return 'recovered'
+    return recovered
   }
 
-  const credentials = recoveryCredentials(journal, bundle, dependencies.now())
+  const priorToken = selfHosted ? undefined : bundle?.current.token
+  const credentials = recoveryCredentials(journal, priorToken, dependencies.now())
   // Track committed status separately so local publication failure cannot discard the only durable recovery record.
-  let observedCommitted = false
+  let observedCommitted = selfHosted && committedBundle
   let rejectedCredentials = 0
   for (const credential of credentials) {
     let client: PairingCandidateClient | null = null
@@ -132,7 +158,7 @@ async function runRecovery(
               journal = next
             })
           : dependencies.connectRelay({
-              relay: pairingRelay(journal),
+              relay: { ...journal.metadata.relay, inviteToken: journal.secrets.inviteToken },
               deviceToken: journal.secrets.deviceToken,
               desktopPublicKeyB64: journal.metadata.host.publicKeyB64,
               credential: credential.token,
@@ -142,7 +168,7 @@ async function runRecovery(
       if (endpoints.installStatus?.state === 'committed') {
         observedCommitted = true
         await publishCommitted(journal, endpoints, dependencies)
-        return 'recovered'
+        return recovered
       }
       if (credential.kind === 'invite' && endpoints.installStatus?.state === 'not-found') {
         journal = await transitionToInviteAuthorization(journal, dependencies)
@@ -152,14 +178,13 @@ async function runRecovery(
         })
         const installed = relayCredentialProvision.interpret(installReply)
         const reconciled = await getRecoveryStatus(client, journal, 'invite')
-        assertCommitted(reconciled, installed)
+        assertCommittedInstall(reconciled.installStatus, installed)
         observedCommitted = true
         await publishCommitted(journal, reconciled, dependencies)
-        return 'recovered'
+        return recovered
       }
     } catch (error) {
-      // Why: ambiguous pairing state advances only by credential priority and
-      // authoritative status; a transport failure never rewrites the journal.
+      // A transport failure alone cannot invalidate a pending installation.
       if (isExplicitCredentialRejection(error)) {
         rejectedCredentials++
       }
@@ -167,12 +192,12 @@ async function runRecovery(
       client?.close()
     }
   }
-  // Abandon uncommitted journals only after all credentials are rejected or invite expiry plus outage grace.
-  // A known committed install must retain its journal for local persistence retry.
+  // A private install may have committed remotely just before the local bundle write.
   if (
     !observedCommitted &&
     (rejectedCredentials === credentials.length ||
-      journal.metadata.relay.inviteExpiresAt + ABANDON_GRACE_MS <= dependencies.now())
+      (!selfHosted &&
+        journal.metadata.relay.inviteExpiresAt + ABANDON_GRACE_MS <= dependencies.now()))
   ) {
     await dependencies.clearJournal(journal.metadata.journalId).catch(() => {})
     return 'abandoned'
@@ -182,14 +207,14 @@ async function runRecovery(
 
 function recoveryCredentials(
   journal: MobileRelayPairingJournal,
-  bundle: MobileRelayCredentialBundle | null,
+  priorToken: string | undefined,
   now: number
 ): { kind: 'resume' | 'invite'; token: string }[] {
   const credentials: { kind: 'resume' | 'invite'; token: string }[] = [
     { kind: 'resume', token: journal.secrets.pendingResumeToken }
   ]
-  if (bundle?.current.token && bundle.current.token !== journal.secrets.pendingResumeToken) {
-    credentials.push({ kind: 'resume', token: bundle.current.token })
+  if (priorToken && priorToken !== journal.secrets.pendingResumeToken) {
+    credentials.push({ kind: 'resume', token: priorToken })
   }
   if (journal.metadata.relay.inviteExpiresAt > now) {
     credentials.push({ kind: 'invite', token: journal.secrets.inviteToken })
@@ -212,17 +237,7 @@ function createInviteClient(
       }),
     resolveDirector: (relay) => dependencies.resolveInviteDirector({ relay }),
     persistMove: async (relay) => {
-      const next = {
-        ...journal,
-        metadata: {
-          ...journal.metadata,
-          relay: {
-            ...journal.metadata.relay,
-            cellUrl: relay.cellUrl,
-            assignmentEpoch: relay.assignmentEpoch
-          }
-        }
-      }
+      const next = movePairingJournal(journal, relay)
       await dependencies.updateJournal(journal.metadata.journalId, () => next.metadata)
       replaceJournal(next)
     },
@@ -239,7 +254,15 @@ async function getRecoveryStatus(
     installReqId: journal.metadata.installReqId,
     ...(kind === 'resume' ? { resumeConfirmReqId: journal.metadata.resumeConfirmReqId } : {})
   })
-  return relayPairingEndpointsRead.interpret(reply)
+  const endpoints = relayPairingEndpointsRead.interpret(reply)
+  if (selfHosted) {
+    if (!endpoints.relay) {
+      throw new Error('Missing private relay endpoint')
+    }
+    requireRelayInstallStatus(endpoints, journal.metadata.installReqId)
+    requireBoundRelayRoute(endpoints.relay, journal.secrets.relayIdentity)
+  }
+  return endpoints
 }
 
 async function transitionToInviteAuthorization(
@@ -270,49 +293,24 @@ async function publishCommitted(
   const installed = endpoints.installStatus.result
   const release = await dependencies.claimJournal(journal.metadata.journalId)
   try {
-    await writeCommitted(journal, endpoints.relay, installed, dependencies)
+    const reconciledJournal: MobileRelayPairingJournal = {
+      ...journal,
+      metadata: {
+        ...journal.metadata,
+        winner: installed.authorizationMode === 'authenticated-direct' ? 'direct' : 'relay',
+        authorizationMode: installed.authorizationMode
+      }
+    }
+    if (journal.metadata.authorizationMode !== installed.authorizationMode) {
+      await dependencies.updateJournal(journal.metadata.journalId, () => reconciledJournal.metadata)
+    }
+    await dependencies.writeCredentialBundle(
+      promotePairingJournalCredential({ journal: reconciledJournal, installed })
+    )
+    await dependencies.savePairedHost(relayHost(reconciledJournal, endpoints.relay))
+    await finishRelayPairingPublication(journal.metadata.journalId, dependencies)
   } finally {
     release()
-  }
-}
-
-async function writeCommitted(
-  journal: MobileRelayPairingJournal,
-  relay: NonNullable<PairingGetEndpointsResult['relay']>,
-  installed: DeviceCredentialInstalled,
-  dependencies: RecoveryDependencies
-): Promise<void> {
-  const reconciledJournal: MobileRelayPairingJournal = {
-    ...journal,
-    metadata: {
-      ...journal.metadata,
-      winner: installed.authorizationMode === 'authenticated-direct' ? 'direct' : 'relay',
-      authorizationMode: installed.authorizationMode
-    }
-  }
-  if (journal.metadata.authorizationMode !== installed.authorizationMode) {
-    await dependencies.updateJournal(journal.metadata.journalId, () => reconciledJournal.metadata)
-  }
-  await dependencies.writeCredentialBundle(
-    promotePairingJournalCredential({ journal: reconciledJournal, installed })
-  )
-  await dependencies.savePairedHost(relayHost(reconciledJournal, relay))
-  await dependencies.clearJournal(journal.metadata.journalId)
-}
-
-function pairingRelay(journal: MobileRelayPairingJournal): PairingRelay {
-  return { ...journal.metadata.relay, inviteToken: journal.secrets.inviteToken }
-}
-
-function assertCommitted(
-  endpoints: PairingGetEndpointsResult,
-  installed: DeviceCredentialInstalled
-): void {
-  if (
-    endpoints.installStatus?.state !== 'committed' ||
-    JSON.stringify(endpoints.installStatus.result) !== JSON.stringify(installed)
-  ) {
-    throw new Error('relay pairing recovery install was not authoritatively committed')
   }
 }
 

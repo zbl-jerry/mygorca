@@ -1,3 +1,5 @@
+import { hasMygo, isMygoLocalEndpoint } from '../../preload-api/mygo'
+import { readWebDeviceKeySupport } from '../security/web-device-key-support'
 import type { PairedRuntimeConnection } from '../../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { withReconnectJitter } from '../../../../../shared/network/reconnect-jitter'
 import { WebRuntimeConnectionHeartbeat } from './web-runtime-connection-heartbeat'
@@ -47,6 +49,14 @@ export class WebRuntimeConnectionTransport {
     clock: { now: () => number; isDocumentVisible: () => boolean },
     private readonly lifecycle: WebRuntimeConnectionLifecycle = {}
   ) {
+    if (
+      hasMygo() &&
+      (!isMygoLocalEndpoint(connection.endpoint) ||
+        readWebDeviceKeySupport() !== 'persistent' ||
+        !lifecycle.credential)
+    ) {
+      throw new Error('Mygorca requires a local device-key connection')
+    }
     this.auth = new WebRuntimeConnectionAuth(connection, {
       ...lifecycle,
       retryLater: () => this.scheduleReconnect()
@@ -232,7 +242,18 @@ export class WebRuntimeConnectionTransport {
     if (!socket || socket.readyState !== WebSocket.OPEN || !this.handshake) {
       return false
     }
-    socket.send(this.handshake.channel.sealText(JSON.stringify(this.auth.outbound(message))))
+    try {
+      this.lifecycle.assertCurrent?.()
+    } catch {
+      return false
+    }
+    const outbound = this.auth.outbound(message)
+    const target = this.lifecycle.executionHost
+    const envelope =
+      target && outbound && typeof outbound === 'object' && 'method' in outbound
+        ? { ...outbound, executionHost: target }
+        : outbound
+    socket.send(this.handshake.channel.sealText(JSON.stringify(envelope)))
     return true
   }
 

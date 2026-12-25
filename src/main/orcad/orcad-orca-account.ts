@@ -1,3 +1,4 @@
+import { checkRelayOwner } from './runtime-relay/session'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { botAccountSwitchBlocker } from '../bots/bot-account-switch-blocker'
 import { OrcaAccountService } from '../orca-profiles/orca-account-service'
@@ -11,6 +12,14 @@ import type { BackendServiceCleanup } from '../backend/service-composition'
 import { orcadServedProfileId } from './orcad-served-profile'
 import type * as OrcadConnector from './orcad-connector'
 import { scheduleTeamPolicyRefresh } from '../orca-profiles/cloud-auth/team-policy-refresh'
+
+let desktopAccount: OrcaAccountService | null = null
+export function mygoAccount(): OrcaAccountService {
+  if (!desktopAccount) {
+    throw new Error('No desktop account service')
+  }
+  return desktopAccount
+}
 
 /** The daemon's relay host and its Orca account, which signs the relay in and out. */
 export async function installOrcadRelayAndAccount(
@@ -62,16 +71,22 @@ export function installOrcadOrcaAccount(
     // A sign-out or switch on this server stops its relay and connector at once, as on the desktop.
     hooks: {
       onAuthMutation: () => {
+        checkRelayOwner()
         relay.accountChanged()
         runtime.getConnectorCloud()?.accountChanged()
       },
       onSignedIn: () => runtime.getConnectorCloud()?.signedIn(),
       onBeforeSignOut: () => {
+        checkRelayOwner(true)
         relay.signOutStarted()
         runtime.getConnectorCloud()?.signOutStarted()
       },
       onAfterSignOut: () => runtime.getConnectorCloud()?.signOutFinished()
     }
+  })
+  desktopAccount = account
+  registerCleanup(() => {
+    desktopAccount = null
   })
   const server = new OrcaServerSignIn({ account })
   installOrcaServerSignIn(server)

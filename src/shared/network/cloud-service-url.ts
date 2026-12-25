@@ -35,3 +35,16 @@ export function cleanCloudServiceOrigin(
   const parsed = new URL(cleaned)
   return parsed.pathname === '/' && !parsed.search && !parsed.hash ? parsed.origin : null
 }
+
+export function isSelfHostedEndpoint(value: string): boolean {
+  const url = cleanCloudServiceUrl(value, false)
+  if (!url) {
+    return false
+  }
+  const parsed = new URL(url)
+  if (parsed.username || parsed.password || parsed.hash || parsed.search) {
+    return false
+  }
+  const hostname = parsed.hostname.replace(/\.$/, '')
+  return !/(^|\.)(onorca|orca)\.dev$/i.test(hostname)
+}

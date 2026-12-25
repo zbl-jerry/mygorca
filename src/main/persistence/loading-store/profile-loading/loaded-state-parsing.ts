@@ -134,16 +134,18 @@ export class LoadedStateParsingOperations {
         }
         retainLegacyOpenCodeGoApiKey(parsed.settings, this.runtime.protectedSecrets)
         if (parsed.settings?.httpProxyUrl) {
+          // Legacy profiles encode manual mode in the URL, which may be sealed at startup.
+          if (parsed.settings.hostProxyMode == null && parsed.settings.httpProxyUrl.trim()) {
+            parsed.settings.hostProxyMode = 'manual'
+            this.runtime.loadNeedsSave = true
+          }
           const decryptedProxy = this.runtime.protectedSecrets.decryptWithStatus(
             PROTECTED_SECRET_SLOT.httpProxyUrl,
             parsed.settings.httpProxyUrl,
             (value) => normalizeProxyUrl(value).ok
           )
           // Preserve failed proxy ciphertext as inert data; only valid URLs may configure networking.
-          if (
-            decryptedProxy.status === 'unavailable' ||
-            (decryptedProxy.status === 'failed' && !decryptedProxy.plaintext)
-          ) {
+          if (!decryptedProxy.plaintext) {
             parsed.settings.httpProxyUrl = ''
           } else if (normalizeProxyUrl(decryptedProxy.plaintext).ok) {
             parsed.settings.httpProxyUrl = decryptedProxy.plaintext

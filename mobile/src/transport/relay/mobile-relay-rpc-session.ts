@@ -1,10 +1,14 @@
-import type { MobileRelayRpcSession } from './mobile-relay-rpc-session-contract'
+import { selfHosted } from '../../distribution'
+import { requirePrivateRelayRoute } from '../self-hosted-endpoint'
+import type {
+  MobileRelayRpcSession,
+  MobileRelayRpcSessionOptions
+} from './mobile-relay-rpc-session-contract'
 import {
   throwIfSignalAborted,
   waitForPromiseWithSignal
 } from '../../../../src/shared/concurrency/abort-signal-reason'
 import { sharedPromiseSettlementWaiters } from '../../../../src/shared/concurrency/promise-settlement-waiters'
-import type { MobileRelayEndpoint } from '../../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
 import { RelayE2eeLink } from '../../../../src/shared/remote-runtime/relay/client/relay-e2ee-link'
 import {
   createMobileRelayClientPlatform,
@@ -12,7 +16,6 @@ import {
 } from '../encryption/mobile-relay-client-platform'
 import { MobileRelayRpcStreams } from './mobile-relay-rpc-streams'
 import { PairedE2EEAuthenticationError } from '../../../../src/shared/remote-runtime/relay/client/paired-e2ee-v2-physical-channel'
-import type { PrepareMobileDeviceKeyAuth } from '../encryption/mobile-device-key-auth-contract'
 import { markRpcDeliveryUnknown } from '../rpc/rpc-delivery-ambiguity'
 import {
   withRpcEnvelopeFields,
@@ -29,29 +32,16 @@ import {
   probeRelayOnForeground
 } from './mobile-relay-liveness-watchdog'
 import { createMobileRelayResumeConfirmationTracker } from './mobile-relay-resume-confirmation'
-import type { RelayHostCloseReason } from '../../../../src/shared/remote-runtime/relay/relay-host-close-reason'
 
-import type { ConnectionLogSink } from '../../diagnostics/connection/connection-log-types'
 import type { ConnectionState } from '../connection/connection-state'
 import type { RpcResponse } from '../rpc/rpc-wire-types'
 
 let relayRpcSessionSequence = 0
 
-export function connectMobileRelayRpcSession(args: {
-  relay: MobileRelayEndpoint
-  resumeToken: string
-  resumeCredentialVersion: number
-  resumeConfirmReqId: string
-  deviceToken: string
-  desktopPublicKeyB64: string
-  requestTimeoutMs?: number
-  createSocket?: (url: string, headers?: Record<string, string>) => WebSocket
-  onHostCloseReason?: (reason: RelayHostCloseReason) => void
-  onLog?: ConnectionLogSink
-  /** The paired host, so the capabilities its loaded page declares are advertised too. */
-  hostId?: string
-  prepareDeviceKeyAuth?: PrepareMobileDeviceKeyAuth
-}): MobileRelayRpcSession {
+export function connectMobileRelayRpcSession(
+  args: MobileRelayRpcSessionOptions
+): MobileRelayRpcSession {
+  requirePrivateRelayRoute(args.relay)
   const requestTimeoutMs = args.requestTimeoutMs ?? 30_000
   const pending = new RelayPendingRequests()
   const stateListeners = new Set<(state: ConnectionState) => void>()
@@ -63,7 +53,7 @@ export function connectMobileRelayRpcSession(args: {
   let failure: Error | null = null
   let closed = false
   const resumeConfirmation = createMobileRelayResumeConfirmationTracker({
-    relayHostId: args.relay.relayHostId,
+    relay: args.relay,
     resumeConfirmReqId: args.resumeConfirmReqId,
     hostId: args.hostId,
     isClosed: () => closed,
@@ -114,12 +104,23 @@ export function connectMobileRelayRpcSession(args: {
     },
     onAuthenticated: () => {
       keyAuth?.onAuthenticated()
-      if (!resumeConfirmation.isStarted()) {
-        void resumeConfirmation.start()
+      void resumeConfirmation.start()
+      const ready = () => {
+        if (!closed) {
+          lastConnectedAt = Date.now()
+          livenessWatchdog.start(livenessIdentity)
+          publishState('connected')
+        }
       }
-      lastConnectedAt = Date.now()
-      livenessWatchdog.start(livenessIdentity)
-      publishState('connected')
+      if (selfHosted) {
+        void resumeConfirmation.whenConfirmed().then((confirmation) => {
+          if (confirmation) {
+            ready()
+          }
+        })
+      } else {
+        ready()
+      }
     },
     onText: (plaintext) => {
       noteInbound()

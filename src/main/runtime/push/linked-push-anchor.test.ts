@@ -26,18 +26,21 @@ afterEach(() => {
   removeTreeSync(dir)
 })
 
-function createService(registry: DeviceRegistry) {
+function createService(registry: DeviceRegistry, gatewayUrl = 'https://push.example.invalid') {
   const outbox = new PushUnregisterOutbox(dir)
   const keypair = loadOrCreateE2EEKeypair(dir)
   const deletedIds: string[] = []
   let seq = 0
   const client = {
-    registerDevice: vi.fn(async () => ({ ok: true as const, registrationId: `reg-${++seq}` })),
+    registerDevice: vi.fn<PushGatewayClient['registerDevice']>(async () => ({
+      ok: true,
+      registrationId: `reg-${++seq}`
+    })),
     deleteDevice: vi.fn(async (registrationId: string) => {
       deletedIds.push(registrationId)
       return true
     }),
-    send: vi.fn(),
+    send: async () => ({ ok: true, results: [{ registrationId: 'reg-1', status: 'queued' }] }),
     currentClockSkewMs: vi.fn(async () => null)
   }
   const service = DesktopPushService.create({
@@ -53,15 +56,14 @@ function createService(registry: DeviceRegistry) {
     runtimeRpc: {
       getE2EEKeypair: () => keypair,
       getDeviceRegistry: () => registry,
-      getPushUnregisterOutbox: () => outbox,
-      setOnPushUnregisterQueued: vi.fn()
+      getPushUnregisterOutbox: () => outbox
     } as never,
-    gatewayUrl: 'https://push.example.invalid',
+    gatewayUrl,
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal fake gateway client for register/delete.
     client: client as unknown as PushGatewayClient,
     scheduleRetry: vi.fn()
   })
-  return { service: service!, deletedIds }
+  return { service: service!, deletedIds, client }
 }
 
 const pushInput = (deviceId: string, token = 'ExponentPushToken[phone-1]') => ({
@@ -152,4 +154,101 @@ describe('linked push registration cleanup across device-key migration', () => {
     expect(deletedIds).toEqual(['reg-2'])
     expect(registry.getDevice(legacy.deviceId)?.pushRegistration?.registrationId).toBe('reg-1')
   })
+})
+
+it('keeps notifications and durable deletes at their issuing gateway across restarts', async () => {
+  const registry = new DeviceRegistry(dir)
+  const { deviceId } = registry.addDevice('Phone', 'mobile')
+  const a = createService(registry)
+  expect(await a.service.register(pushInput(deviceId))).toEqual({
+    registered: true,
+    registrationId: 'reg-1'
+  })
+  a.service.stop()
+
+  const b = createService(new DeviceRegistry(dir), 'https://second.invalid')
+  expect(await b.service.test(deviceId)).toEqual({ accepted: false, reason: 'not_registered' })
+  expect(await b.service.register(pushInput(deviceId))).toEqual({
+    registered: true,
+    registrationId: 'reg-1'
+  })
+  await b.service.flushUnregisterOutbox()
+  expect(b.deletedIds).toEqual([])
+  await b.service.unregister(deviceId)
+  await b.service.flushUnregisterOutbox()
+  expect(b.deletedIds).toEqual(['reg-1'])
+  b.service.stop()
+
+  const restored = createService(new DeviceRegistry(dir))
+  await restored.service.flushUnregisterOutbox()
+  expect(restored.deletedIds).toEqual(['reg-1'])
+  expect(new PushUnregisterOutbox(dir).pending()).toEqual([])
+})
+
+it('preserves the original registration when a replacement gateway refuses the phone', async () => {
+  const registry = new DeviceRegistry(dir)
+  const { deviceId } = registry.addDevice('Phone', 'mobile')
+  const a = createService(registry)
+  expect((await a.service.register(pushInput(deviceId))).registered).toBe(true)
+  a.service.stop()
+  const b = createService(new DeviceRegistry(dir), 'https://second.invalid')
+  b.client.registerDevice.mockResolvedValueOnce({ ok: false, reason: 'rejected' })
+  expect(await b.service.register(pushInput(deviceId))).toEqual({
+    registered: false,
+    reason: 'gateway_rejected'
+  })
+  b.service.stop()
+  const restored = createService(new DeviceRegistry(dir))
+  await restored.service.flushUnregisterOutbox()
+  expect(restored.deletedIds).toEqual([])
+  expect(await restored.service.test(deviceId)).toEqual({ accepted: true })
+})
+
+it('retires the same phone across migration even when the fork uses another gateway', async () => {
+  const registry = new DeviceRegistry(dir)
+  const legacy = registry.addDevice('Phone', 'mobile')
+  registry.updateLastSeen(legacy.deviceId)
+  const a = createService(registry)
+  expect((await a.service.register(pushInput(legacy.deviceId))).registered).toBe(true)
+  const fork = registry.forkDeviceKey(
+    legacy.deviceId,
+    Buffer.from(nacl.sign.keyPair().publicKey).toString('base64'),
+    'Phone'
+  )
+  a.service.stop()
+  const b = createService(new DeviceRegistry(dir), 'https://second.invalid')
+  expect((await b.service.register(pushInput(fork.deviceId))).registered).toBe(true)
+  await b.service.unregister(fork.deviceId)
+  await b.service.flushUnregisterOutbox()
+  expect(b.deletedIds).toEqual(['reg-1'])
+  b.service.stop()
+  const restored = createService(new DeviceRegistry(dir))
+  await restored.service.flushUnregisterOutbox()
+  expect(restored.deletedIds).toEqual(['reg-1'])
+  expect(await restored.service.test(legacy.deviceId)).toEqual({
+    accepted: false,
+    reason: 'not_registered'
+  })
+})
+
+it('keeps an attached registration when switching gateways is interrupted after queuing its delete', async () => {
+  const registry = new DeviceRegistry(dir)
+  const { deviceId } = registry.addDevice('Phone', 'mobile')
+  const a = createService(registry)
+  expect((await a.service.register(pushInput(deviceId))).registered).toBe(true)
+  a.service.stop()
+  new PushUnregisterOutbox(dir).enqueue({
+    deviceId,
+    registrationId: 'reg-1',
+    gatewayOrigin: 'https://push.example.invalid'
+  })
+  const restored = createService(new DeviceRegistry(dir))
+  restored.client.registerDevice.mockResolvedValueOnce({ ok: false, reason: 'rejected' })
+  expect((await restored.service.register(pushInput(deviceId))).registered).toBe(false)
+  await restored.service.flushUnregisterOutbox()
+  expect(restored.deletedIds).toEqual([])
+  expect(await restored.service.test(deviceId)).toEqual({ accepted: true })
+  await restored.service.unregister(deviceId)
+  await restored.service.flushUnregisterOutbox()
+  expect(restored.deletedIds).toEqual(['reg-1'])
 })

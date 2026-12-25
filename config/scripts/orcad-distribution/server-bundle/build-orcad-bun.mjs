@@ -21,7 +21,7 @@ import { build } from 'esbuild'
 import {
   buildOrcadCli,
   ORCAD_BUNDLE_PLUGINS,
-  ORCAD_CHILD_ENTRY_POINTS,
+  shippedOrcadChildEntries,
   ORCAD_COMMONJS_MODULE_OPTIONS,
   ORCAD_EXTERNAL_MODULES,
   ORCAD_PRODUCTION_DEFINES,
@@ -58,6 +58,7 @@ import { recordOrcadAotOrderProfile, resolveOrcadAotOrderConfig } from './orcad-
 
 const ROOT = join(import.meta.dirname, '../../..', '..')
 const argv = process.argv.slice(2)
+const selfHosted = process.env.ORCA_SELF_HOSTED === '1'
 
 function argValue(flag) {
   const index = argv.indexOf(flag)
@@ -195,7 +196,6 @@ const SMOKE_PROBE_TIMEOUT_MS = 60_000
 const SMOKE_SHUTDOWN_TIMEOUT_MS = 15_000
 const aotOrderConfig = resolveOrcadAotOrderConfig({ argv, root: ROOT, bunExecutable, enableAot })
 const ORCAD_BUN_ENTRY_POINT = 'config/scripts/orcad-distribution/server-bundle/orcad-bun-entry.ts'
-const bunExternalModules = [...ORCAD_EXTERNAL_MODULES, 'cpu-features']
 const rootPackageVersion = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
 const baseBunArgs = [
   'build',
@@ -204,6 +204,8 @@ const baseBunArgs = [
   '--minify',
   '--no-compile-autoload-dotenv',
   '--no-compile-autoload-bunfig',
+  '--define',
+  `MYGORCA_SELF_HOSTED=${selfHosted}`,
   '--define',
   `__ORCA_CLI_VERSION__=${JSON.stringify(rootPackageVersion)}`,
   '--define',
@@ -223,7 +225,7 @@ const baseBunArgs = [
     : []),
   // Native --aot compiles directly for the host without fetching remote cross-compile targets.
   ...(!enableAot && effectiveBunTarget ? [`--target=${effectiveBunTarget}`] : []),
-  ...bunExternalModules.flatMap((mod) => ['--external', mod])
+  ...[...ORCAD_EXTERNAL_MODULES, 'cpu-features'].flatMap((mod) => ['--external', mod])
 ]
 if (aotOrderConfig.recordOrder) {
   recordOrcadAotOrderProfile({
@@ -321,7 +323,7 @@ if (targetPlatform === 'darwin') {
 
 // 3. Build child worker scripts flat beside `orcad` and the bundled `orca` CLI entry.
 await Promise.all([
-  ...Object.values(ORCAD_CHILD_ENTRY_POINTS).map((entry) =>
+  ...shippedOrcadChildEntries().map((entry) =>
     build({
       ...ORCAD_COMMONJS_MODULE_OPTIONS,
       entryPoints: [join(ROOT, entry)],
@@ -414,12 +416,12 @@ cpSync(join(ROOT, 'resources', 'licenses', 'ripgrep'), join(outDir, 'ripgrep', '
 cpSync(join(ROOT, 'resources', 'native-chat-visuals'), join(outDir, 'native-chat-visuals'), {
   recursive: true
 })
-for (const artifact of ORCAD_COMPUTER_USE_RUNTIME_ARTIFACTS) {
+for (const artifact of selfHosted ? [] : ORCAD_COMPUTER_USE_RUNTIME_ARTIFACTS) {
   mkdirSync(dirname(join(outDir, artifact)), { recursive: true })
   copyFileSync(join(ROOT, 'native', ...artifact.split('/')), join(outDir, ...artifact.split('/')))
 }
 let stagedAgentBrowserFilename = null
-if (process.env.ORCAD_OMIT_AGENT_BROWSER === '0') {
+if (!selfHosted && process.env.ORCAD_OMIT_AGENT_BROWSER === '0') {
   const browserLibc = targetLibc ?? 'glibc'
   const browserName = orcadAgentBrowserNativeName(targetPlatform, targetArch, browserLibc)
   const browserSrc = join(
@@ -447,7 +449,8 @@ if (existsSync(join(ROOT, 'out', 'mobile-web', 'manifest.json'))) {
 const fullVersion = computeOrcadFullVersion(outDir, {
   target: serverTarget,
   agentBrowserFilename: stagedAgentBrowserFilename,
-  standalone: true
+  standalone: true,
+  selfHosted
 })
 writeFileSync(join(outDir, ORCAD_VERSION_FILENAME), `${fullVersion}\n`)
 

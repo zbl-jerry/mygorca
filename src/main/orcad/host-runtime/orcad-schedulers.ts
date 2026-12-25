@@ -22,7 +22,9 @@ export function startOrcadSchedulers(
   void store.gcStaleWorktreeMeta().catch((error) => {
     console.warn('[worktrees] Failed to collect stale worktree metadata:', error)
   })
-  runtime.agentCliAutoUpdate().activate()
+  if (process.env.ORCA_SELF_HOSTED !== '1') {
+    runtime.agentCliAutoUpdate().activate()
+  }
   registerCleanup(() => disposeAgentCliAutoUpdate(runtime))
   return { automations }
 }

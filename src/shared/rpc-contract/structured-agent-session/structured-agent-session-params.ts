@@ -67,7 +67,10 @@ export const SwitchToChatParams = lazyZodSchema(() =>
           })
           .strict()
           .optional(),
-        create: CreateIntentParams.omit({ firstMessage: true }).optional(),
+        create: CreateIntentParams.omit({
+          firstMessage: true,
+          claudeEnvProfileId: true
+        }).optional(),
         source: TerminalClose.required().optional()
       })
       .strict()

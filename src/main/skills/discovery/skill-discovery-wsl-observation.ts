@@ -15,7 +15,7 @@ import {
 } from './skill-discovery-classification'
 import type { SkillScanRoot } from './skill-discovery-sources'
 import { rootMayContainSourceKind } from './skill-discovery-source-filter'
-import { bundledSkillDiscoveryName } from './bundled-skill-discovery-name'
+import { bundledSkillDiscoveryName, isOmittedBundledSkill } from './bundled-skill-discovery-name'
 import {
   bundledSkillNames,
   requestedBundledSkillName
@@ -46,7 +46,7 @@ export function readWslSkillDiscoveryObservation(
   // The script sends a linked file's text once; its other rows arrive empty and reuse it.
   const summaries = new Map<
     string,
-    { summary: ReturnType<typeof summarizeSkillMarkdown>; bundledName?: string }
+    { summary: ReturnType<typeof summarizeSkillMarkdown>; bundledName?: string } | null
   >()
   let index = 0
   while (index < fields.length && fields[index]) {
@@ -69,9 +69,16 @@ export function readWslSkillDiscoveryObservation(
     const updatedAtSeconds = Number.parseInt(readProtocolField(fields, index++), 10)
     const encodedMarkdown = readProtocolField(fields, index++)
     let read = encodedMarkdown ? undefined : summaries.get(canonicalSkillFilePath)
+    if (read === null) {
+      continue
+    }
     if (!read) {
       const markdown = Buffer.from(encodedMarkdown, 'base64').toString('utf8')
       const summary = summarizeSkillMarkdown(markdown)
+      if (isOmittedBundledSkill(summary.name, markdown)) {
+        summaries.set(canonicalSkillFilePath, null)
+        continue
+      }
       read = { summary, bundledName: bundledSkillDiscoveryName(summary.name, markdown) }
       summaries.set(canonicalSkillFilePath, read)
     }

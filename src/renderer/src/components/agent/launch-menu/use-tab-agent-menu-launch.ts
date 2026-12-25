@@ -68,7 +68,12 @@ export function useTabAgentMenuLaunch({
   onFocusChat?: (tabId: string) => void
 }) {
   const runLaunch = useCallback(
-    (row: NewTabAgentMenuRow, draft?: AgentPickerDraft, pickerEntry?: AgentPickerEntry) => {
+    (
+      row: NewTabAgentMenuRow,
+      draft?: AgentPickerDraft,
+      pickerEntry?: AgentPickerEntry,
+      claudeEnvProfileId?: string
+    ) => {
       if (
         disabled ||
         row.kind === 'chat-unavailable' ||
@@ -95,6 +100,7 @@ export function useTabAgentMenuLaunch({
             }
           : {}),
         agent,
+        ...(claudeEnvProfileId ? { claudeEnvProfileId } : {}),
         ...(draft
           ? agentPickerFreshLaunchInputs(
               draft,

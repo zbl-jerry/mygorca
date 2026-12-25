@@ -42,6 +42,7 @@ import './structured-agent-session-turns-cancel'
 
 export type AgentSessionTurnContext = {
   forkInstall?: JournalForkInstall
+  prepareChatRoute?: (created: boolean) => Promise<void>
   sessionId: string
   journal: AgentSessionJournal
   fence: number
@@ -159,6 +160,7 @@ export async function performSend(
   if ('refusal' in captured) {
     return { ok: false, refusal: captured.refusal }
   }
+  await ctx.prepareChatRoute?.(true)
   try {
     if (!input.body.command) {
       rememberNativeChatPrompt(

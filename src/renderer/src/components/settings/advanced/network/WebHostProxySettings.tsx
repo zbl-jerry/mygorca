@@ -1,0 +1,222 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
+import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
+
+export function WebHostProxySettings({ environmentId }: { environmentId: string | null }) {
+  const [local, setLocal] = useState(false)
+  const [host, setHost] = useState('')
+  const [status, setStatus] = useState('')
+  const [result, setResult] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [target, setTarget] = useState('')
+  const address = useRef<HTMLInputElement>(null)
+  const bypass = useRef<HTMLInputElement>(null)
+  const revision = useRef(0)
+  const refresh = useCallback(async () => {
+    const current = ++revision.current
+    try {
+      const primary = await window.api.runtimeEnvironments.resolve({ selector: 'active' })
+      const selected = environmentId
+        ? await window.api.runtimeEnvironments.resolve({ selector: environmentId })
+        : primary
+      if (environmentId && selected.id !== environmentId) {
+        throw new Error('Unknown host')
+      }
+      if (current !== revision.current) {
+        return
+      }
+      const native = hasMygo() && selected.id === primary.id
+      setHost(native ? 'This Mac' : selected.name)
+      setLocal(native)
+      let summary: string
+      if (native) {
+        summary = await invokeMygo<string>('settings.proxyStatus')
+      } else {
+        const response = await window.api.runtime.call({
+          method: 'settings.proxyStatus',
+          executionHost:
+            selected.id === primary.id ? 'local' : toRuntimeExecutionHostId(selected.id)
+        })
+        if (!response.ok || typeof response.result !== 'string') {
+          throw new Error('Unavailable')
+        }
+        summary = response.result
+      }
+      if (current === revision.current) {
+        setStatus(summary)
+      }
+    } catch {
+      if (current === revision.current) {
+        setStatus('Error: Cannot read proxy status. Check the host connection and version.')
+      }
+    }
+  }, [environmentId])
+  useEffect(() => {
+    void refresh()
+    window.addEventListener('online', refresh)
+    window.addEventListener('mygorca-resumed', refresh)
+    window.addEventListener('mygorca-proxy-changed', refresh)
+    return () => {
+      window.removeEventListener('online', refresh)
+      window.removeEventListener('mygorca-resumed', refresh)
+      window.removeEventListener('mygorca-proxy-changed', refresh)
+    }
+  }, [refresh])
+
+  async function run(
+    op: 'settings.proxy' | 'settings.proxyManual' | 'settings.proxyTest',
+    arg: string
+  ) {
+    if (!local || busy) {
+      return
+    }
+    setBusy(true)
+    setError('')
+    setResult('')
+    try {
+      const reply = await invokeMygo<string>(op, arg)
+      if (op === 'settings.proxyTest') {
+        setResult(reply)
+      } else {
+        window.dispatchEvent(new Event('mygorca-proxy-saved'))
+      }
+      await refresh()
+    } catch {
+      setError(
+        'Request cancelled or rejected. Check the address, host secret storage and native confirmation.'
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="space-y-3 text-settings-detail">
+      <Label>HTTP proxy{host && ` · ${host}`}</Label>
+      <p
+        role="status"
+        className={`whitespace-pre-wrap break-all font-mono text-xs ${status.includes('Error:') ? 'text-destructive' : 'text-muted-foreground'}`}
+      >
+        {status || 'Reading proxy settings…'}
+      </p>
+      {status && !local && (
+        <p className="text-muted-foreground">
+          Read only. Change this host’s proxy on its own desktop.
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void refresh()}>
+          Recheck proxy
+        </Button>
+        {local && (
+          <>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void run('settings.proxy', 'system')}
+            >
+              Recheck and use system proxy
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void run('settings.proxy', 'manual')}
+            >
+              Use saved manual proxy
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => void run('settings.proxy', 'disabled')}
+            >
+              Disable proxy
+            </Button>
+          </>
+        )}
+      </div>
+      {local && (
+        <>
+          <p className="text-muted-foreground">
+            Disabling lasts until you select another mode. Shell scripts, CLI settings and VPNs may
+            still affect routing.
+          </p>
+          <Label htmlFor="settings-http-proxy-url">Manual HTTP or HTTPS proxy</Label>
+          <Input
+            id="settings-http-proxy-url"
+            type="password"
+            autoComplete="new-password"
+            ref={address}
+            maxLength={2048}
+            disabled={busy}
+            placeholder="https://user:password@proxy.example:8080"
+          />
+          <Label htmlFor="settings-http-proxy-bypass-rules">Bypass hosts (comma-separated)</Label>
+          <Input
+            id="settings-http-proxy-bypass-rules"
+            ref={bypass}
+            maxLength={4096}
+            disabled={busy}
+            placeholder=".example.com,internal.local"
+          />
+          <Button
+            size="sm"
+            disabled={busy}
+            onClick={() => {
+              if (!address.current?.value.trim()) {
+                setError('Enter a manual proxy URL.')
+                return
+              }
+              const input = `${address.current.value.trim()}\n${bypass.current?.value ?? ''}`
+              address.current.value = ''
+              void run('settings.proxyManual', input)
+            }}
+          >
+            Save and use manual proxy
+          </Button>
+          <Label htmlFor="proxy-test-origin">Test origin (HTTP or HTTPS, without a path)</Label>
+          <div className="flex flex-wrap gap-2">
+            <Input
+              className="min-w-0 flex-1"
+              id="proxy-test-origin"
+              value={target}
+              maxLength={2048}
+              autoComplete="off"
+              disabled={busy}
+              onChange={(event) => setTarget(event.target.value)}
+              placeholder="https://example.com"
+            />
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy || !target.trim()}
+              onClick={() => void run('settings.proxyTest', target.trim())}
+            >
+              Test connection
+            </Button>
+          </div>
+          {busy && <p role="status">Waiting for confirmation or host response…</p>}
+          {result && (
+            <p
+              role="status"
+              className={`whitespace-pre-wrap break-all font-mono text-xs ${/HTTP [123]\d\d$/.test(result) ? '' : 'text-destructive'}`}
+            >
+              {result}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          )}
+        </>
+      )}
+    </div>
+  )
+}

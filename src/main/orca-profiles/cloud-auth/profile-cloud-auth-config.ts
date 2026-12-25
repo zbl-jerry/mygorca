@@ -9,6 +9,7 @@ import {
   cleanCloudServiceUrl as cleanUrl,
   cleanCloudServiceOrigin as cleanOrigin
 } from '../../../shared/network/cloud-service-url'
+import { isSelfHostedEndpoint } from '../../../shared/network/cloud-service-url'
 import { resolvePushGatewayOrigin } from '../../runtime/push/push-gateway-origin'
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { isDeviceManaged } from '../managed-policy/managed-policy-state'
@@ -75,7 +76,8 @@ export function getOrcaCloudAuthConfig(
   const effectiveEnv: NodeJS.ProcessEnv = pinned ? {} : env
   const savedServer = pinned ? undefined : saved
   // Plain HTTP token endpoints are development-only.
-  const allowLoopbackHttp = !packaged
+  const selfHosted = env.ORCA_SELF_HOSTED === '1'
+  const allowLoopbackHttp = !packaged && !selfHosted
   const cleanEndpointUrl = (value: string | undefined): string | null =>
     cleanUrl(value, allowLoopbackHttp)
   const environmentValues = [
@@ -96,6 +98,12 @@ export function getOrcaCloudAuthConfig(
       : null
   if (!environmentOverride && savedServer?.enabled && !custom) {
     return { configured: false, setupMessage: 'The custom cloud server settings are invalid.' }
+  }
+  if (selfHosted && !environmentOverride && !custom) {
+    return {
+      configured: false,
+      setupMessage: 'Configure the self-hosted login service and Relay first.'
+    }
   }
   const apiBaseUrl = cleanEndpointUrl(
     environmentOverride
@@ -118,6 +126,16 @@ export function getOrcaCloudAuthConfig(
     }
   }
 
+  if (
+    selfHosted &&
+    [
+      apiBaseUrl,
+      relayDirectorUrl,
+      ...CLOUD_SERVER_ENV_KEYS.filter((key) => key.endsWith('_URL')).map((key) => effectiveEnv[key])
+    ].some((value) => value && !isSelfHostedEndpoint(value))
+  ) {
+    return { configured: false, setupMessage: 'Only private HTTPS cloud endpoints are permitted.' }
+  }
   const authBaseUrl = cleanEndpointUrl(effectiveEnv.ORCA_CLOUD_AUTH_URL) ?? apiBaseUrl
   return {
     configured: true,
@@ -172,7 +190,10 @@ export function allowsPlaintextOrcaCloudSession(
   packaged: boolean = isPackagedOrcaBuild()
 ): boolean {
   return (
-    env.ORCA_CLOUD_ALLOW_PLAINTEXT_SESSION === '1' && env.NODE_ENV !== 'production' && !packaged
+    env.ORCA_SELF_HOSTED !== '1' &&
+    env.ORCA_CLOUD_ALLOW_PLAINTEXT_SESSION === '1' &&
+    env.NODE_ENV !== 'production' &&
+    !packaged
   )
 }
 
@@ -180,5 +201,10 @@ export function isOrcaCloudDevAuthEnabled(
   env: NodeJS.ProcessEnv = process.env,
   packaged: boolean = isPackagedOrcaBuild()
 ): boolean {
-  return env.ORCA_CLOUD_DEV_AUTH === '1' && env.NODE_ENV !== 'production' && !packaged
+  return (
+    env.ORCA_SELF_HOSTED !== '1' &&
+    env.ORCA_CLOUD_DEV_AUTH === '1' &&
+    env.NODE_ENV !== 'production' &&
+    !packaged
+  )
 }

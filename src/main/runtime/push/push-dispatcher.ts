@@ -1,4 +1,5 @@
 // Send background push after socket fan-out without making sockets wait or fail on gateway results.
+import { pushCoverageDigest } from './push-token-digest'
 import {
   allowsMobilePushDelivery,
   mobilePushAlertContent
@@ -95,11 +96,10 @@ export class PushDispatcher {
     }
     const executionHost = event.type === 'notification' ? event.executionHost : undefined
     const tokenDigests = executionHost
-      ? livePushTargets(this.registry.listDevices(), Date.now()).flatMap(({ registration }) =>
-          registration.tokenDigest && allowsMobilePushDelivery(registration.filter, event)
-            ? [registration.tokenDigest]
-            : []
-        )
+      ? livePushTargets(this.registry.listDevices(), Date.now()).flatMap(({ registration }) => {
+          const digest = pushCoverageDigest(registration)
+          return digest && allowsMobilePushDelivery(registration.filter, event) ? [digest] : []
+        })
       : []
     if (!this.coverage || event.type !== 'notification' || !executionHost || !tokenDigests.length) {
       this.send(event, NO_COVERAGE)
@@ -152,7 +152,9 @@ export class PushDispatcher {
               this.slots.recordDelivery(
                 slot,
                 queued.then((ids) =>
-                  ids.has(registration.registrationId) ? registration.tokenDigest : undefined
+                  ids.has(registration.registrationId)
+                    ? pushCoverageDigest(registration)
+                    : undefined
                 )
               )
             }
@@ -199,16 +201,17 @@ export class PushDispatcher {
     }
     const targets = livePushTargets(this.registry.listDevices(), Date.now()).flatMap((target) => {
       const { deviceId, registration } = target
+      const digest = pushCoverageDigest(registration)
       if (
         !allowsMobilePushDelivery(registration.filter, event) ||
-        (registration.tokenDigest !== undefined && covered.has(registration.tokenDigest))
+        (digest !== undefined && covered.has(digest))
       ) {
         return []
       }
       if (event.emittedAt === undefined) {
         return [target]
       }
-      const holder = pushBurstHolder(deviceId, registration.tokenDigest)
+      const holder = pushBurstHolder(deviceId, digest)
       const slot = this.slots.reserve(holder, pushBurstSubject(event), event.emittedAt)
       return slot ? [{ ...target, slot }] : []
     })

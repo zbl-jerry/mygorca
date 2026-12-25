@@ -1,3 +1,4 @@
+import { MYGORCA_OMITTED_ARTIFACTS } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-standalone-artifacts.ts'
 import { build } from 'esbuild'
 import { createHash } from 'node:crypto'
 import { readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -68,6 +69,14 @@ export function orcadChildOutputFilename(entryPoint) {
   return basename(entryPoint).replace(/\.ts$/, '.js')
 }
 
+export function shippedOrcadChildEntries() {
+  return Object.values(ORCAD_CHILD_ENTRY_POINTS).filter(
+    (entry) =>
+      process.env.ORCA_SELF_HOSTED !== '1' ||
+      !MYGORCA_OMITTED_ARTIFACTS.has(orcadChildOutputFilename(entry))
+  )
+}
+
 export const ORCAD_EXTERNAL_MODULES = ['electron', 'node-pty', '@parcel/watcher', 'fsevents']
 
 // Bundled ESM resolves from the deployed bundle, like CommonJS __filename.
@@ -75,7 +84,15 @@ export const ORCAD_EXTERNAL_MODULES = ['electron', 'node-pty', '@parcel/watcher'
 const ORCAD_BUILD_MODE =
   process.env.ORCA_E2E_BUILD === '1' && !process.env.ORCA_BUILD_IDENTITY ? 'e2e' : 'production'
 
+// Pin both compiled reads and environment snapshots taken during module initialization.
+export const ORCAD_SELF_HOSTED_BANNER =
+  process.env.ORCA_SELF_HOSTED === '1'
+    ? 'process.env.ORCA_SELF_HOSTED="1";if(!Number.isInteger(+process.env.UV_THREADPOOL_SIZE)||+process.env.UV_THREADPOOL_SIZE<16)process.env.UV_THREADPOOL_SIZE="16";'
+    : ''
+const selfHostedDefines = ORCAD_SELF_HOSTED_BANNER ? { 'process.env.ORCA_SELF_HOSTED': '"1"' } : {}
+
 export const ORCAD_PRODUCTION_DEFINES = {
+  ...selfHostedDefines,
   'import.meta.env.MODE': JSON.stringify(ORCAD_BUILD_MODE),
   // Slot-only natives (the registry binding) fail closed instead of searching parent node_modules.
   'process.env.ORCA_ORCAD_SLOT_BUNDLE': JSON.stringify('1'),
@@ -85,7 +102,7 @@ export const ORCAD_PRODUCTION_DEFINES = {
 
 export const ORCAD_COMMONJS_MODULE_OPTIONS = {
   banner: {
-    js: 'var __orcadModuleUrl = require("node:url").pathToFileURL(__filename).href;'
+    js: `${ORCAD_SELF_HOSTED_BANNER}var __orcadModuleUrl = require("node:url").pathToFileURL(__filename).href;`
   },
   define: {
     'import.meta.url': '__orcadModuleUrl',
@@ -265,6 +282,8 @@ function buildOrcadEntryBundle(outfile, minify) {
 
 export function buildOrcadCli(outfile) {
   return build({
+    banner: { js: ORCAD_SELF_HOSTED_BANNER },
+    define: selfHostedDefines,
     entryPoints: [join(root, 'src/cli/index.ts')],
     bundle: true,
     platform: 'node',

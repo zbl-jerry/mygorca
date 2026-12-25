@@ -1,3 +1,4 @@
+import { prepareClaudeChatBinding } from './structured-session-claude-profile'
 import { AGENT_CHAT_PERMISSION_MODE_OPTION_ID } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import { resolveStructuredAgentSessionForkIntent } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-fork-intent'
 import {
@@ -172,15 +173,16 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
         ...(support.installation ? { agentInstallation: support.installation } : {})
       })
     }
+    const location = await this.resolveStructuredAgentSessionLocation(input.worktree)
+    const bindProfile = prepareClaudeChatBinding(input, location.wslDistro)
     await this.accounts.prepareHostAgentLaunch(input.agent)
     const settings = this.requireStore().getSettings()
-    const launchEnv = this.structuredAgentLaunchEnv(input.agent, settings)
+    const launchEnv = this.accountHomeEnv(input.agent, settings)
     const options = structuredLaunchSeedOptions(
       input.resumeFrom ? { ...settings, agentLaunchChoices: undefined } : settings,
       input.agent,
       input.seedSource ?? 'configured'
     )
-    const location = await this.resolveStructuredAgentSessionLocation(input.worktree)
     const definition = this.requireRegisteredStructuredAgent(input.agent)
     const host = getStructuredAgentSessionHost()
     const committedReplay = resolveCommittedStructuredAgentSessionAdoptionIntent({
@@ -223,6 +225,7 @@ export abstract class OrcaRuntimeWithGetStructuredAgentSessionCreateSupport exte
           })
         : null
     return {
+      ...(bindProfile ? { prepareChatRoute: bindProfile } : {}),
       envelope: {
         sessionId: input.envelope.sessionId,
         clientOperationId: input.envelope.clientOperationId,

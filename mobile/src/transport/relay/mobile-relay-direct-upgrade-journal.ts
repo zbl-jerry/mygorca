@@ -1,5 +1,6 @@
 import { Platform } from 'react-native'
 import * as z from 'zod'
+import { RelayIdentitySchema } from '../self-hosted-endpoint'
 import { hashRelayCredential } from '../../../../src/shared/remote-runtime/relay/relay-credential-hash'
 import {
   deletePairingKeychainItem,
@@ -14,6 +15,7 @@ export const MobileRelayDirectUpgradeJournalSchema = z
   .object({
     v: z.literal(1),
     hostId: z.string().min(1),
+    relayIdentity: RelayIdentitySchema.optional(),
     reqId: z.string().min(1).max(128),
     pendingResumeToken: Base64Url32ByteSchema,
     pendingResumeTokenHash: Base64Url32ByteSchema
@@ -28,12 +30,14 @@ function journalKey(hostId: string): string {
 
 export function createMobileRelayDirectUpgradeJournal(
   hostId: string,
-  randomBytes: (length: number) => Uint8Array
+  randomBytes: (length: number) => Uint8Array,
+  relayIdentity?: MobileRelayDirectUpgradeJournal['relayIdentity']
 ): MobileRelayDirectUpgradeJournal {
   const pendingResumeToken = encodeBase64Url(randomBytes(32))
   return MobileRelayDirectUpgradeJournalSchema.parse({
     v: 1,
     hostId,
+    ...(relayIdentity ? { relayIdentity } : {}),
     reqId: `upgrade-${encodeBase64Url(randomBytes(16))}`,
     pendingResumeToken,
     pendingResumeTokenHash: hashRelayCredential(pendingResumeToken)

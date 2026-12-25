@@ -1,5 +1,6 @@
+import { selfHosted } from '../src/distribution'
 import { useEffect, useMemo, useState } from 'react'
-import { useRouter } from 'expo-router'
+import { Redirect, useRouter } from 'expo-router'
 import { loadHosts, peekHosts } from '../src/host-catalog/host-store'
 import type { HostProfile } from '../src/host-catalog/host-profile'
 import { useFocusedSettingsHostClients } from '../src/settings/settings-host-client-connections'
@@ -7,6 +8,9 @@ import VoiceSettingsScreen from '../src/settings/voice-settings-screen'
 import { nativeVoiceSettingsOperations } from '../src/settings/native-voice-settings-operations'
 
 export default function NativeVoiceSettingsRoute() {
+  return selfHosted ? <Redirect href="/settings" /> : <EnabledVoiceSettings />
+}
+function EnabledVoiceSettings() {
   const router = useRouter()
   // Null until the first read, so a paired phone never flashes "connect a desktop".
   const [hosts, setHosts] = useState<HostProfile[] | null>(() => peekHosts())

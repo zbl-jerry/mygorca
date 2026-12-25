@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import type { ConfirmationDialogContextValue } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { confirmNativeChatCliForkQueuedPrompts } from '@/components/tab-bar/session-actions/native-chat-cli-fork-queued'
 import { claimNativeChatCliFork } from '@/components/tab-bar/session-actions/native-chat-cli-fork-pending'
@@ -112,7 +113,14 @@ export async function launchAiVaultCliFork(args: {
         throw conversationHostUnavailableError()
       }
     }
-    const prepared = await prepareAiVaultSessionForFork(session)
+    const prepared =
+      selfHosted && session.agent === 'claude' && session.structuredSession
+        ? await prepareAiVaultSessionForFork({
+            sourceChat: session.structuredSession,
+            executionHostId: session.executionHostId,
+            fork: true
+          })
+        : await prepareAiVaultSessionForFork(session)
     const target = await dropDeletedRemoteResumeCwd(prepared.session)
     const startup = buildAiVaultCliForkStartupForWorktree({
       state: useAppStore.getState(),

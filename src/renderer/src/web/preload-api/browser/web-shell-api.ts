@@ -1,3 +1,11 @@
+import { isMygoEditorOwner } from '@/lib/files/os-open/external-editor-open-capability'
+import {
+  BUILT_IN_EDITOR_COMMANDS,
+  DEFAULT_OPEN_IN_APPLICATIONS
+} from '../../../../../shared/editor/launch/open-in-applications'
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { readJson, SETTINGS_STORAGE_KEY } from '../web-storage'
+import { hasMygo, invokeMygo } from '../mygo'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import { holdBrowserAttachmentFiles } from '@/lib/files/drop/browser-attachment-files'
 import { resolveRuntimeFilePath } from '../workspaces/web-runtime-worktree-catalog'
@@ -25,26 +33,88 @@ function pickBrowserFiles(): Promise<File[]> {
 
 export function createShellApi(): NonNullable<Partial<PreloadApi>['shell']> {
   const openResult = { ok: true } as const
+  const editors = () =>
+    readJson<Partial<GlobalSettings>>(SETTINGS_STORAGE_KEY, {}).openInApplications
+  const local = async (
+    path: string,
+    owner: string,
+    op = 'open.editor',
+    editor?: string
+  ): Promise<void> => {
+    if (!isMygoEditorOwner(owner)) {
+      throw new Error('Cannot open a remote path locally')
+    }
+    await invokeMygo(
+      op,
+      op === 'open.editor'
+        ? JSON.stringify({ path, editor: editor ?? editors()?.[0]?.command })
+        : path
+    )
+  }
   return {
-    openPath: (path) =>
-      Promise.resolve(window.open(path, '_blank', 'noopener,noreferrer') as never),
-    openInFileManager: () => Promise.resolve(openResult),
-    openInExternalEditor: () => Promise.resolve(openResult),
-    openUrl: (url) => Promise.resolve(window.open(url, '_blank', 'noopener,noreferrer') as never),
-    openFilePath: () => Promise.resolve(false),
-    openFileUri: (uri) => {
+    openPath: (path, owner) =>
+      hasMygo()
+        ? local(path, owner)
+        : Promise.resolve(window.open(path, '_blank', 'noopener,noreferrer') as never),
+    openInFileManager: async (path, owner) => {
+      if (hasMygo()) {
+        await local(path, owner, 'open.folder')
+      }
+      return openResult
+    },
+    openInExternalEditor: async (request) => {
+      if (!isMygoEditorOwner(request.ownerHostId) || request.connectionId) {
+        return { ok: false, reason: 'remote-runtime-unsupported' }
+      }
+      const editor =
+        request.openInApplicationId !== undefined
+          ? (editors() ?? DEFAULT_OPEN_IN_APPLICATIONS).find(
+              (app) => app.id === request.openInApplicationId
+            )?.command
+          : request.builtInEditorId
+            ? BUILT_IN_EDITOR_COMMANDS[request.builtInEditorId]
+            : request.command
+      if (
+        (request.openInApplicationId !== undefined ||
+          request.builtInEditorId ||
+          request.command !== undefined) &&
+        !editor
+      ) {
+        return { ok: false, reason: 'launch-failed' }
+      }
+      try {
+        await local(request.path, request.ownerHostId, 'open.editor', editor)
+        return openResult
+      } catch {
+        return { ok: false, reason: 'launch-failed' }
+      }
+    },
+    openUrl: (url) =>
+      hasMygo()
+        ? invokeMygo<void>('open.url', url)
+        : Promise.resolve(window.open(url, '_blank', 'noopener,noreferrer') as never),
+    openFilePath: (path, owner) =>
+      hasMygo() ? local(path, owner).then(() => true) : Promise.resolve(false),
+    openFileUri: (uri, owner) => {
+      if (hasMygo()) {
+        const url = new URL(uri)
+        if (url.protocol !== 'file:' || url.host) {
+          return Promise.resolve('failed')
+        }
+        return local(decodeURIComponent(url.pathname), owner).then(() => 'opened' as const)
+      }
       window.open(uri, '_blank', 'noopener,noreferrer')
       return Promise.resolve('opened')
     },
     pathExists: async (path) => pathExistsOnRuntime(path),
     // Without this the fallback proxy answers `undefined` and the caller's batch rejects.
     pathsExist: (paths) => Promise.all(paths.map((path) => pathExistsOnRuntime(path))),
-    pickAttachment: () => Promise.resolve(null),
+    pickAttachment: () => (hasMygo() ? invokeMygo('pick.file') : Promise.resolve(null)),
     // Tokens for the picked files, which the chat upload reads; a browser has no file paths.
     pickAttachments: async () => holdBrowserAttachmentFiles(await pickBrowserFiles()),
-    pickImage: () => Promise.resolve(null),
-    pickRepoIconImage: () => Promise.resolve(null),
-    pickAudio: () => Promise.resolve(null),
-    pickDirectory: () => Promise.resolve(null)
+    pickImage: () => invokeMygo('pick.image'),
+    pickRepoIconImage: () => invokeMygo('pick.icon'),
+    pickAudio: () => invokeMygo('pick.audio'),
+    pickDirectory: () => (hasMygo() ? invokeMygo('pick.directory') : Promise.resolve(null))
   }
 }

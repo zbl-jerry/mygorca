@@ -1,3 +1,4 @@
+import { selfHosted } from '../../distribution'
 import { isGooglePlayInstall, useWallAppUpdate } from '../../app-update/use-wall-app-update'
 import { openExternalLink } from '../../platform/external-links/external-link'
 import { leaveHostRoute } from '../../host-route-exit'
@@ -98,6 +99,9 @@ function blockBody(
       'The workspace cached for this host is older than the host expects. Reconnect to this host to download the current one.'
     )
   }
+  if (selfHosted) {
+    return 'Install a compatible Mygorca APK from your server administrator.'
+  }
   if (verdict.reason === 'mobile-too-old') {
     switch (mobileUpdateChannel()) {
       case 'app-store':
@@ -197,7 +201,7 @@ function PhoneSideWall({
   const router = useRouteHandoff()
   const mobileAction = useMobileUpdateLink()
   // No download to offer when the fix is a refetch: reconnecting is what this screen leaves you to do.
-  const primaryAction = remedy === 'refresh-bundle' ? null : mobileAction
+  const primaryAction = selfHosted || remedy === 'refresh-bundle' ? null : mobileAction
 
   const title = blockTitle(remedy, t)
   const body = blockBody(verdict, remedy, t)

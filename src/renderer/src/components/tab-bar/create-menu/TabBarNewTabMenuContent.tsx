@@ -1,4 +1,6 @@
 import React from 'react'
+import { ClaudeProfileMenu } from './ClaudeProfileMenu'
+import { selfHosted } from '@/lib/self-hosted'
 import { DropdownMenuSeparator } from '@/components/ui/dropdown-menu'
 import { ProjectedAgentMenuItems } from '../../agent/launch-menu/AgentMenuItems'
 import { OpenAgentSettingsMenuItem } from '../../agent/launch-menu/OpenAgentSettingsMenuItem'
@@ -233,6 +235,15 @@ const TabBarNewTabMenuBody = React.memo(function TabBarNewTabMenuBody({
       {showStaticCreateMenuItems && showAgentLaunchItems && !botGroup && workspaceTabs === 'all' ? (
         <>
           <DropdownMenuSeparator />
+          {selfHosted && !bot ? (
+            <ClaudeProfileMenu
+              terminalOnly={terminalOnly}
+              worktreeId={worktreeId}
+              groupId={resolvedGroupId}
+              model={agentMenu}
+              launch={launchAgentRow}
+            />
+          ) : null}
           {bot ? (
             <OpenAgentSettingsMenuItem variant="create" />
           ) : (

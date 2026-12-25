@@ -1,3 +1,4 @@
+import { hasMygo } from '@/web/preload-api/mygo'
 import { isRuntimeOwnedSshTargetId } from '../../../../shared/execution-host/execution-host'
 import {
   getRuntimeSshAccess,
@@ -41,4 +42,22 @@ export function getWorkspaceEditorSshHost(
   return targetId && !isRuntimeOwnedSshTargetId(targetId)
     ? { environmentId, sshTargetId: targetId }
     : null
+}
+
+export function mygoWorkspaceOwnerMismatch(
+  state: WorktreeOperationRouteState,
+  ref: WorkspaceOwnerRef | null | undefined,
+  runtimeEnvironmentId?: string | null
+): boolean {
+  if (!hasMygo() || !ref) {
+    return false
+  }
+  const match = resolveOwner(state, ref)
+  if (match.kind !== 'resolved' || match.owner.at !== 'local') {
+    return true
+  }
+  const { endpoint } = match.owner
+  return endpoint.kind === 'environment'
+    ? endpoint.environmentId !== runtimeEnvironmentId
+    : !!runtimeEnvironmentId
 }

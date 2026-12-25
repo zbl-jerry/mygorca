@@ -21,6 +21,7 @@ export type WebRuntimeTransportSubscription = {
   params: unknown
   callbacks: WebRuntimeSubscriptionCallbacks
   needsReplay: boolean
+  expectedRuntimeId?: string
 }
 
 export type WebRuntimeSubscribeOptions = {

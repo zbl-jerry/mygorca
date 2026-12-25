@@ -1,3 +1,4 @@
+import { hasMygo } from '@/web/preload-api/mygo'
 import { useTranslate } from '../../../i18n/use-translate'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { OrcaSignInButton, OrcaSignInWaitNotice } from '../../orca-profiles/OrcaSignInProgress'
@@ -31,15 +32,20 @@ export function MobileRelaySignInPanel({
         <OrcaSignInWaitNotice className="min-w-0 flex-1" />
       ) : (
         <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-          {ownServer
+          {hasMygo()
             ? t(
-                'auto.components.settings.MobilePairingConnectionOptions.ownRelaySignInDetail',
-                'Signs this desktop in to your server and routes the phone through your relay. LAN does not need an account.'
+                'settings.customRelay.signInDetail',
+                'Sign in to your server to connect your phone through your relay.'
               )
-            : t(
-                'auto.components.settings.MobilePairingConnectionOptions.relaySignInDetail',
-                'Signs this desktop in to Orca and routes the phone through Orca’s servers. LAN does not need an account.'
-              )}
+            : ownServer
+              ? t(
+                  'auto.components.settings.MobilePairingConnectionOptions.ownRelaySignInDetail',
+                  'Signs this desktop in to your server and routes the phone through your relay. LAN does not need an account.'
+                )
+              : t(
+                  'auto.components.settings.MobilePairingConnectionOptions.relaySignInDetail',
+                  'Signs this desktop in to Orca and routes the phone through Orca’s servers. LAN does not need an account.'
+                )}
         </p>
       )}
       <OrcaSignInButton size="sm" className="shrink-0">
