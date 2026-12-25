@@ -1,0 +1,484 @@
+name: Mygorca Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 4-part version (e.g. 1.4.214.1). Defaults to package.json version + run number
+        type: string
+      prerelease:
+        description: Mark GitHub Release as prerelease (skips updating Docker latest tag)
+        type: boolean
+        default: false
+      draft:
+        description: Create GitHub Release as draft (skips updating Docker latest tag)
+        type: boolean
+        default: false
+      publish_docker:
+        description: Build and push self-hosted Docker images to GHCR
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mygorca-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  ORCA_SELF_HOSTED: '1'
+  ORCA_BACKGROUND_LAUNCH: '1'
+  ORCAD_OMIT_AGENT_BROWSER: '1'
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+      owner_lc: ${{ steps.meta.outputs.owner_lc }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      draft: ${{ steps.meta.outputs.draft }}
+      publish_docker: ${{ steps.meta.outputs.publish_docker }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Resolve release version and metadata
+        id: meta
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+          INPUT_DRAFT: ${{ inputs.draft }}
+          INPUT_PUBLISH_DOCKER: ${{ inputs.publish_docker }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="$GITHUB_REF_NAME"
+            raw="${tag#v}"
+            prerelease=false
+            if [[ "$raw" == *-* ]]; then
+              prerelease=true
+              raw="${raw%%-*}"
+            fi
+            draft=false
+            publish_docker=true
+          else
+            if [ -n "$INPUT_VERSION" ]; then
+              raw="${INPUT_VERSION#v}"
+            else
+              base=$(node -p 'require("./package.json").version')
+              raw="${base}.${GITHUB_RUN_NUMBER}"
+            fi
+            tag="v${raw}"
+            prerelease="${INPUT_PRERELEASE:-false}"
+            draft="${INPUT_DRAFT:-false}"
+            publish_docker="${INPUT_PUBLISH_DOCKER:-true}"
+          fi
+          if [[ "$raw" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            version="${raw}.0"
+          else
+            version="$raw"
+          fi
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid 4-part version '$version' (derived from '$tag'). Expected X.Y.Z.W." >&2
+            exit 1
+          fi
+          owner_lc=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "owner_lc=$owner_lc"
+            echo "prerelease=$prerelease"
+            echo "draft=$draft"
+            echo "publish_docker=$publish_docker"
+          } >> "$GITHUB_OUTPUT"
+
+  macos:
+    needs: prepare
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: mygo-desktop/go.mod
+          cache-dependency-path: mygo-desktop/go.sum
+      - name: Install workspace dependencies and pinned Bun
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm rebuild bun
+          test "$(node_modules/.bin/bun --version)" = "$(node -p 'require("./package.json").devDependencies.bun')"
+          pnpm --dir mobile install --frozen-lockfile
+          pnpm run build:cli
+      - name: Build macOS host runtime and web bundles
+        env:
+          MYGORCA_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          node config/scripts/native-build/build-orca-terminal-host.mjs
+          node config/scripts/native-build/build-orca-sidecar.mjs
+          node config/scripts/native-build/posix/build-provider-exec.mjs --host-compiler
+          pnpm run build:mobile-web
+          pnpm run build:web
+          ORCAD_BUN_EXECUTABLE="$PWD/node_modules/.bin/bun" pnpm run build:orcad:bun
+          node config/scripts/native-build/macos/build-socket-owner-macos.mjs
+          cp native/socket-owner-macos/.build/release/orca-socket-owner out/orcad-bun/
+          node config/scripts/mygorca/stage.mjs
+      - name: Sign and package macOS DMG and darwin-arm64 host
+        shell: bash
+        env:
+          MYGORCA_VERSION: ${{ needs.prepare.outputs.version }}
+          MYGORCA_MACOS_P12_BASE64: ${{ secrets.MYGORCA_MACOS_P12_BASE64 }}
+          MYGORCA_MACOS_PASS: ${{ secrets.MYGORCA_MACOS_PASS }}
+          MYGORCA_MACOS_PEM_BASE64: ${{ secrets.MYGORCA_MACOS_PEM_BASE64 }}
+          MYGORCA_HOST_SIGNING_KEY_BASE64: ${{ secrets.MYGORCA_HOST_SIGNING_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          for var in MYGORCA_MACOS_P12_BASE64 MYGORCA_MACOS_PASS MYGORCA_MACOS_PEM_BASE64 MYGORCA_HOST_SIGNING_KEY_BASE64; do
+            if [ -z "${!var}" ]; then
+              echo "Missing required secret: $var" >&2
+              exit 1
+            fi
+          done
+          signing_home=$(mktemp -d "$RUNNER_TEMP/mygorca-signing.XXXXXXXX")
+          trap 'rm -rf -- "$signing_home"' EXIT
+          mkdir -m 700 "$signing_home/.mygorca" "$signing_home/.mygorca/macos" "$signing_home/.mygorca/host-signing"
+          printf '%s' "$MYGORCA_MACOS_P12_BASE64" | base64 -d > "$signing_home/.mygorca/macos/release.p12"
+          printf '%s\n' "$MYGORCA_MACOS_PASS" > "$signing_home/.mygorca/macos/release.pass"
+          printf '%s' "$MYGORCA_MACOS_PEM_BASE64" | base64 -d > "$signing_home/.mygorca/macos/release.pem"
+          printf '%s' "$MYGORCA_HOST_SIGNING_KEY_BASE64" | base64 -d > "$signing_home/.mygorca/host-signing/private.pem"
+          chmod 600 \
+            "$signing_home/.mygorca/macos/release.p12" \
+            "$signing_home/.mygorca/macos/release.pass" \
+            "$signing_home/.mygorca/macos/release.pem" \
+            "$signing_home/.mygorca/host-signing/private.pem"
+
+          GOPATH=$(go env GOPATH)
+          GOCACHE=$(go env GOCACHE)
+          export GOPATH GOCACHE
+          export MYGORCA_HOST="$PWD/mygo-desktop/resources/orcad"
+          export MYGORCA_WEB="$PWD/mygo-desktop/resources/renderer-web"
+
+          HOME="$signing_home" node mygo-desktop/package.mjs --self-signed
+          (cd out/mygorca-macos && shasum -a 256 -c ./*.dmg.sha256 && codesign --verify --strict --deep Mygorca.app)
+
+          host="$PWD/out/mygorca-macos/Mygorca.app/Contents/Resources/orcad"
+          MYGORCA_HOST="$host" node config/scripts/mygorca/package-host.mjs
+          target=$(cat "$host/.server-target")
+          build=$(cat "$host/.build-hash")
+          archive="out/mygorca-hosts/Mygorca-host-$target-$build.tar.gz"
+          pin=$(node -e 'const c=require("node:crypto"),fs=require("node:fs");const k=c.createPublicKey(c.createPrivateKey(fs.readFileSync(process.argv[1])));console.log(c.createHash("sha256").update(k.export({type:"spki",format:"der"})).digest("hex"))' "$signing_home/.mygorca/host-signing/private.pem")
+          HOME="$signing_home" node config/scripts/mygorca/host-signature.mjs sign "$archive" "$target" "$build" "$MYGORCA_VERSION"
+          HOME="$signing_home" node config/scripts/mygorca/host-signature.mjs verify "$archive" "$target" "$build" "$MYGORCA_VERSION" "$pin"
+
+          mkdir -p out/release-assets
+          cp out/mygorca-macos/Mygorca-"$MYGORCA_VERSION"-arm64.dmg \
+             out/mygorca-macos/Mygorca-"$MYGORCA_VERSION"-arm64.dmg.sha256 \
+             out/mygorca-macos/Mygorca-"$MYGORCA_VERSION"-arm64.dmg.json \
+             "$archive" \
+             "$archive.sha256" \
+             "$archive.sig.json" \
+             out/release-assets/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-macos
+          path: out/release-assets/*
+          if-no-files-found: error
+
+  linux-host:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install workspace dependencies and pinned Bun
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm rebuild bun
+          test "$(node_modules/.bin/bun --version)" = "$(node -p 'require("./package.json").devDependencies.bun')"
+          pnpm --dir mobile install --frozen-lockfile
+          pnpm run build:cli
+      - name: Build and verify Linux x64 host archive
+        env:
+          MYGORCA_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          node config/scripts/native-build/build-orca-terminal-host.mjs
+          node config/scripts/native-build/build-orca-sidecar.mjs
+          node config/scripts/native-build/posix/build-provider-exec.mjs --host-compiler
+          pnpm run build:mobile-web
+          pnpm run build:web
+          ORCAD_BUN_EXECUTABLE="$PWD/node_modules/.bin/bun" pnpm run build:orcad:bun
+          node config/scripts/mygorca/stage.mjs
+          node config/scripts/mygorca/package-host.mjs
+          cd out/mygorca-hosts
+          shasum -a 256 -c ./Mygorca-host-*.tar.gz.sha256
+          tar -xzf Mygorca-host-*.tar.gz
+          (cd Mygorca-host-*/ && shasum -a 256 -c SHA256SUMS && ./orcad --orcad-native-preflight)
+      - name: Sign Linux host archive
+        shell: bash
+        env:
+          MYGORCA_VERSION: ${{ needs.prepare.outputs.version }}
+          MYGORCA_HOST_SIGNING_KEY_BASE64: ${{ secrets.MYGORCA_HOST_SIGNING_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          if [ -z "$MYGORCA_HOST_SIGNING_KEY_BASE64" ]; then
+            echo "Missing required secret: MYGORCA_HOST_SIGNING_KEY_BASE64" >&2
+            exit 1
+          fi
+          signing_home=$(mktemp -d "$RUNNER_TEMP/mygorca-host.XXXXXXXX")
+          trap 'rm -rf -- "$signing_home"' EXIT
+          mkdir -m 700 "$signing_home/.mygorca" "$signing_home/.mygorca/host-signing"
+          printf '%s' "$MYGORCA_HOST_SIGNING_KEY_BASE64" | base64 -d > "$signing_home/.mygorca/host-signing/private.pem"
+          chmod 600 "$signing_home/.mygorca/host-signing/private.pem"
+
+          host="out/orcad-bun"
+          target=$(cat "$host/.server-target")
+          build=$(cat "$host/.build-hash")
+          archive="out/mygorca-hosts/Mygorca-host-$target-$build.tar.gz"
+          pin=$(node -e 'const c=require("node:crypto"),fs=require("node:fs");const k=c.createPublicKey(c.createPrivateKey(fs.readFileSync(process.argv[1])));console.log(c.createHash("sha256").update(k.export({type:"spki",format:"der"})).digest("hex"))' "$signing_home/.mygorca/host-signing/private.pem")
+          HOME="$signing_home" node config/scripts/mygorca/host-signature.mjs sign "$archive" "$target" "$build" "$MYGORCA_VERSION"
+          HOME="$signing_home" node config/scripts/mygorca/host-signature.mjs verify "$archive" "$target" "$build" "$MYGORCA_VERSION" "$pin"
+
+          mkdir -p out/release-assets
+          cp "$archive" "$archive.sha256" "$archive.sig.json" out/release-assets/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-linux-host
+          path: out/release-assets/*
+          if-no-files-found: error
+
+  android:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          package-json-file: mobile/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: pnpm install --frozen-lockfile
+      - name: Build and sign Android APK
+        shell: bash
+        env:
+          MYGORCA_ANDROID_P12_BASE64: ${{ secrets.MYGORCA_ANDROID_P12_BASE64 }}
+          MYGORCA_ANDROID_PASS: ${{ secrets.MYGORCA_ANDROID_PASS }}
+        run: |
+          set -euo pipefail
+          set +x
+          umask 077
+          for var in MYGORCA_ANDROID_P12_BASE64 MYGORCA_ANDROID_PASS; do
+            if [ -z "${!var}" ]; then
+              echo "Missing required secret: $var" >&2
+              exit 1
+            fi
+          done
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          "$tools/sdkmanager" 'platforms;android-37' 'build-tools;37.0.0'
+          signing_home=$(mktemp -d "$RUNNER_TEMP/mygorca-android.XXXXXXXX")
+          trap 'rm -rf -- "$signing_home"' EXIT
+          mkdir -m 700 "$signing_home/.android" "$signing_home/.android/mygorca" "$signing_home/.gradle"
+          printf '%s' "$MYGORCA_ANDROID_P12_BASE64" | base64 -d > "$signing_home/.android/mygorca/release.p12"
+          printf '%s\n' "$MYGORCA_ANDROID_PASS" > "$signing_home/.android/mygorca/release.pass"
+          chmod 600 "$signing_home/.android/mygorca/release.p12" "$signing_home/.android/mygorca/release.pass"
+          echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' > "$signing_home/.gradle/gradle.properties"
+          export HOME="$signing_home" GRADLE_USER_HOME="$signing_home/.gradle"
+          bash scripts/build-mygorca-apk.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-android
+          path: |
+            out/mygorca-android/Mygorca-*.apk
+            out/mygorca-android/Mygorca-*.apk.sha256
+          if-no-files-found: error
+
+  docker:
+    needs: prepare
+    if: needs.prepare.outputs.publish_docker == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push relay-auth image
+        id: auth
+        uses: docker/build-push-action@v6
+        with:
+          context: cloud
+          file: cloud/apps/relay-auth/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-relay-auth:${{ needs.prepare.outputs.tag }}
+            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-relay-auth:${{ needs.prepare.outputs.version }}
+            ${{ needs.prepare.outputs.prerelease == 'false' && needs.prepare.outputs.draft == 'false' && format('ghcr.io/{0}/mygorca-relay-auth:latest', needs.prepare.outputs.owner_lc) || '' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=mygorca-relay-auth
+          cache-to: type=gha,mode=max,scope=mygorca-relay-auth
+      - name: Build and push relay image
+        id: relay
+        uses: docker/build-push-action@v6
+        with:
+          context: cloud
+          file: cloud/apps/relay/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-relay:${{ needs.prepare.outputs.tag }}
+            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-relay:${{ needs.prepare.outputs.version }}
+            ${{ needs.prepare.outputs.prerelease == 'false' && needs.prepare.outputs.draft == 'false' && format('ghcr.io/{0}/mygorca-relay:latest', needs.prepare.outputs.owner_lc) || '' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=mygorca-relay
+          cache-to: type=gha,mode=max,scope=mygorca-relay
+      - name: Build and push push-gateway image
+        id: push
+        uses: docker/build-push-action@v6
+        with:
+          context: cloud
+          file: cloud/apps/push/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-push:${{ needs.prepare.outputs.tag }}
+            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-push:${{ needs.prepare.outputs.version }}
+            ${{ needs.prepare.outputs.prerelease == 'false' && needs.prepare.outputs.draft == 'false' && format('ghcr.io/{0}/mygorca-push:latest', needs.prepare.outputs.owner_lc) || '' }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=mygorca-push
+          cache-to: type=gha,mode=max,scope=mygorca-push
+      - name: Record published GHCR image digests
+        shell: bash
+        env:
+          OWNER_LC: ${{ needs.prepare.outputs.owner_lc }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          AUTH_DIGEST: ${{ steps.auth.outputs.digest }}
+          RELAY_DIGEST: ${{ steps.relay.outputs.digest }}
+          PUSH_DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          set -euo pipefail
+          mkdir -p out/docker-meta
+          cat > out/docker-meta/docker-images.md <<EOF
+          ### Self-Hosted Docker Images (GHCR)
+
+          - \`ghcr.io/${OWNER_LC}/mygorca-relay-auth:${TAG}\` (\`${AUTH_DIGEST}\`)
+          - \`ghcr.io/${OWNER_LC}/mygorca-relay:${TAG}\` (\`${RELAY_DIGEST}\`)
+          - \`ghcr.io/${OWNER_LC}/mygorca-push:${TAG}\` (\`${PUSH_DIGEST}\`)
+          EOF
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-docker
+          path: out/docker-meta/docker-images.md
+          if-no-files-found: error
+
+  publish-release:
+    needs: [prepare, macos, linux-host, android, docker]
+    if: >-
+      always() &&
+      needs.prepare.result == 'success' &&
+      needs.macos.result == 'success' &&
+      needs.linux-host.result == 'success' &&
+      needs.android.result == 'success' &&
+      (needs.docker.result == 'success' || needs.docker.result == 'skipped')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS and publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          PRERELEASE: ${{ needs.prepare.outputs.prerelease }}
+          DRAFT: ${{ needs.prepare.outputs.draft }}
+        run: |
+          set -euo pipefail
+          docker_notes=""
+          if [ -f dist/docker-images.md ]; then
+            docker_notes=$(cat dist/docker-images.md)
+            rm -f dist/docker-images.md
+          fi
+          (cd dist && shasum -a 256 -- * > SHA256SUMS.txt)
+          cat > release-notes.md <<EOF
+          ## Mygorca ${TAG}
+
+          Self-hosted release signed with the persistent project signing identities.
+
+          ${docker_notes}
+
+          ### Verification
+          Verify downloaded files with \`shasum -a 256 -c SHA256SUMS.txt\`.
+          EOF
+
+          args=(--title "Mygorca ${TAG}" --notes-file release-notes.md --target "$GITHUB_SHA")
+          if [ "$PRERELEASE" = "true" ]; then args+=(--prerelease); fi
+          if [ "$DRAFT" = "true" ]; then args+=(--draft); fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+            gh release edit "$TAG" --notes-file release-notes.md
+          else
+            gh release create "$TAG" dist/* "${args[@]}"
+          fi
