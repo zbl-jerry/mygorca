@@ -1,11 +1,11 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
 
-// beta.14 downloads delta bases in the CLI, outside the application's HTTP client.
+// MyGo downloads delta bases in the CLI, outside the application's HTTP client.
 export function restrictUpdateDownloads(source, origin) {
   if (
     createHash('sha256').update(source).digest('hex') !==
-    'ba2832366655c9dde8efcd1a252fdde70768f6bf2a771357c388d88b2f9b6027'
+    '29708311a3df358a451e656f01d0e2ba4bbf4b91db41f4a09c2e0d3c40e0d251'
   ) {
     throw new Error('Review the MyGo update downloader before changing the pinned CLI')
   }
@@ -25,8 +25,8 @@ export function restrictUpdateDownloads(source, origin) {
       'return nil, errors.New("could not verify Mygorca delta manifest source")'
     )
     .replace(
-      /warnf\("No delta update from %s for %s: %v", base.Version, target, err\)\s+continue/,
-      'return nil, errors.New("could not verify Mygorca delta base")'
+      /warnf\("No delta update from %s for %s: %v", bases\[i\].Version, target, r.err\)\s+continue/,
+      'return nil, fmt.Errorf("could not verify Mygorca delta base %s", bases[i].Version)'
     )
 }
 

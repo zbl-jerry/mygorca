@@ -1,0 +1,217 @@
+name: Mygorca CI
+
+on:
+  push:
+    branches: [dev, self-hosted, 'self-hosted/**']
+    paths-ignore:
+      - '**/*.md'
+  pull_request:
+    branches: [dev, self-hosted]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - '**/*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mygorca-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  ORCA_BACKGROUND_LAUNCH: '1'
+  EXPO_NO_TELEMETRY: '1'
+
+jobs:
+  changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Detect native Rust changes
+        id: filter
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = workflow_dispatch ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- \
+            'native/**/*.rs' \
+            'native/**/Cargo.toml' \
+            'native/**/Cargo.lock' \
+            'native/**/.cargo/**' \
+            'config/scripts/native-build/rust-clippy.mjs' \
+            'config/scripts/native-build/build-orca-sidecar.mjs' \
+            'config/scripts/native-build/build-orca-terminal-host.mjs' \
+            'config/scripts/native-build/rust-binary-build.mjs' \
+            'config/scripts/native-build/rustup-target.mjs' \
+            'src/main/pty/rust-pty-host/**' | grep -q .; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  typecheck-and-unit:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+      - name: Install dependencies and pinned Bun
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm rebuild bun
+          test "$(node_modules/.bin/bun --version)" = "$(node -p 'require("./package.json").devDependencies.bun')"
+      - name: Typecheck node, web, and cli
+        run: pnpm run typecheck:ci --bun-concurrency=2 --bun-threads=2
+      - name: Run Mygorca self-hosted unit tests
+        env:
+          ORCA_SELF_HOSTED: '1'
+        run: |
+          pnpm test \
+            src/shared/self-hosted/feature-policy.test.ts \
+            src/shared/settings/custom-cloud-server.test.ts \
+            src/main/network/execution-host-proxy.test.ts \
+            src/main/claude/claude-env-profiles.test.ts \
+            src/main/ai-vault/structured-sessions/claude-fork-route.test.ts \
+            src/main/automations/dispatch/automation-profile-pause.test.ts \
+            src/main/backend/self-hosted-sharing.test.ts \
+            src/main/orcad/mygo-proxy.test.ts \
+            src/main/orcad/runtime-relay/desktop-credentials.test.ts \
+            src/main/orcad/runtime-relay/forward-registry.test.ts \
+            src/main/orcad/runtime-relay/port-forward.test.ts \
+            src/main/runtime/client/settings/runtime-client-settings-self-hosted.test.ts \
+            src/renderer/src/i18n/self-hosted-brand.test.ts \
+            src/renderer/src/web/runtime/client/web-runtime-connection-frame-router.test.ts \
+            --maxWorkers=2
+      - name: Run network proxy routing unit tests
+        run: |
+          pnpm test \
+            src/main/network/configured-proxy-child-env.test.ts \
+            src/main/network/node-env-proxy-fetch.test.ts \
+            src/main/network/system-proxy-child-env.test.ts \
+            src/main/network/websocket-proxy-route.test.ts \
+            --maxWorkers=2
+
+  mygo-desktop:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: mygo-desktop/go.mod
+          cache-dependency-path: mygo-desktop/go.sum
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Run MyGo Go tests and vet
+        working-directory: mygo-desktop
+        run: go test -count=1 ./... && go vet ./...
+      - name: Run MyGo desktop helper tests
+        run: node --test mygo-desktop/manual-start.test.mjs
+
+  cloud:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: cloud
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          package-json-file: cloud/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: cloud/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run build:libs
+      - run: pnpm --filter @orca-cloud/relay-auth test --maxWorkers=2
+
+  mobile:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-pnpm
+        with:
+          package-json-file: mobile/package.json
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - name: Run Mygorca mobile unit tests
+        run: |
+          pnpm test \
+            src/app-update/private-android-update-source.test.ts \
+            src/pairing/mobile-relay-pairing-removal.test.ts \
+            src/pairing/self-hosted-relay-recovery.test.ts \
+            src/pairing/self-hosted-relay-route.test.ts \
+            src/transport/relay/mobile-relay-direct-upgrade.test.ts \
+            src/transport/relay/self-hosted-credential-rotation.test.ts \
+            --maxWorkers=2
+
+  rust-native:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Run Rust clippy and tests
+        shell: bash
+        run: |
+          rustup component add clippy
+          node config/scripts/native-build/rust-clippy.mjs --test

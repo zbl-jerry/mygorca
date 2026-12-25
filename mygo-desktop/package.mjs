@@ -143,9 +143,8 @@ try {
       ` -X main.personalLeaf=${leaf} -X main.personalKey=${updates.publicKey} -X main.personalFeed=${feed}` +
       ` -X github.com/egoist/mygo.packageUpdateFeed=${feed} -X github.com/egoist/mygo.packageUpdateKey=${updates.publicKey} -X github.com/egoist/mygo.packageUpdateTarget=darwin-arm64`
   }
-  // beta.14 drops hidden directories, including the mandatory Claude plugin manifest.
   const cli = JSON.parse(
-    execFileSync('go', ['mod', 'download', '-json', 'github.com/egoist/mygo@v1.0.0-beta.14'], {
+    execFileSync('go', ['mod', 'download', '-json', 'github.com/egoist/mygo'], {
       cwd: work,
       encoding: 'utf8'
     })
@@ -154,6 +153,7 @@ try {
   cpSync(cli.Dir, tools, { recursive: true })
   execFileSync('/bin/chmod', ['-R', 'u+w', tools])
   enableManualStart(work, tools)
+  // MyGo skips hidden directories, including the mandatory Claude plugin manifest.
   const resources = join(tools, 'cmd/mygo/resources.go')
   const patch = readFileSync(resources, 'utf8').replace(
     'return strings.HasPrefix(name, ".")',

@@ -31,7 +31,7 @@
 
 ## 复现历史增量与入口探针
 
-macOS 15.7.7 arm64，Node 24.22.3、缓存 Bun 1.5.0、Go 1.27.3、`mygo-desktop/go.mod` 固定的 MyGo v1.0.0-beta.14。需本地 Git 历史、已安装依赖、Go 缓存和已有 `out/mygorca-libs/darwin-arm64/orcad.libsqlite3.dylib`。脚本只读取该库，在临时目录构建并自动清理，输出采样、字节数及 SHA-256。
+macOS 15.7.7 arm64，Node 24.22.3、缓存 Bun 1.5.0、Go 1.27.3。本次测量使用 MyGo v1.0.0-beta.14；脚本运行时读取 `mygo-desktop/go.mod`，使用其他版本时结果可能不同。需本地 Git 历史、已安装依赖、Go 缓存和已有 `out/mygorca-libs/darwin-arm64/orcad.libsqlite3.dylib`。脚本只读取该库，在临时目录构建并自动清理，输出采样、字节数及 SHA-256。
 
 ```sh
 ORCA_BACKGROUND_LAUNCH=1 bash config/scripts/mygorca/measure-delta.sh

@@ -11,6 +11,7 @@ import (
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/netproxy"
+	"github.com/egoist/mygo/plugins/updater"
 )
 
 var updateOrigin, personalLeaf, personalFeed, personalKey string
@@ -39,7 +40,7 @@ func updateClient(origin string, base http.RoundTripper) *http.Client {
 
 func configureUpdateTransport() {
 	client := updateClient(updateOrigin, netproxy.Transport().Clone())
-	mygo.Updater.SetHTTPClient(client)
+	updater.SetHTTPClient(client)
 	if personalFeed != "" {
 		mygo.Updater.SetSource(personalSource{client})
 	}

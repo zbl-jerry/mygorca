@@ -27,13 +27,13 @@ if ! /bin/mv "$target" "$old" || ! /bin/mv "$new" "$target"; then
     exit 1
 fi`
 
-// beta.14 confirms an update on any window show or normal quit, even a startup failure.
+// MyGo confirms an update on any window show or normal quit, even a startup failure.
 export function enableManualStart(work, tools) {
   const source = join(tools, 'updater_rollback.go')
   const rollback = readFileSync(source, 'utf8')
   if (
     createHash('sha256').update(rollback).digest('hex') !==
-    '6c5effc80109d88f0657596f4f9723e5f510ece38cd7e6dd1e53b1da56c59113'
+    'd23ddcbe3f337c5ba87e8bb6d5d461e3d4ea1d43d3018ee2726ccd2dcaf9d68c'
   ) {
     throw new Error('Review MyGo startup confirmation before changing the pinned version')
   }
@@ -106,7 +106,7 @@ func checkUpdatedStart(target, version string) bool {
   const install = readFileSync(updater, 'utf8')
   if (
     createHash('sha256').update(install).digest('hex') !==
-    'e7e221c77e313438e89dc6ff9b9d8709fcbcc82ab89747f46a8de17e97c003e3'
+    '759ca7769469599862e5e5aac30ce4bd882972150e5c81f504ef9758bbee8d6a'
   ) {
     throw new Error('Review the MyGo bundle swap before changing the pinned version')
   }

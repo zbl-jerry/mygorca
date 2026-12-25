@@ -1,10 +1,9 @@
 name: Mygorca verification
 on:
   workflow_call:
-  push:
-    branches: [dev, self-hosted, 'self-hosted/**']
   pull_request:
     branches: [dev, self-hosted]
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
     inputs:
       upstream_from:
@@ -13,6 +12,10 @@ on:
       upstream_to:
         description: Candidate upstream commit SHA or refs/tags/<name>
         type: string
+      measure_performance:
+        description: Record repeated cold starts and idle samples from the signed macOS host
+        type: boolean
+        default: true
       release_check:
         description: Require full release evidence (verification builds remain blocked)
         type: boolean
@@ -29,6 +32,7 @@ env:
   EXPO_NO_TELEMETRY: '1'
 jobs:
   cloud:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     defaults:
@@ -44,6 +48,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+          cache: pnpm
+          cache-dependency-path: cloud/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @orca-cloud/relay-auth test --maxWorkers=2
       - name: Verify Compose configuration, approval, Relay assignment and logout
@@ -91,6 +97,7 @@ jobs:
             cloud/self-hosted/compose-verification.log
           if-no-files-found: error
   hosts:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     strategy:
       fail-fast: false
       matrix:
@@ -106,6 +113,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+          cache: pnpm
       - uses: actions/setup-go@v6
         if: runner.os == 'macOS'
         with:
@@ -217,7 +225,7 @@ jobs:
           node "$signer" verify "$archive" "$target" "$build" "$version" "$pin"
           node config/scripts/mygorca/release-inventory.mjs '${{ matrix.os }}' out "$pin" > out/mygorca-verification/inventory.json
       - name: Record repeated cold starts and idle samples from the signed host
-        if: runner.os == 'macOS' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+        if: runner.os == 'macOS' && github.event_name == 'workflow_dispatch' && inputs.measure_performance
         shell: bash
         run: |
           set -euo pipefail
@@ -241,6 +249,7 @@ jobs:
             out/mygorca-verification/delta.log
           if-no-files-found: error
   android:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft != true
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
@@ -256,6 +265,8 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+          cache: pnpm
+          cache-dependency-path: mobile/pnpm-lock.yaml
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
@@ -300,7 +311,7 @@ jobs:
           if-no-files-found: error
   release-check:
     needs: [hosts, cloud, android]
-    if: always()
+    if: always() && (github.event_name != 'pull_request' || github.event.pull_request.draft != true)
     runs-on: ubuntu-24.04
     steps:
       - name: Require all producers to succeed
