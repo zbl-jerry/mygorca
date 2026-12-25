@@ -82,7 +82,9 @@ jobs:
             draft="${INPUT_DRAFT:-false}"
             publish_docker="${INPUT_PUBLISH_DOCKER:-true}"
           fi
-          if [[ "$raw" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if [[ "$raw" =~ ^[0-9]+\.[0-9]+$ ]]; then
+            version="${raw}.0.0"
+          elif [[ "$raw" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             version="${raw}.0"
           else
             version="$raw"
