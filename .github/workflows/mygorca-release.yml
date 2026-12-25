@@ -314,7 +314,10 @@ jobs:
             fi
           done
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$tools/sdkmanager" 'platforms;android-37' 'build-tools;37.0.0'
+          yes | "$tools/sdkmanager" --licenses >/dev/null || true
+          ANDROID_BUILD_TOOLS=$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)
+          test -n "$ANDROID_BUILD_TOOLS"
+          export ANDROID_BUILD_TOOLS
           signing_home=$(mktemp -d "$RUNNER_TEMP/mygorca-android.XXXXXXXX")
           trap 'rm -rf -- "$signing_home"' EXIT
           mkdir -m 700 "$signing_home/.android" "$signing_home/.android/mygorca" "$signing_home/.gradle"

@@ -277,7 +277,10 @@ jobs:
         run: |
           set -euo pipefail
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          "$tools/sdkmanager" 'platforms;android-37' 'build-tools;37.0.0'
+          yes | "$tools/sdkmanager" --licenses >/dev/null || true
+          ANDROID_BUILD_TOOLS=$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)
+          test -n "$ANDROID_BUILD_TOOLS"
+          export ANDROID_BUILD_TOOLS
           signing_home=$(mktemp -d "$RUNNER_TEMP/mygorca-android.XXXXXXXX")
           trap 'rm -rf -- "$signing_home"' EXIT
           export HOME="$signing_home" GRADLE_USER_HOME="$signing_home/.gradle"
@@ -295,7 +298,7 @@ jobs:
           test "$("$tools/apkanalyzer" manifest version-code "${apk[0]}")" = "$expected"
           expected_name=$(unzip -p "${apk[0]}" assets/app.config | jq -er '.version')
           test "$("$tools/apkanalyzer" manifest version-name "${apk[0]}")" = "$expected_name"
-          pin=$("$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "${apk[0]}" | awk '/certificate SHA-256 digest:/ {print $NF}')
+          pin=$("$ANDROID_HOME/build-tools/$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs "${apk[0]}" | awk '/certificate SHA-256 digest:/ {print $NF}')
           node ../config/scripts/mygorca/release-inventory.mjs android "${apk[0]}" "$pin" > inventory.json
           cat > "$signing_home/google-services.json" <<'JSON'
           {"project_info":{"project_number":"123456789000","project_id":"mygorca-ci"},"client":[{"client_info":{"mobilesdk_app_id":"1:123456789000:android:1234567890abcdef","android_client_info":{"package_name":"com.mygorca.app"}},"api_key":[{"current_key":"fixture-for-offline-build-only"}]}],"configuration_version":"1"}
