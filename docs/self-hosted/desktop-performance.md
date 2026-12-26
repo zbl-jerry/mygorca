@@ -26,6 +26,26 @@ Checkout HEAD `e421caa07dd0ae069b3a7e9ccff5a0c7c5902c7d`, working tree with loca
 
 **Zero real desktop pairs.** Neither app was launched. `mygo-desktop/main.go` returns immediately under `ORCA_BACKGROUND_LAUNCH=1`. No approved live MyGo shell, attributable WebKit processes or equivalent Electron run was available. Both feature configurations lack repeat noise, paired desktop measurements, interaction traces, traffic captures, matched downloads and upgrade evidence. No allowed regression or benefit has been established. `measure-host.mjs` measures a different process set.
 
+## Signed headless host · separate baseline
+
+On an isolated arm64 Mac with the signed bundle in `out/mygorca-macos`, save each run separately:
+
+```sh
+export ORCA_BACKGROUND_LAUNCH=1
+evidence=$(mktemp -d) &&
+  node --import tsx config/scripts/mygorca/measure-host.mjs > "$evidence/host-performance.json" &&
+  jq -e '.scope == "signed-host-only" and .failure == null and
+    (.trials | length == 3 and all(.phase == "complete" and .cleanup == "complete" and
+      (.idle | length == 31) and (.warmEchoMs | length == 6) and
+      ([.readyMs, .firstRpcCallMs, .firstRpcMs, .terminalReadyMs] | all(type == "number" and . >= 0)) and
+      .readyMs + .firstRpcCallMs <= .firstRpcMs and .firstRpcMs <= .terminalReadyMs)) and
+    .timings.firstRpcCallMs.samples == 3' "$evidence/host-performance.json"
+```
+
+Each launch uses a fresh profile, not a flushed OS cache. `readyMs` ends at receipt of the readiness line; `firstRpcMs` runs from the same pre-launch timestamp through the first validated `status.get` (same runtime, graph ready). `firstRpcCallMs` times only that RPC wrapper through validation, including client-side transport work, not just server execution. Subtracting `readyMs` from `firstRpcMs` also counts readiness parsing and client construction. Do not backfill older reports.
+
+Keep the raw JSON, machine alias, OS, Node version, commit and power mode together. Check `hostSha256`, `build` and `cohort` against the signed artifact and inventory before comparing repeats. Three samples give a descriptive maximum for P95, not a release gate or desktop result.
+
 ## Isolated Mac procedure
 
 Use a dedicated arm64 Mac and disposable synthetic profiles. The CLI only reads process tables and files. It never launches, activates or stops a desktop. Keep `ORCA_BACKGROUND_LAUNCH=1` and leave installed apps alone. A lab harness must supply already-running, policy-approved test builds and readiness events. Current MyGo needs an approved background-capable test target before this is possible. Isolation alone does not change the launch policy. Foreground results require separately authorized lab evidence. Never relabel a hidden window as foreground or tray.
@@ -102,6 +122,8 @@ The following `observations` come from external lab instruments. Supply finite n
 | `recoveryRpcMs`, `recoveryTerminalMs`, `recoveryFailures`, `duplicateSubscriptions` | Interrupt the route, time from restored connectivity to first successful RPC and terminal recovery, count failures and duplicate subscriptions.                                                                                                                                                                                            |
 | `downloadBytes`, `unpackedBytes`, `installedBytes`, `deltaBytes`, `fallbackCount`   | Measure the same archive format, extracted logical file bytes and allocated bytes on disposable staged copies. Use real old/new releases. Separate business-only and runtime updates. Keep version IDs and full fallback reasons.                                                                                                          |
 | `officialAttempts`                                                                  | Count automatic official cloud and telemetry DNS or outbound attempts including blocked requests. Any positive count fails. Capture per-process first run, migrated profile, offline, wake, update, diagnostics and feedback traces. Separate self-hosted, FCM, external tools and user actions. Zero observed requires a coverage review. |
+
+For desktop runs, supply `firstRpcCallMs` only if the lab timed the same validated `status.get` wrapper on both arms. Never substitute host samples. Missing durations remain unconfirmed; a duration without its cumulative `firstRpcMs` or longer than that total invalidates the slot.
 
 Arm summaries use complete cross-build pairs. `comparison` compares arm medians with the repository comparator. `differences` always subtracts Electron from MyGo, even for BA. `ratio` uses the Electron denominator and excludes zero baselines, which retain absolute differences. The repository summary uses average-middle median and descriptive nearest-rank P95. Same-build absolute deltas are pooled for `jitter`.
 

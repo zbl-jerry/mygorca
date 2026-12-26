@@ -1,6 +1,7 @@
 // Cheap install facts only: nothing here may import the archive, staging or updater graph.
 import { access, constants, mkdir, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { OrcadTerminalCensus } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-terminal-census'
 import {
   ORCAD_REMOTE_DIRNAME,
@@ -185,6 +186,11 @@ export async function configureOrcadRemoteUpdaterForLaunch(
     'userDataPath' | 'installRoot' | 'getShutdownTrigger'
   >
 ): Promise<boolean> {
+  // Mygorca archives use independent signatures; do not register the upstream release client.
+  if (isSelfHostedBuild()) {
+    setRemoteServerUpdaterUnavailable('manual-service-update-required', { manualOnly: true })
+    return false
+  }
   const markManualStandalone = (): void => {
     if (!launch.managed) {
       if (launch.supervisorOwned || launch.supervised) {

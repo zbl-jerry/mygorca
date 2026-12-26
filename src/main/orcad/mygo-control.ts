@@ -199,10 +199,10 @@ export async function openMygoControl(
         case 'relay.forget':
           return forgetRuntimeRelay(device, arg)
         case 'settings.proxyStatus': {
-          const snapshot = hostProxySnapshot(store.getSettings())
           if (arg !== 'watch') {
-            return snapshot.status
+            return manageMygoProxy(store, op, arg)
           }
+          const snapshot = hostProxySnapshot(store.getSettings())
           const active = Boolean(
             getStructuredAgentSessionHost()?.chatSessionCount() ||
             work.agentStates().some((agent) => agent.state === 'working') ||

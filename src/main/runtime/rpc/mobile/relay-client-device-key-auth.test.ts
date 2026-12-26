@@ -1,4 +1,4 @@
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import nacl from 'tweetnacl'
@@ -6,6 +6,7 @@ import type { WebSocket } from 'ws'
 import { describe, expect, it, vi } from 'vitest'
 import { generateKeyPair } from '../../../../shared/remote-runtime/e2ee/node/e2ee-crypto'
 import { NODE_RELAY_CLIENT_PLATFORM } from '../../../../shared/remote-runtime/relay/client/node/node-relay-client-platform'
+import { PairedE2EEAuthenticationError } from '../../../../shared/remote-runtime/relay/client/paired-e2ee-v2-physical-channel'
 import type { RelayClientPlatform } from '../../../../shared/remote-runtime/relay/client/relay-client-platform'
 import { connectRelayRpcClient } from '../../../../shared/remote-runtime/relay/client/relay-rpc-client'
 import { connectSharedHost } from '../../../../shared/remote-runtime/relay/client/shared-host-relay-connection'
@@ -32,8 +33,7 @@ class HostSocket {
 function relayToHost(
   registry: DeviceRegistry,
   relayDeviceId: string,
-  // Resolves when the cell may accept the relay credential.
-  cellAccepts: Promise<void> = Promise.resolve()
+  credentialKind: 'invite' | 'resume' = 'invite'
 ) {
   let handler: Parameters<MobileSocketTransport['onMessage']>[0] | null = null
   const transport: MobileSocketTransport = {
@@ -68,7 +68,7 @@ function relayToHost(
     relayHostId: RELAY_HOST_ID,
     relayDeviceId,
     basisConnId: 'basis',
-    credentialKind: 'invite'
+    credentialKind
   }))
   const platform: RelayClientPlatform = {
     ...NODE_RELAY_CLIENT_PLATFORM,
@@ -86,10 +86,16 @@ function relayToHost(
         send: (frame) => {
           if (!relayAuthenticated) {
             relayAuthenticated = true
-            const hello = { type: 'relay-hello', ok: true, credentialKind: 'invite' }
-            void cellAccepts.then(() =>
-              events.onMessage(JSON.stringify({ ...hello, leaseExpiresAt: 1 }))
-            )
+            const hello = {
+              type: 'relay-hello',
+              ok: true,
+              credentialKind,
+              leaseExpiresAt: 1,
+              ...(credentialKind === 'resume'
+                ? { acceptedCredentialVersion: 1, acceptedAs: 'current', resumeExpiresAt: 1 }
+                : {})
+            }
+            setImmediate(() => events.onMessage(JSON.stringify(hello)))
             return
           }
           // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the wiring only sends, closes and reads OPEN/readyState/bufferedAmount.
@@ -102,6 +108,45 @@ function relayToHost(
 }
 
 describe('relay client authentication against the host', () => {
+  it('rejects a revoked phone token even when the cell still accepts resume', async ({
+    onTestFinished
+  }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'orca-relay-client-'))
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+    const registry = new DeviceRegistry(dir)
+    const phone = registry.addDevice('Phone', 'mobile')
+    const { platform, requests } = relayToHost(registry, phone.deviceId, 'resume')
+    const dial = () =>
+      connectRelayRpcClient({
+        platform,
+        endpoint: { cellUrl: 'https://cell.example', relayHostId: RELAY_HOST_ID },
+        credential: 'resume-token',
+        expectedCredentialKind: 'resume',
+        expectedResumeVersion: 1,
+        authCredential: { kind: 'token', deviceToken: phone.token! },
+        desktopPublicKeyB64
+      })
+    const first = dial()
+    try {
+      await expect(first.sendRequest('status.get')).resolves.toMatchObject({
+        ok: true,
+        result: phone.deviceId
+      })
+    } finally {
+      first.close()
+    }
+    expect(registry.removeDevice(phone.deviceId)).toBe(true)
+    const stale = dial()
+    try {
+      const reply = stale.sendRequest('status.get')
+      await expect(reply).rejects.toBeInstanceOf(PairedE2EEAuthenticationError)
+      await expect(reply).rejects.toMatchObject({ code: 'unauthorized' })
+      expect(requests.map((request) => request.method)).toEqual(['status.get'])
+    } finally {
+      stale.close()
+    }
+  })
+
   it('signs in with a device key and sends no token; a phone token still signs in and stamps it', async () => {
     const registry = new DeviceRegistry(mkdtempSync(join(tmpdir(), 'orca-relay-client-')))
     const phone = registry.addDevice('Phone', 'mobile')

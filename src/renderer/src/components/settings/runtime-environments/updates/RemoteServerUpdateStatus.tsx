@@ -139,7 +139,7 @@ export function getRemoteServerManualUpdateHelp(
           'Orca on this server has not started its updater. Restart Orca there and check again, or update it on the server.'
         )
   }
-  if (support?.reason === 'manual-service-update-required') {
+  if (support?.reason === 'manual-service-update-required' && !(headless && support.manualOnly)) {
     return headless
       ? t(
           'auto.components.settings.RemoteServerUpdateStatus.headlessServeHelp',

@@ -110,6 +110,7 @@ export function report(plan, runs) {
     'pageLoadMs',
     'hostReadyMs',
     'firstRpcMs',
+    'firstRpcCallMs',
     'outputEchoMs',
     'editMs',
     'inputEchoMs',
@@ -177,6 +178,11 @@ export function report(plan, runs) {
       }
       assert(Number.isFinite(value) && value >= 0, key)
       values[key] = value
+    }
+    if (values.firstRpcCallMs !== undefined && values.firstRpcMs === undefined) {
+      errors.push('missing-rpc-startup')
+    } else if (values.firstRpcCallMs > values.firstRpcMs) {
+      errors.push('rpc-duration-exceeds-startup')
     }
     return { ...slot, errors, values, unassigned: run.unassigned, notes: run.notes }
   })

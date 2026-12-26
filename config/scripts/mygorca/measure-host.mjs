@@ -200,8 +200,11 @@ async function sample(trial) {
       requireSample(reply._meta.runtimeId === ready.runtimeId, 'runtime-changed')
       return reply.result
     }
+    const rpcStart = performance.now()
     requireSample((await rpc('status.get')).graphStatus === 'ready', 'graph-not-ready')
-    trial.firstRpcMs = performance.now() - start
+    const rpcEnd = performance.now()
+    trial.firstRpcMs = rpcEnd - start
+    trial.firstRpcCallMs = rpcEnd - rpcStart
     const { repo } = await rpc('repo.add', { path, kind: 'folder' })
     const { worktrees } = await rpc('worktree.list', { repo: `id:${repo.id}` })
     const { terminal } = await rpc('terminal.create', {
@@ -301,9 +304,15 @@ try {
   }
   requireSample(hashHost() === hostSha256, 'host-changed')
   report.timings = Object.fromEntries(
-    ['readyMs', 'firstRpcMs', 'terminalReadyMs', 'firstEchoMs', 'coldEchoMs', 'warmEchoMs'].map(
-      (metric) => [metric, summarizeBenchmarkSamples(trials.flatMap((t) => t[metric]))]
-    )
+    [
+      'readyMs',
+      'firstRpcMs',
+      'firstRpcCallMs',
+      'terminalReadyMs',
+      'firstEchoMs',
+      'coldEchoMs',
+      'warmEchoMs'
+    ].map((metric) => [metric, summarizeBenchmarkSamples(trials.flatMap((t) => t[metric]))])
   )
 } catch (error) {
   const last = trials.at(-1)

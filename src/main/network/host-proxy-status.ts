@@ -8,22 +8,26 @@ export function validBypass(rule: string): boolean {
 }
 
 export function describeHostProxy(settings: NetworkProxySettings): string {
-  return hostProxySnapshot(settings).status
+  return readHostProxy(settings).status
 }
 
 // A process-local key keeps the change token opaque even for low-entropy proxy credentials.
 const revisionKey = randomBytes(32)
-function snapshot(status: string, env?: Record<string, string>) {
+export function hostProxySnapshot(settings: NetworkProxySettings) {
+  const { status, env } = readHostProxy(settings)
   const revision = createHmac('sha256', revisionKey)
     .update(JSON.stringify([status, env]))
     .digest('hex')
   return { status, revision }
 }
 
-export function hostProxySnapshot(settings: NetworkProxySettings) {
+function readHostProxy(settings: NetworkProxySettings): {
+  status: string
+  env?: Record<string, string>
+} {
   const mode = settings.hostProxyMode ?? (settings.httpProxyUrl?.trim() ? 'manual' : 'system')
   if (mode !== 'manual' && mode !== 'disabled' && mode !== 'system') {
-    return snapshot('Invalid host proxy mode.')
+    return { status: 'Invalid host proxy mode.' }
   }
   try {
     const env = executionHostProxy(settings)
@@ -44,10 +48,10 @@ export function hostProxySnapshot(settings: NetworkProxySettings) {
         `Bypass: ${rules.map((rule) => (validBypass(rule) || rule === '*' || rule === '<local>' ? rule : '[hidden]')).join(', ')}`
       )
     }
-    return snapshot(lines.join('\n'), env)
+    return { status: lines.join('\n'), env }
   } catch (error) {
-    return snapshot(
-      `Mode: ${mode}\nError: ${error instanceof ProxySettingsError ? error.message : 'Could not resolve proxy settings.'}`
-    )
+    return {
+      status: `Mode: ${mode}\nError: ${error instanceof ProxySettingsError ? error.message : 'Could not resolve proxy settings.'}`
+    }
   }
 }

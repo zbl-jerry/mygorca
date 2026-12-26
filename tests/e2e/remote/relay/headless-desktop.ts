@@ -5,7 +5,7 @@ import { once } from 'node:events'
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { checkConcurrentForwards, checkForward } from './headless-port-forward'
 import { createServer } from 'node:net'
-import { openControl } from './headless-control'
+import { checkProxyControl, openControl } from './headless-control'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { runProcess, spawnProcess } from '@orca/process-host'
@@ -140,15 +140,7 @@ export async function checkDesktop(
       window.api.runtime.call({ method: 'network.portForward', params: {} })
     )
     assert(!denied.ok && denied.error.code === 'forbidden')
-    const settings = await page.evaluate(() =>
-      window.api.runtime.call({
-        method: 'settings.update',
-        params: { hostProxyMode: 'disabled' }
-      })
-    )
-    assert(!settings.ok)
-    assert.equal(await request('settings.proxy', 'disabled'), 'disabled')
-    assert.equal(await request('settings.proxy', 'system'), 'system')
+    await checkProxyControl(page, request)
     console.log('Web mutations denied and native proxy change accepted')
     await signIn(env, root)
     const unrelated = (await devices()).filter((id) => id !== offer.deviceId)

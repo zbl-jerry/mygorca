@@ -144,6 +144,9 @@ jobs:
           mkdir -p out/mygorca-verification
           node config/scripts/mygorca/upstream-changes.mjs "$PREVIOUS" "$CANDIDATE" > "$RUNNER_TEMP/upstream-changes.json"
           mv "$RUNNER_TEMP/upstream-changes.json" out/mygorca-verification/
+      - name: Check mobile imports and controller contracts
+        if: runner.os == 'Linux'
+        run: pnpm --dir mobile run typecheck
       - name: Check host isolation
         run: |
           pnpm test src/main/network/execution-host-proxy.test.ts \
@@ -235,7 +238,10 @@ jobs:
             .failure == null and .scope == "signed-host-only" and
             .build == $inventory[0].desktop.orcadBuildHash and
             .cohort == $inventory[0].cohort and
+            .timings.firstRpcCallMs.samples == 3 and
             (.trials | length == 3 and all(
+              ([.readyMs, .firstRpcCallMs, .firstRpcMs, .terminalReadyMs] | all(type == "number" and . >= 0)) and
+              .readyMs + .firstRpcCallMs <= .firstRpcMs and .firstRpcMs <= .terminalReadyMs and
               .phase == "complete" and .cleanup == "complete" and
               (.idle | length == 31) and (.warmEchoMs | length == 6)
             ))

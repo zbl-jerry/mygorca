@@ -5,6 +5,7 @@ import type { BackendCoreProfileShutdown } from './core-profile-shutdown'
 import { prepareBackendDaemon } from './core-daemon-startup'
 import { prepareWorktreeRemovalsForStore } from '../workspaces/removal/worktree-removal-records-load'
 import { worktreeRemovalLifetime } from '../workspaces/removal/worktree-removal-lifetime'
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import {
   describeOrcadBindExposure,
@@ -130,8 +131,11 @@ export async function activateBackendRuntime(
   setGiteaApiBaseUrlResolver(() => profileStore.getSettings().giteaApiBaseUrl)
   await host.prepareFirstRunEducation?.(profileStore)
   installOrcadDaemonProviderRelayRoute(daemonStartup, profileStore)
-  const { installOrcadUsageService } = await import('../orcad/host-runtime/orcad-usage-service')
-  const usageClients = installOrcadUsageService(profileStore, runtimeUserDataPath, registerCleanup)
+  const selfHosted = isSelfHostedBuild()
+  const usage = selfHosted ? null : await import('../orcad/host-runtime/orcad-usage-service')
+  const usageClients = usage
+    ? usage.installOrcadUsageService(profileStore, runtimeUserDataPath, registerCleanup)
+    : {}
   registerCleanup(() => worktreeRemovalLifetime.close())
   await timed('worktree-removals', () => prepareWorktreeRemovalsForStore(profileStore))
   const observedPaneIdentities = new AgentStatusObservedPaneIdentities()
@@ -173,9 +177,10 @@ export async function activateBackendRuntime(
 
   // Gates open where each phase finishes today; RPC starts after all of them.
   const featureReadiness = installOrcadFeatureReadiness()
-  const { createOrcadAccountServices } =
-    await import('../orcad/account-launch/orcad-account-services')
-  const accountLaunch = createOrcadAccountServices({
+  const accounts = selfHosted
+    ? null
+    : await import('../orcad/account-launch/orcad-account-services')
+  const accountLaunch = accounts?.createOrcadAccountServices({
     store: profileStore,
     setClaudeStatusLineListener: (listener) =>
       agentHookServer.setClaudeStatusLineListener(listener),

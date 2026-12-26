@@ -60,6 +60,25 @@ describe('Orca cloud auth config read from the installed app environment', () =>
   })
 })
 
+it('keeps self-hosted Push off official gateways and the previous Relay after a switch', () => {
+  const env = { ORCA_SELF_HOSTED: '1' }
+  const saved = {
+    enabled: true,
+    authServerUrl: 'https://auth.example.test',
+    clientId: 'self-hosted',
+    relayDirectorUrl: 'https://relay.example.test',
+    pushGatewayUrl: 'https://push.example.test'
+  }
+  expect(getOrcaPushGatewayUrl(env, true, { ...saved, enabled: false })).toBe('')
+  expect(getOrcaPushGatewayUrl(env, true, saved)).toBe('https://push.example.test')
+  expect(
+    getOrcaPushGatewayUrl({ ...env, ORCA_RELAY_URL: 'https://next.example.test' }, true, saved)
+  ).toBe('')
+  for (const url of ['https://push.ONORCA.dev.', 'https://orca.dev', 'http://push.example.test']) {
+    expect(getOrcaPushGatewayUrl({ ...env, ORCA_PUSH_GATEWAY_URL: url }, true, saved)).toBe('')
+  }
+})
+
 it('resolves environment overrides before the enabled saved server and production defaults', () => {
   const saved = {
     enabled: true,

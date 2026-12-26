@@ -15,9 +15,12 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
   const [target, setTarget] = useState('')
   const address = useRef<HTMLInputElement>(null)
   const bypass = useRef<HTMLInputElement>(null)
-  const revision = useRef(0)
+  const revision = useRef<symbol | null>(null)
+  // A status outage disables writes without cancelling a test on the same native host.
+  const nativeTarget = useRef<{ id: string } | null>(null)
   const refresh = useCallback(async () => {
-    const current = ++revision.current
+    const current = Symbol()
+    revision.current = current
     try {
       const primary = await window.api.runtimeEnvironments.resolve({ selector: 'active' })
       const selected = environmentId
@@ -30,27 +33,31 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
         return
       }
       const native = hasMygo() && selected.id === primary.id
-      setHost(native ? 'This Mac' : selected.name)
-      setLocal(native)
-      let summary: string
-      if (native) {
-        summary = await invokeMygo<string>('settings.proxyStatus')
-      } else {
-        const response = await window.api.runtime.call({
-          method: 'settings.proxyStatus',
-          executionHost:
-            selected.id === primary.id ? 'local' : toRuntimeExecutionHostId(selected.id)
-        })
-        if (!response.ok || typeof response.result !== 'string') {
-          throw new Error('Unavailable')
-        }
-        summary = response.result
+      const nextTarget = native ? selected.id : undefined
+      if (nativeTarget.current?.id !== nextTarget) {
+        nativeTarget.current = native ? { id: selected.id } : null
+        setBusy(false)
+        setLocal(false)
+        setResult('')
+        setError('')
+        setTarget('')
+      }
+      const response = await window.api.runtime.call({
+        method: 'settings.proxyStatus',
+        executionHost: selected.id === primary.id ? 'local' : toRuntimeExecutionHostId(selected.id)
+      })
+      if (!response.ok || typeof response.result !== 'string') {
+        throw new Error('Unavailable')
       }
       if (current === revision.current) {
-        setStatus(summary)
+        setHost(native ? 'This Mac' : selected.name)
+        setLocal(native)
+        setStatus(response.result)
       }
     } catch {
       if (current === revision.current) {
+        setLocal(false)
+        setHost('')
         setStatus('Error: Cannot read proxy status. Check the host connection and version.')
       }
     }
@@ -61,6 +68,8 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
     window.addEventListener('mygorca-resumed', refresh)
     window.addEventListener('mygorca-proxy-changed', refresh)
     return () => {
+      revision.current = null
+      nativeTarget.current = null
       window.removeEventListener('online', refresh)
       window.removeEventListener('mygorca-resumed', refresh)
       window.removeEventListener('mygorca-proxy-changed', refresh)
@@ -71,7 +80,8 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
     op: 'settings.proxy' | 'settings.proxyManual' | 'settings.proxyTest',
     arg: string
   ) {
-    if (!local || busy) {
+    const current = nativeTarget.current
+    if (!local || current === null || busy) {
       return
     }
     setBusy(true)
@@ -79,18 +89,27 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
     setResult('')
     try {
       const reply = await invokeMygo<string>(op, arg)
+      if (op !== 'settings.proxyTest') {
+        window.dispatchEvent(new Event('mygorca-proxy-saved'))
+      }
+      if (current !== nativeTarget.current) {
+        return
+      }
       if (op === 'settings.proxyTest') {
         setResult(reply)
-      } else {
-        window.dispatchEvent(new Event('mygorca-proxy-saved'))
       }
       await refresh()
     } catch {
+      if (current !== nativeTarget.current) {
+        return
+      }
       setError(
         'Request cancelled or rejected. Check the address, host secret storage and native confirmation.'
       )
     } finally {
-      setBusy(false)
+      if (current === nativeTarget.current) {
+        setBusy(false)
+      }
     }
   }
 

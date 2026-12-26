@@ -1,5 +1,5 @@
 import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
-import { withInvokedCliCommand } from '../orchestration/recovery/runtime-compatibility'
+import { resolveCompatibilityCliCommand } from '../orchestration/recovery/runtime-compatibility'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
 import { writeStdoutLine } from '../output/stdout-line'
@@ -11,6 +11,7 @@ import {
 } from './bundled-skill-guide-table'
 import {
   filterHostCapabilityBlocks,
+  filterSelfHostedGuide,
   hasHostCapabilityBlocks,
   readEnabledHostCapabilities
 } from './skill-guide-host-gate'
@@ -20,12 +21,27 @@ type HostGate = (markdown: string) => Promise<string>
 
 // Query the host at most once, and only when the served text has host-gated blocks.
 function createHostGate(ctx: HandlerContext): HostGate {
+  const command = isSelfHostedBuild() ? resolveCompatibilityCliCommand() : null
   let enabled: ReturnType<typeof readEnabledHostCapabilities> | undefined
   return async (markdown) => {
-    const gated = hasHostCapabilityBlocks(markdown)
-      ? filterHostCapabilityBlocks(markdown, await (enabled ??= readEnabledHostCapabilities(ctx)))
-      : markdown
-    return isSelfHostedBuild() ? withInvokedCliCommand(gated) : gated
+    if (!command) {
+      return hasHostCapabilityBlocks(markdown)
+        ? filterHostCapabilityBlocks(markdown, await (enabled ??= readEnabledHostCapabilities(ctx)))
+        : markdown
+    }
+    const gated = filterSelfHostedGuide(markdown)
+    if (
+      /\b(?:built-in browser|(?:orca-)?(?:browser-use|computer-use)|agent-browser|(?:orca|mygorca) (?:computer|browser|bot tools|tab profile))\b|--browser-profile\b/i.test(
+        gated
+      )
+    ) {
+      throw new RuntimeClientError('invalid_guide', 'Unexpected disabled tool in skill guide.')
+    }
+    // Replace only command words, never ORCA_* variables or topic names.
+    return gated.replace(
+      /(^|[\s`(])(?:ORCA|orca)(?=[ \t])/gm,
+      (_, prefix: string) => `${prefix}${command}`
+    )
   }
 }
 

@@ -2,14 +2,27 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { orcadPendingActivationPath } from '../../../shared/remote-runtime/serve-supervisor/orcad-supervised-update-handoff'
-import { writePendingOrcadActivationIntent } from './orcad-remote-updater-eligibility'
-import { resetRemoteServerUpdaterForTests } from '../../runtime/hosts/management/remote-server-updater'
+import {
+  configureOrcadRemoteUpdaterForLaunch,
+  writePendingOrcadActivationIntent
+} from './orcad-remote-updater-eligibility'
+import {
+  checkRemoteServerUpdater,
+  closeRemoteServerUpdater,
+  downloadRemoteServerUpdater,
+  getRemoteServerUpdaterSnapshot,
+  installRemoteServerUpdater,
+  isRemoteServerUpdaterConfigured,
+  resetRemoteServerUpdaterForTests
+} from '../../runtime/hosts/management/remote-server-updater'
 
 const roots: string[] = []
 beforeEach(resetRemoteServerUpdaterForTests)
 afterEach(async () => {
+  vi.unstubAllEnvs()
+  await closeRemoteServerUpdater()
   resetRemoteServerUpdaterForTests()
   while (roots.length > 0) {
     await rm(roots.pop()!, { recursive: true, force: true })
@@ -25,6 +38,36 @@ async function basePackage(versionFile: string): Promise<{ installRoot: string; 
   await writeFile(join(root, 'orca-server', 'VERSION'), versionFile)
   return { installRoot: join(root, 'orca-server', 'orcad'), data: join(root, 'data') }
 }
+
+it('refuses upstream updates on a self-hosted server even when the supervisor can replace it', async () => {
+  const { installRoot, data } = await basePackage(
+    'orca 1.4.300\norcad 0.1.0+aaaaaaaaaaaa\ntarget linux-x64-glibc\nruntime standalone-bun\n'
+  )
+  const launch = () =>
+    configureOrcadRemoteUpdaterForLaunch(
+      { platform: 'linux', arch: 'x64', supervisorOwned: true, managed: false },
+      { userDataPath: data, installRoot, getShutdownTrigger: () => null }
+    )
+  vi.stubEnv('ORCA_SELF_HOSTED', '1')
+  expect(await launch()).toBe(false)
+  expect(isRemoteServerUpdaterConfigured()).toBe(false)
+  expect((await getRemoteServerUpdaterSnapshot('host')).support).toMatchObject({
+    automatic: false,
+    manualOnly: true,
+    reason: 'manual-service-update-required'
+  })
+  await expect(checkRemoteServerUpdater('host', { targetTag: 'v1.4.301' })).rejects.toThrow(
+    'remote_update_manual_required'
+  )
+  await expect(downloadRemoteServerUpdater('host')).rejects.toThrow('remote_update_manual_required')
+  await expect(installRemoteServerUpdater('host', { expectedVersion: '1.4.301' })).rejects.toThrow(
+    'remote_update_manual_required'
+  )
+
+  vi.stubEnv('ORCA_SELF_HOSTED', undefined)
+  expect(await launch()).toBe(true)
+  expect(isRemoteServerUpdaterConfigured()).toBe(true)
+})
 
 describe('writePendingOrcadActivationIntent', () => {
   const intent = {

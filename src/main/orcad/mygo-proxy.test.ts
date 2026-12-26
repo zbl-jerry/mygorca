@@ -12,7 +12,7 @@ import {
   testState
 } from '../persistence/persistence-test-harness'
 import { listen, type Cleanups } from '../network/node-env-proxy-fetch.test-fixture'
-import { hostProxySnapshot } from '../network/host-proxy-status'
+import { describeHostProxy, hostProxySnapshot } from '../network/host-proxy-status'
 import { executionHostProxy } from '../network/execution-host-proxy'
 import { manageMygoProxy, previewManualProxy, previewProxyTarget } from './mygo-proxy'
 
@@ -68,6 +68,7 @@ it('seals manual credentials across restart and uses them only on the proxy hop'
     expect(env.HTTPS_PROXY).toBe(url)
     expect(env.NO_PROXY).toContain('.internal.test')
     const status = await manageMygoProxy(store, 'settings.proxyStatus', '')
+    expect(status).toContain(`http://127.0.0.1:${port} (manual, authenticated)`)
     expect(status).not.toMatch(/alice|cret/)
     const probe = await manageMygoProxy(store, 'settings.proxyTest', 'http://target.test')
     expect(probe).toContain(`Proxy: http://127.0.0.1:${port}\nHTTP 407`)
@@ -89,15 +90,27 @@ it('seals manual credentials across restart and uses them only on the proxy hop'
 })
 
 it('detects a credential-only proxy change without exposing either credential', () => {
-  const read = (password: string) =>
-    hostProxySnapshot({
+  const read = (password: string) => {
+    const settings = {
       hostProxyMode: 'manual',
       httpProxyUrl: `http://secret-user:${password}@proxy.test:3128`
-    })
+    } as const
+    const snapshot = hostProxySnapshot(settings)
+    expect(describeHostProxy(settings)).toBe(snapshot.status)
+    return snapshot
+  }
   const before = read('before-password')
   const after = read('after-password')
   expect(before).toEqual(read('before-password'))
   expect(before.status).toBe(after.status)
   expect(before.revision).not.toBe(after.revision)
-  expect(JSON.stringify([before, after])).not.toMatch(/secret-user|before-password|after-password/)
+  const malformed = {
+    hostProxyMode: 'manual',
+    httpProxyUrl: 'http://secret-user:bad-password@proxy.test:bad'
+  } as const
+  const failure = describeHostProxy(malformed)
+  expect(failure).toContain('Error:')
+  expect(JSON.stringify([before, after, failure, hostProxySnapshot(malformed)])).not.toMatch(
+    /secret-user|before-password|after-password|bad-password/
+  )
 })

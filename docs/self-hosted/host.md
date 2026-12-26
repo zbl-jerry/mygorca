@@ -4,6 +4,8 @@
 
 ## 安装与升级前验签
 
+自托管 `orcad` 只支持手动升级。即使在 Linux x64 上由 supervisor 管理，也不注册上游发布源；`updater.getStatus` 返回 `automatic: false`、`manualOnly: true`，检查、下载和安装请求均返回 `remote_update_manual_required`。这不影响 MyGo 桌面应用自身的更新流程。
+
 从可信源码取得独立脚本 `config/scripts/mygorca/host-signature.mjs`。通过已验证的独立渠道确认发布者公钥指纹、四段发布版本和预期的 16 位构建号。不要从待验包、同目录的签名文件或下载页直接采信这些值。升级时对照现有版本，拒绝意外降级。脚本按提供的预期值核对，不保存升级历史。
 
 将压缩包和原始的同名 `.tar.gz.sig.json` 放入仅当前用户可写的目录。在该目录运行下列命令。先设置 `VERIFIER` 为可信脚本的完整路径，设置 `BUILD`、`VERSION` 和 `PIN` 为已确认的值，按目标机器修改 `TARGET`。

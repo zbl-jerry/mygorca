@@ -1,4 +1,5 @@
 import { checkDesktop, stopHost } from './headless-desktop'
+import { checkSelfHostedHost } from './headless-control'
 import { checkRuntimeLink } from './headless-runtime-link'
 import assert from 'node:assert/strict'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
@@ -137,7 +138,44 @@ async function main() {
   }
   try {
     await ready(host)
-    console.log('orcad ready')
+    await checkSelfHostedHost(profile)
+    const skills = async (...args: string[]) => {
+      const response = await runProcess({
+        program: join(profile, 'cli', 'bin', 'mygorca'),
+        args: ['skills', ...args],
+        env,
+        cwd: home,
+        timeoutMs: 15000
+      })
+      assert.equal(response.code, 0, args.join(' '))
+      return response.stdout
+    }
+    const { topics } = JSON.parse(await skills('list', '--json')) as {
+      topics: { name: string; description: string }[]
+    }
+    const names = new Set(topics.map(({ name }) => name))
+    assert(!names.has('orca-computer-use'))
+    const external = ['orca-cli', 'orca-emulator', 'orca-emulator-android']
+    for (const name of external) {
+      assert(names.has(name), name)
+    }
+    for (const { name, description } of topics) {
+      const guide = await skills('get', name, '--full')
+      assert.doesNotMatch(
+        `${description}\n${guide}`,
+        /host-capability|built-in browser|orca-computer-use|agent-browser|browser-use|--browser-profile|\b(?:orca|mygorca) (?:computer|browser|bot tools|tab profile)\b/i,
+        name
+      )
+      if (external.includes(name)) {
+        assert(guide.includes('ego-browser') && guide.includes('cua-driver'), name)
+      }
+      if (name === 'orca-cli') {
+        assert(guide.includes('mygorca skills get orca-cli --reference'))
+        assert(guide.includes('$ORCA_TERMINAL_HANDLE'))
+        assert(!/bundled-reference: references\/(?:skill-sharing|artifacts)\.md/.test(guide))
+      }
+    }
+    console.log('Self-hosted CLI, manual updates and RPC policy passed')
     await signIn(env, home)
     assert.equal((await invoke('auth', 'status')).state, 'signed-in')
     console.log('approval and status passed')
@@ -145,6 +183,7 @@ async function main() {
     // The distributed host must enforce self-hosting even with a conflicting shell setting.
     host = server({ ...env, ORCA_SELF_HOSTED: '0' })
     const remoteServerPort = await ready(host)
+    await checkSelfHostedHost(profile)
     assert.equal((await invoke('auth', 'status')).state, 'signed-in')
     console.log('restored session after orcad restart')
     let verifyRetirement: (() => Promise<void>) | undefined

@@ -100,6 +100,11 @@ jobs:
             src/main/ai-vault/structured-sessions/claude-fork-route.test.ts \
             src/main/automations/dispatch/automation-profile-pause.test.ts \
             src/main/backend/self-hosted-sharing.test.ts \
+            src/main/orca-profiles/cloud-auth/profile-cloud-auth-config.test.ts \
+            src/main/orcad/updates/orcad-remote-updater-eligibility.test.ts \
+            src/main/runtime/mobile-cloud-relay/testing/mobile-relay-e2ee.integration.test.ts \
+            src/main/runtime/rpc/mobile/e2ee/remote-runtime-client-framing.integration.test.ts \
+            src/main/runtime/rpc/mobile/relay-client-device-key-auth.test.ts \
             src/main/orcad/mygo-proxy.test.ts \
             src/main/orcad/runtime-relay/desktop-credentials.test.ts \
             src/main/orcad/runtime-relay/forward-registry.test.ts \
@@ -188,6 +193,7 @@ jobs:
             src/pairing/mobile-relay-pairing-removal.test.ts \
             src/pairing/self-hosted-relay-recovery.test.ts \
             src/pairing/self-hosted-relay-route.test.ts \
+            src/transport/encryption/mobile-e2ee-v2-client-session.test.ts \
             src/transport/relay/mobile-relay-direct-upgrade.test.ts \
             src/transport/relay/self-hosted-credential-rotation.test.ts \
             --maxWorkers=2

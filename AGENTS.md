@@ -43,6 +43,10 @@ CI runs everything on every push, and this machine is shared with other agents. 
    - Keep `mygo-desktop/` cgo-free (`purego` for macOS frameworks).
    - Control channel between MyGo and local `orcad` must stay on a user-private (`0700`/`0600`) Unix domain socket with explicit allowlisted ops and native confirmation — never expose arbitrary RPC or pass control secrets to child shells/agents.
    - When rebuilding `orcad-bun` locally offline, set `ORCAD_RUST_BIN_DIR="$PWD/out/mygorca-libs"` if cached macOS `libsqlite3` is present, and copy `orca-socket-owner` before running `stage.mjs --check` or `mygo-desktop/package.mjs`.
+5. **Check history before changing a boundary**
+   - Before troubleshooting, merging upstream, or changing self-hosted behavior, search the [postmortems](./docs/self-hosted/postmortems/README.md) and scoped Git history by symptom, path, or symbol. Check the current source against [seams.md](./docs/self-hosted/seams.md) and select the [relevant verification entry points](./docs/self-hosted/postmortems/README.md#验证入口). Record evidence or gaps, not assumed passes.
+6. **CLI + skill first**
+   - Reuse supported CLI commands. For new capabilities, prefer a `mygorca` subcommand and an on-demand skill guide over another built-in tool. Neither grants extra permissions: respect the selected host, user authorization, feature policy, and native confirmations. If blocked, report the gap rather than bypassing a guard or switching hosts.
 
 # Repo Rules
 
