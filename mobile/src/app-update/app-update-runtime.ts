@@ -2,7 +2,13 @@ import { selfHosted } from '../distribution'
 import Constants from 'expo-constants'
 import * as Linking from 'expo-linking'
 import { useSyncExternalStore } from 'react'
-import { privateAndroidUpdateSource, savePrivateApk } from './private-android-update-source'
+import {
+  githubReleaseAndroidUpdateSource,
+  isAllowedGithubReleaseUrl,
+  isValidSelfHostedGithubRepo,
+  privateAndroidUpdateSource,
+  savePrivateApk
+} from './private-android-update-source'
 import { translate } from '../i18n/mobile-i18n'
 import { Alert, AppState, Platform } from 'react-native'
 import { OrcaPlayStorePresence } from '../../modules/orca-play-store-presence/src'
@@ -34,9 +40,16 @@ export const isGooglePlayInstall =
 /** The channel that installed this binary. */
 function resolveAppUpdateSource(): AppUpdateSource | null {
   if (selfHosted) {
-    return Platform.OS === 'android' && !isGooglePlayInstall
-      ? privateAndroidUpdateSource(Constants.expoConfig?.extra?.mygorcaAndroidUpdateUrl)
-      : null
+    if (Platform.OS !== 'android' || isGooglePlayInstall) {
+      return null
+    }
+    return (
+      privateAndroidUpdateSource(Constants.expoConfig?.extra?.mygorcaAndroidUpdateUrl) ??
+      githubReleaseAndroidUpdateSource(
+        Constants.expoConfig?.extra?.mygorcaAndroidGithubRepo,
+        Boolean(Constants.expoConfig?.extra?.mygorcaPush)
+      )
+    )
   }
   if (Platform.OS === 'android') {
     if (isGooglePlayInstall) {
@@ -87,7 +100,18 @@ let savingApk = false
 export function openAppUpdate(url: string): void {
   if (selfHosted) {
     const update = appUpdateChecker.getSnapshot().available
-    if (!update || update.url !== url || savingApk) {
+    if (!update || update.url !== url) {
+      return
+    }
+    const hasPrivateEndpoint = Boolean(Constants.expoConfig?.extra?.mygorcaAndroidUpdateUrl)
+    if (!hasPrivateEndpoint) {
+      const githubRepo = Constants.expoConfig?.extra?.mygorcaAndroidGithubRepo
+      if (isValidSelfHostedGithubRepo(githubRepo) && isAllowedGithubReleaseUrl(url, githubRepo)) {
+        void Linking.openURL(url).catch(() => {})
+      }
+      return
+    }
+    if (savingApk) {
       return
     }
     savingApk = true

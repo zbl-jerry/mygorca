@@ -87,7 +87,8 @@ export function buildPolicy(mode, defaultVersion, env) {
     url.password ||
     url.search ||
     url.hash ||
-    /(^|\.)(onorca|orca)\.dev\.?$/i.test(url.hostname)
+    /(^|\.)(onorca|orca)\.dev\.?$/i.test(url.hostname) ||
+    (url.hostname.toLowerCase() === 'github.com' && /^\/stablyai\/orca(\/|$)/i.test(url.pathname))
   ) {
     throw new Error('Supply a self-hosted HTTPS update directory')
   }

@@ -1,5 +1,8 @@
 import { expect, it, vi } from 'vitest'
-import { privateAndroidUpdateSource } from './private-android-update-source'
+import {
+  githubReleaseAndroidUpdateSource,
+  privateAndroidUpdateSource
+} from './private-android-update-source'
 
 vi.mock('../distribution', () => ({ selfHosted: true }))
 
@@ -21,4 +24,71 @@ it('accepts only a newer build in the configured private directory, including af
   ]) {
     expect(privateAndroidUpdateSource(endpoint)).toBeNull()
   }
+})
+
+it('resolves newer self-hosted GitHub Releases APKs and rejects upstream or off-repo assets', async () => {
+  for (const repo of [
+    undefined,
+    'stablyai/orca',
+    'StablyAI/Orca',
+    'bad/repo/path',
+    'https://a/b'
+  ]) {
+    expect(githubReleaseAndroidUpdateSource(repo)).toBeNull()
+  }
+
+  const releases = [
+    {
+      draft: false,
+      prerelease: true,
+      html_url: 'https://github.com/zbl-jerry/mygorca/releases/tag/v0.2.0-rc1',
+      assets: [
+        {
+          name: 'Mygorca-0.0.84-99.apk',
+          browser_download_url:
+            'https://github.com/zbl-jerry/mygorca/releases/download/v0.2.0-rc1/Mygorca-0.0.84-99.apk'
+        }
+      ]
+    },
+    {
+      draft: false,
+      prerelease: false,
+      html_url: 'https://github.com/zbl-jerry/mygorca/releases/tag/v0.1.2',
+      assets: [
+        {
+          name: 'Mygorca-0.0.83-62-fcm.apk',
+          browser_download_url:
+            'https://github.com/zbl-jerry/mygorca/releases/download/v0.1.2/Mygorca-0.0.83-62-fcm.apk'
+        },
+        {
+          name: 'Mygorca-0.0.83-62.apk',
+          browser_download_url:
+            'https://github.com/zbl-jerry/mygorca/releases/download/v0.1.2/Mygorca-0.0.83-62.apk'
+        }
+      ]
+    }
+  ]
+
+  const fetchImpl = vi.fn<typeof fetch>(
+    async () => new Response(JSON.stringify(releases), { status: 200 })
+  )
+  const source = githubReleaseAndroidUpdateSource('zbl-jerry/mygorca', false, fetchImpl)
+  expect(source).not.toBeNull()
+  await expect(source!.check('57', new AbortController().signal)).resolves.toEqual({
+    kind: 'available',
+    version: '0.0.83 (62)',
+    url: 'https://github.com/zbl-jerry/mygorca/releases/download/v0.1.2/Mygorca-0.0.83-62.apk'
+  })
+  await expect(source!.check('62', new AbortController().signal)).resolves.toEqual({
+    kind: 'current'
+  })
+  expect(
+    source!.isAvailable?.(
+      {
+        version: '0.0.83 (62)',
+        url: 'https://github.com/evil/other/releases/download/v0.1.2/Mygorca-0.0.83-62.apk'
+      },
+      '57'
+    )
+  ).toBe(false)
 })

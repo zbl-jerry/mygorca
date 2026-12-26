@@ -8,6 +8,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/netproxy"
@@ -17,29 +19,77 @@ import (
 var updateOrigin, personalLeaf, personalFeed, personalKey string
 
 type updateTransport struct {
-	origin string
-	base   http.RoundTripper
+	origin            string
+	githubReleaseBase string
+	base              http.RoundTripper
+}
+
+func githubReleasePrefix(feed string) string {
+	u, err := url.Parse(feed)
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Opaque != "" || !strings.EqualFold(u.Host, "github.com") {
+		return ""
+	}
+	parts := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
+	if len(parts) < 3 || parts[0] == "" || parts[1] == "" || parts[2] != "releases" {
+		return ""
+	}
+	if strings.EqualFold(parts[0], "stablyai") && strings.EqualFold(parts[1], "orca") {
+		return ""
+	}
+	return "https://github.com/" + parts[0] + "/" + parts[1] + "/releases/"
+}
+
+func isGithubAssetHost(host string) bool {
+	return strings.EqualFold(host, "release-assets.githubusercontent.com") ||
+		strings.EqualFold(host, "objects.githubusercontent.com")
+}
+
+func (t updateTransport) allowedURL(u *url.URL) bool {
+	if u == nil || u.Scheme != "https" || u.User != nil || u.Opaque != "" || u.Host == "" {
+		return false
+	}
+	if t.githubReleaseBase != "" {
+		if strings.HasPrefix("https://"+strings.ToLower(u.Host)+u.Path, strings.ToLower(t.githubReleaseBase)) {
+			return true
+		}
+		return isGithubAssetHost(u.Host)
+	}
+	return "https://"+u.Host == t.origin
 }
 
 func (t updateTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	u := req.URL
-	if u.Scheme != "https" || u.User != nil || u.Opaque != "" || u.Host == "" || "https://"+u.Host != t.origin {
+	if !t.allowedURL(req.URL) {
 		return nil, errors.New("untrusted update source")
 	}
 	return t.base.RoundTrip(req)
 }
 
 func updateClient(origin string, base http.RoundTripper) *http.Client {
+	return updateClientForFeed(origin, "", base)
+}
+
+func updateClientForFeed(origin, feed string, base http.RoundTripper) *http.Client {
+	ghPrefix := githubReleasePrefix(feed)
+	transport := updateTransport{origin: origin, githubReleaseBase: ghPrefix, base: base}
 	return &http.Client{
-		Transport: updateTransport{origin, base},
-		CheckRedirect: func(*http.Request, []*http.Request) error {
-			return errors.New("update redirects are disabled")
+		Transport: transport,
+		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if ghPrefix == "" {
+				return errors.New("update redirects are disabled")
+			}
+			if len(via) >= 4 {
+				return errors.New("too many update redirects")
+			}
+			if !transport.allowedURL(req.URL) {
+				return errors.New("untrusted update redirect")
+			}
+			return nil
 		},
 	}
 }
 
 func configureUpdateTransport() {
-	client := updateClient(updateOrigin, netproxy.Transport().Clone())
+	client := updateClientForFeed(updateOrigin, personalFeed, netproxy.Transport().Clone())
 	updater.SetHTTPClient(client)
 	if personalFeed != "" {
 		mygo.Updater.SetSource(personalSource{client})

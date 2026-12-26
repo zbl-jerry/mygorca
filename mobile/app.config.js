@@ -39,8 +39,28 @@ module.exports = (input) => {
   config.name = 'Mygorca'
   config.scheme = 'mygorca'
   config.slug = 'mygorca-mobile'
+  const rawAppVersion = (
+    process.env.ORCA_ANDROID_VERSION ??
+    process.env.MYGORCA_VERSION ??
+    ''
+  ).trim()
+  if (rawAppVersion) {
+    const normalizedVersion = rawAppVersion.replace(/^(\d+\.\d+\.\d+)\.0$/, '$1')
+    if (!/^\d+(?:\.\d+){1,3}$/.test(normalizedVersion)) {
+      throw new Error('ORCA_ANDROID_VERSION must be a numeric dot-separated version')
+    }
+    config.version = normalizedVersion
+  }
   config.android.package = 'com.mygorca.app'
-  config.android.versionCode = 57
+  const rawVersionCode = process.env.ORCA_ANDROID_VERSION_CODE?.trim()
+  if (rawVersionCode) {
+    if (!/^[1-9]\d{0,9}$/.test(rawVersionCode) || Number(rawVersionCode) > 2100000000) {
+      throw new Error('ORCA_ANDROID_VERSION_CODE must be a positive integer <= 2100000000')
+    }
+    config.android.versionCode = Number(rawVersionCode)
+  } else {
+    config.android.versionCode = Math.max(58, Number(config.android.versionCode) || 58)
+  }
   config.android.usesCleartextTraffic = false
   config.android.permissions = []
   config.android.blockedPermissions = [
@@ -78,6 +98,16 @@ module.exports = (input) => {
       )
     }
     config.extra.mygorcaAndroidUpdateUrl = url.href
+  }
+  const githubRepo = process.env.ORCA_ANDROID_GITHUB_REPO?.trim()
+  if (githubRepo) {
+    if (
+      !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(githubRepo) ||
+      githubRepo.toLowerCase() === 'stablyai/orca'
+    ) {
+      throw new Error('ORCA_ANDROID_GITHUB_REPO must be a self-hosted owner/repo slug')
+    }
+    config.extra.mygorcaAndroidGithubRepo = githubRepo
   }
   config.plugins = config.plugins.map((plugin) => {
     if (!Array.isArray(plugin)) {

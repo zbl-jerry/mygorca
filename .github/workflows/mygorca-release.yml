@@ -150,6 +150,7 @@ jobs:
             out/web \
             out/mobile-web \
             out/mygorca-macos \
+            out/mygorca-feed \
             out/mygorca-hosts \
             out/release-assets
       - uses: ./.github/actions/setup-pnpm
@@ -190,11 +191,14 @@ jobs:
       - name: Sign and package macOS DMG and darwin-arm64 host
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          MYGORCA_TAG: ${{ needs.prepare.outputs.tag }}
           MYGORCA_VERSION: ${{ needs.prepare.outputs.version }}
           MYGORCA_MACOS_P12_BASE64: ${{ secrets.MYGORCA_MACOS_P12_BASE64 }}
           MYGORCA_MACOS_PASS: ${{ secrets.MYGORCA_MACOS_PASS }}
           MYGORCA_MACOS_PEM_BASE64: ${{ secrets.MYGORCA_MACOS_PEM_BASE64 }}
           MYGORCA_HOST_SIGNING_KEY_BASE64: ${{ secrets.MYGORCA_HOST_SIGNING_KEY_BASE64 }}
+          MYGORCA_PERSONAL_UPDATE_PRIVATE_KEY: ${{ secrets.MYGORCA_PERSONAL_UPDATE_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           set +x
@@ -224,6 +228,16 @@ jobs:
           export MYGORCA_HOST="$PWD/mygo-desktop/resources/orcad"
           export MYGORCA_WEB="$PWD/mygo-desktop/resources/renderer-web"
 
+          if [ -n "$MYGORCA_PERSONAL_UPDATE_PRIVATE_KEY" ]; then
+            printf '%s' "$MYGORCA_PERSONAL_UPDATE_PRIVATE_KEY" > "$signing_home/.mygorca/macos/personal-update.key"
+            chmod 600 "$signing_home/.mygorca/macos/personal-update.key"
+            personal_pub=$(HOME="$signing_home" node config/scripts/mygorca/personal-update-key.mjs)
+            export MYGORCA_PERSONAL_UPDATE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/"
+            export MYGORCA_PERSONAL_UPDATE_PUBLIC_KEY="$personal_pub"
+            export MYGORCA_PERSONAL_UPDATE_PRIVATE_KEY_FILE="$signing_home/.mygorca/macos/personal-update.key"
+            export MYGORCA_PERSONAL_UPDATE_ASSET_URL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${MYGORCA_TAG}/"
+          fi
+
           HOME="$signing_home" node mygo-desktop/package.mjs --self-signed
           (cd out/mygorca-macos && shasum -a 256 -c ./*.dmg.sha256 && codesign --verify --strict --deep Mygorca.app)
 
@@ -244,6 +258,55 @@ jobs:
              "$archive.sha256" \
              "$archive.sig.json" \
              out/release-assets/
+
+          if [ -n "$MYGORCA_PERSONAL_UPDATE_PRIVATE_KEY" ]; then
+            bases_dir="$signing_home/delta-bases"
+            mkdir -p "$bases_dir"
+            delta_bases=()
+            seen_versions=""
+            prev_tags=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 10 --json tagName,isDraft,isPrerelease --jq '.[] | select(.isDraft == false and .isPrerelease == false) | .tagName' || true)
+            for rel_tag in $prev_tags; do
+              if [ "$rel_tag" = "$MYGORCA_TAG" ] || [ "${#delta_bases[@]}" -ge 3 ]; then
+                continue
+              fi
+              rel_dir="$bases_dir/$rel_tag"
+              mkdir -p "$rel_dir"
+              if ! gh release download "$rel_tag" --repo "$GITHUB_REPOSITORY" --pattern 'mygorca-*-darwin-arm64.tar.gz' --dir "$rel_dir" >/dev/null 2>&1; then
+                continue
+              fi
+              base_tar=$(find "$rel_dir" -maxdepth 1 -name 'mygorca-*-darwin-arm64.tar.gz' | head -n 1)
+              if [ -z "$base_tar" ]; then
+                continue
+              fi
+              tar -xzf "$base_tar" -C "$rel_dir"
+              base_app="$rel_dir/Mygorca.app"
+              if [ ! -d "$base_app" ] || [ ! -f "$base_app/Contents/Resources/personal-update.json" ]; then
+                continue
+              fi
+              if ! cmp -s "$base_app/Contents/Resources/personal-update.json" "out/mygorca-macos/Mygorca.app/Contents/Resources/personal-update.json"; then
+                continue
+              fi
+              base_ver=$(/usr/bin/plutil -extract CFBundleVersion raw "$base_app/Contents/Info.plist" 2>/dev/null || true)
+              if [ -z "$base_ver" ] || [[ " $seen_versions " == *" $base_ver "* ]]; then
+                continue
+              fi
+              is_older=$(node -e 'const [a,b]=process.argv.slice(1).map(v=>v.split(".").map(Number)); for(let i=0;i<4;i++){if(a[i]!==b[i]){console.log(a[i]<b[i]?"1":"0");process.exit(0)}} console.log("0")' "$base_ver" "$MYGORCA_VERSION")
+              if [ "$is_older" != "1" ]; then
+                continue
+              fi
+              if ! codesign --verify --deep --strict --all-architectures "$base_app" >/dev/null 2>&1; then
+                continue
+              fi
+              delta_bases+=("$base_app")
+              seen_versions="$seen_versions $base_ver"
+            done
+            rm -rf out/mygorca-feed
+            HOME="$signing_home" node config/scripts/mygorca/personal-feed.mjs \
+              "$PWD/out/mygorca-macos/Mygorca.app" \
+              "$PWD/out/mygorca-feed" \
+              ${delta_bases[@]+"${delta_bases[@]}"}
+            cp out/mygorca-feed/* out/release-assets/
+          fi
       - uses: actions/upload-artifact@v7
         with:
           name: release-macos
@@ -348,8 +411,10 @@ jobs:
       - name: Build and sign Android APK
         shell: bash
         env:
+          MYGORCA_VERSION: ${{ needs.prepare.outputs.version }}
           MYGORCA_ANDROID_P12_BASE64: ${{ secrets.MYGORCA_ANDROID_P12_BASE64 }}
           MYGORCA_ANDROID_PASS: ${{ secrets.MYGORCA_ANDROID_PASS }}
+          ORCA_ANDROID_GITHUB_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           set +x
@@ -360,6 +425,8 @@ jobs:
               exit 1
             fi
           done
+          app_vc=$(node -p 'Math.max(57, Number(require("./app.json").expo.android.versionCode) || 57)')
+          export ORCA_ANDROID_VERSION_CODE=$((app_vc + GITHUB_RUN_NUMBER))
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           yes | "$tools/sdkmanager" --licenses >/dev/null || true
           ANDROID_BUILD_TOOLS=$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)
