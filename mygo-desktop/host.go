@@ -195,6 +195,8 @@ type host struct {
 	stopOnce                 sync.Once
 	repairOnly               bool
 	cmd                      *exec.Cmd
+	root, orcadPath          string
+	env                      []string
 	origin, page, generation string
 	done                     chan struct{}
 	conn                     net.Conn
@@ -205,13 +207,31 @@ type host struct {
 	recovery                 recovery
 }
 
-func (h *host) stopForUpdate(version string) error {
-	if h.cmd == nil {
-		return denied
+func buildHostEnv(root, version string) []string {
+	pool, _ := strconv.Atoi(os.Getenv("UV_THREADPOOL_SIZE"))
+	env := append(os.Environ(), "UV_THREADPOOL_SIZE="+strconv.Itoa(max(pool, 16)), "ORCA_SELF_HOSTED=1", "ORCA_USER_DATA="+root, "ORCA_USER_DATA_PATH="+root, "ORCA_VERSION="+version, "MYGORCA_CONTROL=1")
+	if os.Getenv("BUN_OPTIONS") == "" {
+		env = append(env, "BUN_OPTIONS=--smol")
 	}
+	return env
+}
+
+func (h *host) stopForUpdate(version string) error {
 	ack, err := h.request("host.stopForUpdate", version)
 	if err != nil || string(ack) != "true" {
 		return errors.New("Update postponed. Close tasks and forwarded ports, then retry when the host is idle")
+	}
+	if h.cmd == nil {
+		// Wait for the adopted host to close the control connection after graceful shutdown.
+		h.mu.Lock()
+		_ = h.conn.SetReadDeadline(time.Now().Add(20 * time.Second))
+		_, readErr := h.in.ReadSlice('\n')
+		h.mu.Unlock()
+		h.disconnect()
+		if readErr != nil {
+			return nil
+		}
+		return errors.New("Update postponed because the local host did not stop cleanly")
 	}
 	select {
 	case <-h.done:
@@ -308,15 +328,12 @@ func startWithRecovery(root, assets string, save func(recovery) error) (*host, e
 	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
-	cmd := exec.Command(filepath.Join(assets, "orcad", "orcad"), args...)
+	orcadPath := filepath.Join(assets, "orcad", "orcad")
+	cmd := exec.Command(orcadPath, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Dir = root
 	cmd.Stderr = io.Discard
-	pool, _ := strconv.Atoi(os.Getenv("UV_THREADPOOL_SIZE"))
-	cmd.Env = append(os.Environ(), "UV_THREADPOOL_SIZE="+strconv.Itoa(max(pool, 16)), "ORCA_SELF_HOSTED=1", "ORCA_USER_DATA="+root, "ORCA_USER_DATA_PATH="+root, "ORCA_VERSION="+version, "MYGORCA_CONTROL=1")
-	if os.Getenv("BUN_OPTIONS") == "" {
-		cmd.Env = append(cmd.Env, "BUN_OPTIONS=--smol")
-	}
+	cmd.Env = buildHostEnv(root, version)
 	bootstrap, _ := json.Marshal(map[string]string{"recoveryKey": key, "socket": sock, "secret": secret, "generation": generation})
 	cmd.Stdin = bytes.NewReader(bootstrap)
 	out, err := cmd.StdoutPipe()
@@ -326,7 +343,7 @@ func startWithRecovery(root, assets string, save func(recovery) error) (*host, e
 	if err = cmd.Start(); err != nil {
 		return nil, err
 	}
-	h := &host{repairOnly: binding.PendingOffer != "", cmd: cmd, origin: "http://127.0.0.1:" + port, generation: generation, done: make(chan struct{})}
+	h := &host{repairOnly: binding.PendingOffer != "", cmd: cmd, root: root, orcadPath: orcadPath, env: cmd.Env, origin: "http://127.0.0.1:" + port, generation: generation, done: make(chan struct{})}
 	ok := false
 	defer func() {
 		if !ok {

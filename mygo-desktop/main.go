@@ -21,9 +21,53 @@ import (
 var orcaUpstreamTag, commit, buildTime string
 var denied = errors.New("desktop request denied")
 
+type sessionGrants struct {
+	mu            sync.Mutex
+	clipboardRead bool
+	editors       map[string]bool
+}
+
+func (g *sessionGrants) clear() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.clipboardRead = false
+	g.editors = nil
+}
+
+func (g *sessionGrants) hasClipboardRead() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.clipboardRead
+}
+
+func (g *sessionGrants) grantClipboardRead() {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.clipboardRead = true
+}
+
+func (g *sessionGrants) hasEditor(editor string) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.editors[editor]
+}
+
+func (g *sessionGrants) grantEditor(editor string) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.editors == nil {
+		g.editors = map[string]bool{}
+	}
+	g.editors[editor] = true
+}
+
 type Desktop struct {
 	links     desktopLinks
 	banners   desktopNotifications
+	tray      trayController
+	editors   customEditorRegistry
+	updates   updateTracker
+	grants    sessionGrants
 	lifecycle sync.Mutex
 	revoked   atomic.Bool
 	quitting  atomic.Bool
@@ -93,6 +137,58 @@ func (d *Desktop) approve(ctx context.Context, w *mygo.Window, title, detail str
 	return d.verified(ctx, w) && confirm(w, title, detail) && d.verified(ctx, w)
 }
 
+func (d *Desktop) approveClipboardRead(ctx context.Context, w *mygo.Window) bool {
+	if !d.verified(ctx, w) {
+		return false
+	}
+	if d.grants.hasClipboardRead() {
+		return true
+	}
+	res, err := mygo.Dialog.Message(mygo.MessageOptions{
+		Parent:        w,
+		Message:       "Paste from clipboard?",
+		Detail:        "Allow Mygorca to read the current clipboard. Session access resets when the window closes or reloads.",
+		Buttons:       []string{"Cancel", "Allow Once", "Allow for This Session"},
+		DefaultButton: 1,
+		CancelButton:  0,
+	})
+	if err != nil || res.Button < 1 || !d.verified(ctx, w) {
+		return false
+	}
+	if res.Button == 2 {
+		d.grants.grantClipboardRead()
+	}
+	return true
+}
+
+func (d *Desktop) approveEditor(ctx context.Context, w *mygo.Window, editor, path string) bool {
+	if !d.verified(ctx, w) {
+		return false
+	}
+	key := editor
+	if key == "" {
+		key = "__default__"
+	}
+	if d.grants.hasEditor(key) {
+		return true
+	}
+	res, err := mygo.Dialog.Message(mygo.MessageOptions{
+		Parent:        w,
+		Message:       "Open local path in editor?",
+		Detail:        strings.TrimSpace(editor + "\n" + path),
+		Buttons:       []string{"Cancel", "Open Once", "Allow Editor This Session"},
+		DefaultButton: 1,
+		CancelButton:  0,
+	})
+	if err != nil || res.Button < 1 || !d.verified(ctx, w) {
+		return false
+	}
+	if res.Button == 2 {
+		d.grants.grantEditor(key)
+	}
+	return true
+}
+
 func (d *Desktop) confirmChange(ctx context.Context, w *mygo.Window, op, arg string) (json.RawMessage, error) {
 	if !d.verified(ctx, w) || len(arg) > 8192 {
 		return nil, denied
@@ -126,7 +222,7 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 		return nil, denied
 	}
 	switch op {
-	case "clipboard.write", "notify", "notify.dismiss", "notify.ack", "notify.settings", "notify.sound", "voice.status", "voice.start", "voice.save", "voice.permission", "tools.status", "login.get":
+	case "clipboard.write", "clipboard.hasImage", "notify", "notify.dismiss", "notify.ack", "notify.settings", "notify.sound", "voice.status", "voice.start", "voice.save", "voice.permission", "tools.status", "login.get", "update.status", "update.check", "update.install", "update.retryRecovery":
 		if !d.verified(ctx, w) {
 			return nil, denied
 		}
@@ -152,13 +248,13 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 	case "clipboard.write":
 		mygo.Clipboard.WriteText(arg)
 		return nil, nil
-	case "clipboard.read", "clipboard.png", "clipboard.hasImage", "clipboard.paste":
-		if !d.approve(ctx, w, "Paste from clipboard?", "Allow Mygorca to read the current clipboard.") {
+	case "clipboard.hasImage":
+		return clipboardHasImage(), nil
+	case "clipboard.read", "clipboard.png", "clipboard.paste":
+		if !d.approveClipboardRead(ctx, w) {
 			return nil, denied
 		}
 		switch op {
-		case "clipboard.hasImage":
-			return clipboardHasImage(), nil
 		case "clipboard.paste":
 			return clipboardPaste()
 		case "clipboard.png":
@@ -173,6 +269,17 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 		return nil, mygo.Clipboard.WriteImage(data)
 	case "tools.status":
 		return externalToolsStatus(arg)
+	case "update.status":
+		return d.updates.snapshot(), nil
+	case "update.check":
+		return d.checkUpdateSilently(ctx, w)
+	case "update.install":
+		if err := d.checkUpdate(w); err != nil {
+			return nil, err
+		}
+		return d.updates.snapshot(), nil
+	case "update.retryRecovery":
+		return d.retryUpdateRecovery(ctx, w)
 	case "voice.status", "voice.start", "voice.stop", "voice.save", "voice.permission":
 		return d.voiceRequest(ctx, w, op, arg)
 	case "notify", "notify.dismiss", "notify.ack", "notify.settings", "notify.sound":
@@ -265,6 +372,7 @@ func main() {
 
 func (d *Desktop) startDesktop(root, assets string, keep *atomic.Bool) {
 	d.voice.load(root)
+	d.editors.load(root)
 	h, err := recoverHost(root, assets)
 	if err == nil && h == nil {
 		h, err = startWithRecovery(root, assets, func(saved recovery) error {
@@ -321,21 +429,16 @@ func (d *Desktop) startDesktop(root, assets string, keep *atomic.Bool) {
 		return
 	}
 	d.host = h
+	d.updates.init(h.cmd == nil)
 	mygo.App.WhenReady(func() {
 		w := mygo.NewWindow(mygo.WindowOptions{Title: "Mygorca", URL: h.page, Width: 1280, Height: 820, Hidden: startHidden(), Page: mygo.PageOptions{TrustedOrigins: []string{h.origin}}})
 		d.win.Store(w)
 		d.guardPage(w)
 		d.installMenu(w)
-		tray, trayErr := mygo.NewTray(mygo.TrayOptions{ID: "mygorca", Title: "Mygorca", ToolTip: "Open Mygorca"})
-		if trayErr == nil {
-			tray.OnClick(func() {
-				if d.win.Load() == w {
-					w.Show()
-				}
-			})
-		}
+		d.installTray(w)
 		w.OnClosed(func() {
 			if d.win.CompareAndSwap(w, nil) {
+				d.grants.clear()
 				d.banners.release()
 			}
 		})
@@ -350,7 +453,8 @@ func (d *Desktop) startDesktop(root, assets string, keep *atomic.Bool) {
 				w.Show()
 			}
 		})
-		d.links.ready(w)
+		d.links.ready(d, w)
+		d.startBackgroundUpdateChecks(w)
 		mygo.Power.OnResume(func() {
 			if d.authorized(w) {
 				go w.Page().Eval("window.dispatchEvent(new Event('mygorca-resumed'))")

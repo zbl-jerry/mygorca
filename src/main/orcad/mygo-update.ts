@@ -24,7 +24,7 @@ export async function stopForMygoUpdate(
   device: string,
   authorized: () => boolean
 ): Promise<boolean> {
-  if (!root || activeForwards.size || !/^\d+\.\d+\.\d+\.\d+$/.test(arg)) {
+  if (!root || activeForwards.size || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(arg)) {
     throw new Error('Cannot prepare this host for an update')
   }
   const signal = AbortSignal.timeout(15000)

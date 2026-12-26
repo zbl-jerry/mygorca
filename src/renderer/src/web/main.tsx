@@ -41,6 +41,7 @@ if (selfHosted) {
 const stopWebPresenceReporter = startWebPresenceReporter()
 import.meta.hot?.dispose(stopWebPresenceReporter)
 const HostProxyChangeNotice = lazy(() => import('./HostProxyChangeNotice'))
+const MygoDeepLinkHandler = lazy(() => import('./MygoDeepLinkHandler'))
 const App = lazy(() => import('../App'))
 
 type WebRootProps = {
@@ -134,6 +135,7 @@ function WebRoot({ keylessPairingRevision }: WebRootProps): React.JSX.Element {
       <Suspense fallback={<div className="min-h-dvh bg-background" />}>
         <App />
         {hasMygo() && <HostProxyChangeNotice />}
+        {hasMygo() && <MygoDeepLinkHandler />}
       </Suspense>
       <WebPairingSecurityNotice />
     </>

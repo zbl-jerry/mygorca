@@ -28,9 +28,12 @@ func (s *snapshotInstall) SnapshotPipes() []*os.File {
 	return pipes
 }
 
-func installWithSnapshot(ctx context.Context, host *exec.Cmd, current, target string, install func(context.Context) error) error {
-	cmd := exec.Command(host.Path, "--mygorca-update-snapshot", current, target)
-	cmd.Dir, cmd.Env = host.Dir, host.Env
+func installWithSnapshot(ctx context.Context, orcadPath, dir string, env []string, current, target string, install func(context.Context) error) error {
+	if orcadPath == "" || dir == "" {
+		return snapshotUnavailable
+	}
+	cmd := exec.Command(orcadPath, "--mygorca-update-snapshot", current, target)
+	cmd.Dir, cmd.Env = dir, env
 	// Keep parent descriptors separate from cmd.Wait while the installer duplicates them.
 	input, stdin, err := os.Pipe()
 	if err != nil {

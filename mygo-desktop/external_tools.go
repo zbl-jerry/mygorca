@@ -1,11 +1,30 @@
 package main
 
 import (
+	"context"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
+	"time"
 )
+
+const (
+	externalToolsRuleStart = "<!-- mygorca:external-tools:start -->"
+	externalToolsRuleEnd   = "<!-- mygorca:external-tools:end -->"
+)
+
+func hasRoutingRulesMarker(path string) bool {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false
+	}
+	text := string(data)
+	start := strings.Index(text, externalToolsRuleStart)
+	end := strings.Index(text, externalToolsRuleEnd)
+	return start >= 0 && end > start
+}
 
 func externalToolsStatus(arg string) (any, error) {
 	if arg != "" || runtime.GOOS != "darwin" {
@@ -28,9 +47,25 @@ func externalToolsStatus(arg string) (any, error) {
 			skill = true
 		}
 	}
-	_, err = exec.LookPath("ego-browser")
+	cliPath, err := exec.LookPath("ego-browser")
 	if err != nil {
-		_, err = exec.LookPath(filepath.Join(home, ".local", "bin", "ego-browser"))
+		cliPath, err = exec.LookPath(filepath.Join(home, ".local", "bin", "ego-browser"))
 	}
-	return map[string]bool{"app": app, "cli": err == nil, "skill": skill}, nil
+	cliInstalled := err == nil
+	var cliVersion string
+	if cliInstalled {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		defer cancel()
+		if out, vErr := exec.CommandContext(ctx, cliPath, "--version").Output(); vErr == nil {
+			cliVersion = strings.TrimSpace(strings.Split(string(out), "\n")[0])
+		}
+	}
+	return map[string]any{
+		"app":         app,
+		"cli":         cliInstalled,
+		"cliVersion":  cliVersion,
+		"skill":       skill,
+		"claudeRules": hasRoutingRulesMarker(filepath.Join(home, ".claude", "CLAUDE.md")),
+		"codexRules":  hasRoutingRulesMarker(filepath.Join(home, ".codex", "AGENTS.md")),
+	}, nil
 }

@@ -32,7 +32,15 @@ const routingRules = `<!-- mygorca:external-tools:start -->
 <!-- mygorca:external-tools:end -->`
 const egoInstall = 'npx skills add citrolabs/ego-lite'
 const cuaInstall = '/bin/bash -c "$(curl -fsSL https://cua.ai/driver/install.sh)"'
-type Ego = { app: boolean; cli: boolean; skill: boolean }
+const syncCommand = 'mygorca external-tools sync'
+type Ego = {
+  app: boolean
+  cli: boolean
+  cliVersion?: string
+  skill: boolean
+  claudeRules?: boolean
+  codexRules?: boolean
+}
 type Cua = { installed: boolean; version: string | null }
 
 function AutomationTools({ mac }: { mac: boolean }) {
@@ -146,7 +154,7 @@ function AutomationTools({ mac }: { mac: boolean }) {
               ? checking
               : ego === null
                 ? unavailable
-                : `App: ${ego.app ? installed : missing} · ego-browser CLI: ${ego.cli ? installed : missing} · Skill: ${ego.skill ? installed : missing}`
+                : `App: ${ego.app ? installed : missing} · ego-browser CLI: ${ego.cli ? (ego.cliVersion ? `${installed} (${ego.cliVersion})` : installed) : missing} · Skill: ${ego.skill ? installed : missing}`
           }
           note={
             <p className="text-settings-detail text-muted-foreground">
@@ -196,11 +204,28 @@ function AutomationTools({ mac }: { mac: boolean }) {
       />
       <SettingsRow
         label="CLAUDE.md / AGENTS.md"
-        description={t(
-          'web.mygo.routeHint',
-          'Append the rules once to each file on the execution host. Keep existing instructions.'
-        )}
-        control={copy(routingRules, t('web.mygo.copyRules', 'Copy routing rules'))}
+        description={
+          mac && ego
+            ? `CLAUDE.md: ${ego.claudeRules ? t('web.mygo.synced', 'Synced') : t('web.mygo.notSynced', 'Not synced')} · AGENTS.md: ${ego.codexRules ? t('web.mygo.synced', 'Synced') : t('web.mygo.notSynced', 'Not synced')}`
+            : t(
+                'web.mygo.routeHint',
+                'Append the rules once to each file on the execution host. Keep existing instructions.'
+              )
+        }
+        note={
+          <p className="text-settings-detail text-muted-foreground">
+            {t(
+              'web.mygo.syncCliHint',
+              'Or run `mygorca external-tools sync` (and `mygorca doctor`) on the execution host to sync rules automatically.'
+            )}
+          </p>
+        }
+        control={
+          <div className="flex items-center gap-2">
+            {copy(syncCommand, t('web.mygo.copySyncCmd', 'Copy sync command'))}
+            {copy(routingRules, t('web.mygo.copyRules', 'Copy routing rules'))}
+          </div>
+        }
       />
     </SettingsGroup>
   )

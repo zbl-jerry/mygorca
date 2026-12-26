@@ -96,10 +96,13 @@ func (d *Desktop) installMenu(w *mygo.Window) {
 		item("Check for Updates…", func() error { return d.checkUpdate(w) }),
 	}
 	if runtime.GOOS == "darwin" {
-		menus = append(menus, item("External Voice Input Presets…", func() error { return d.configureVoice(w) }))
+		menus = append(menus,
+			item("Register External Editor…", func() error { return d.registerCustomEditor(w) }),
+			item("External Voice Input Presets…", func() error { return d.configureVoice(w) }),
+		)
 		w.OnBlur(d.voice.release)
 		w.OnClose(func(*mygo.CloseEvent) { d.voice.release() })
-		w.OnClosed(d.voice.release)
+		w.OnClosed(func() { d.voice.release() })
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { d.voice.release() })
 	}
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{{Role: mygo.RoleAppMenu}, {Role: mygo.RoleFileMenu}, {Role: mygo.RoleEditMenu}, {Role: mygo.RoleViewMenu}, {Label: "Host", Submenu: menus}, {Role: mygo.RoleWindowMenu}}))
@@ -169,26 +172,58 @@ func (d *Desktop) checkUpdate(w *mygo.Window) error {
 	if previousBundlePending() {
 		return errors.New("The previous version is being kept until local pairing, terminal and Relay checks pass. Reopen with the original profile and hosts online before updating again")
 	}
+	d.updates.update(d, w, func(st *desktopUpdateState) {
+		st.Phase = "checking"
+		st.LastError = ""
+	})
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	up, err := mygo.Updater.Check(ctx)
+	now := time.Now().UTC().Format(time.RFC3339)
 	if err != nil || (up != nil && !updateVersion.MatchString(up.Version)) {
+		d.updates.update(d, w, func(st *desktopUpdateState) {
+			st.Phase = "error"
+			st.CheckedAt = now
+			st.LastError = "Could not verify the update feed"
+		})
 		return errors.New("Could not verify the update feed")
 	}
 	if !d.authorized(w) {
 		return denied
 	}
 	if up == nil {
+		d.updates.update(d, w, func(st *desktopUpdateState) {
+			st.Phase = "up-to-date"
+			st.AvailableVersion = ""
+			st.Notes = ""
+			st.CheckedAt = now
+			st.LastError = ""
+		})
+		go d.refreshTrayMenu(w)
 		mygo.Dialog.Message(mygo.MessageOptions{Parent: w, Message: "Mygorca is up to date"})
 		return nil
 	}
-	if d.host.cmd == nil {
-		return errors.New("Quit with Stop and quit, then reopen Mygorca to update the bundled host")
-	}
+	d.updates.update(d, w, func(st *desktopUpdateState) {
+		st.Phase = "available"
+		st.AvailableVersion = up.Version
+		st.Notes = up.Notes
+		st.CheckedAt = now
+		st.LastError = ""
+	})
+	go d.refreshTrayMenu(w)
 	if !confirm(w, "Install Mygorca "+up.Version+" and restart?", d.host.activity()+"\nMygorca will stop the local host, save a private profile snapshot, then download and verify the update.") || !d.authorized(w) {
 		return nil
 	}
+	d.updates.update(d, w, func(st *desktopUpdateState) {
+		st.Phase = "installing"
+		st.Downloaded = 0
+		st.Total = 0
+	})
 	if err := d.host.stopForUpdate(up.Version); err != nil {
+		d.updates.update(d, w, func(st *desktopUpdateState) {
+			st.Phase = "available"
+			st.LastError = err.Error()
+		})
 		return err
 	}
 	if d.win.Load() != w {
@@ -196,13 +231,19 @@ func (d *Desktop) checkUpdate(w *mygo.Window) error {
 	}
 	install, stop := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer stop()
-	err = installWithSnapshot(install, d.host.cmd, mygo.App.Version(), up.Version, func(ctx context.Context) error {
+	err = installWithSnapshot(install, d.host.orcadPath, d.host.root, d.host.env, mygo.App.Version(), up.Version, func(ctx context.Context) error {
 		if d.win.Load() != w || ctx.Err() != nil {
 			return denied
 		}
-		return up.Install(ctx, nil)
+		return up.Install(ctx, func(downloaded, total int64) {
+			d.updates.reportProgress(d, w, downloaded, total)
+		})
 	})
 	if err != nil && d.win.Load() == w {
+		d.updates.update(d, w, func(st *desktopUpdateState) {
+			st.Phase = "error"
+			st.LastError = err.Error()
+		})
 		mygo.Dialog.Message(mygo.MessageOptions{Parent: w, Message: "Update interrupted", Detail: err.Error()})
 	}
 	if d.win.CompareAndSwap(w, nil) {

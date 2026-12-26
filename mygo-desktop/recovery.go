@@ -142,7 +142,7 @@ func tryAttach(root, assets string, saved recovery) (*host, error) {
 	if identity.Build != version || identity.BuildHash != hash {
 		return nil, differentBuild
 	}
-	h := &host{recovery: saved, conn: c, in: in, generation: session, origin: saved.Origin, page: saved.Origin + "/web-index.html", done: make(chan struct{})}
+	h := &host{recovery: saved, root: root, orcadPath: filepath.Join(assets, "orcad", "orcad"), env: buildHostEnv(root, version), conn: c, in: in, generation: session, origin: saved.Origin, page: saved.Origin + "/web-index.html", done: make(chan struct{})}
 	expected, err := os.ReadFile(filepath.Join(assets, "renderer-web", "web-index.html"))
 	if err != nil || len(expected) == 0 || h.verifyPage(expected) != nil {
 		return nil, differentBuild

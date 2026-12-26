@@ -55,6 +55,7 @@ func (d *Desktop) guardPage(w *mygo.Window) {
 	revoke := func() {
 		if d.win.Load() == w && d.revoked.CompareAndSwap(false, true) {
 			d.approval.Store(nil)
+			d.grants.clear()
 			d.voice.release()
 			d.banners.release()
 			d.host.disconnect()
@@ -63,6 +64,7 @@ func (d *Desktop) guardPage(w *mygo.Window) {
 	w.Page().SetWindowOpenHandler(func(mygo.WindowOpenRequest) *mygo.WindowOptions { return nil })
 	w.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
 	w.Page().OnDidNavigate(func(target string) {
+		d.grants.clear()
 		d.voice.release()
 		d.banners.release()
 		if target != clean && sha256.Sum256([]byte(target)) != initial {

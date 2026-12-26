@@ -10,6 +10,7 @@ import { Label } from '../../ui/label'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
 import { selfHosted } from '@/lib/self-hosted'
 import { ClaudeProfilesSection } from './ClaudeProfilesSection'
+import { DesktopUpdateSection } from './DesktopUpdateSection'
 import { ExternalToolsSection } from './ExternalToolsSection'
 import { AdvancedNetworkSettingsSection } from './network/AdvancedNetworkSettingsSection'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
@@ -38,6 +39,7 @@ export function AdvancedPane(props: AdvancedPaneProps): React.JSX.Element {
           <AdvancedNetworkSettingsSection {...props} />
         </SettingsGroup>
         <ClaudeProfilesSection />
+        <DesktopUpdateSection />
         <ExternalToolsSection />
       </div>
     )
