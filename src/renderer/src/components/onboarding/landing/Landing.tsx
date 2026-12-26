@@ -26,9 +26,11 @@ import {
   type LandingShortcutItem
 } from './landing-layout'
 import { appStoreActions } from '@/store/actions'
+import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
+import { selfHosted } from '@/lib/self-hosted'
 
 // Do not deep-link to /stargazers: GitHub 404s that page for users without repo write access.
-const ORCA_GITHUB_URL = 'https://github.com/stablyai/orca'
+const ORCA_GITHUB_URL = selfHosted ? MYGORCA_GITHUB_URL : 'https://github.com/stablyai/orca'
 
 type StarButtonProps = {
   hasRepos: boolean

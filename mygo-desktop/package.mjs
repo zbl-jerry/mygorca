@@ -107,6 +107,7 @@ try {
     'restart.go',
     'menu.go',
     'tray.go',
+    'tray_icon.png',
     'update_snapshot.go',
     'update_transport.go',
     'update_ui.go',

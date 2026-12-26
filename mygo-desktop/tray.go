@@ -1,11 +1,15 @@
 package main
 
 import (
+	_ "embed"
 	"fmt"
 	"sync"
 
 	"github.com/egoist/mygo"
 )
+
+//go:embed tray_icon.png
+var trayIconPNG []byte
 
 type trayController struct {
 	mu   sync.Mutex
@@ -14,9 +18,10 @@ type trayController struct {
 
 func (d *Desktop) installTray(w *mygo.Window) {
 	tray, err := mygo.NewTray(mygo.TrayOptions{
-		ID:      "mygorca",
-		Title:   "Mygorca",
-		ToolTip: "Open Mygorca",
+		ID:             "mygorca",
+		Icon:           trayIconPNG,
+		IconIsTemplate: true,
+		ToolTip:        "Open Mygorca",
 	})
 	if err != nil {
 		return

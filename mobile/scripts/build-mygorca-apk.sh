@@ -58,7 +58,9 @@ if [[ -z "$apk" ]]; then
     export ORCA_ANDROID_KEYSTORE_PATH="$keys/release.p12"
     ORCA_ANDROID_KEYSTORE_PASSWORD=$(<"$keys/release.pass")
     export ORCA_ANDROID_KEYSTORE_PASSWORD ORCA_ANDROID_KEY_PASSWORD="$ORCA_ANDROID_KEYSTORE_PASSWORD"
-    ./gradlew --no-daemon --max-workers=2 --console=plain :app:assembleRelease
+    ./gradlew --no-daemon --max-workers="${MYGORCA_GRADLE_WORKERS:-2}" --build-cache --parallel --console=plain \
+      "-PreactNativeArchitectures=${MYGORCA_ANDROID_ARCHS:-arm64-v8a}" \
+      :app:assembleRelease
   )
   apk="$stage/android/app/build/outputs/apk/release/app-release.apk"
 fi

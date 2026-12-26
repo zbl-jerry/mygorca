@@ -405,6 +405,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
       - run: pnpm install --frozen-lockfile
       - name: Build and sign Android APK
         shell: bash
@@ -413,6 +416,8 @@ jobs:
           MYGORCA_ANDROID_P12_BASE64: ${{ secrets.MYGORCA_ANDROID_P12_BASE64 }}
           MYGORCA_ANDROID_PASS: ${{ secrets.MYGORCA_ANDROID_PASS }}
           ORCA_ANDROID_GITHUB_REPO: ${{ github.repository }}
+          MYGORCA_ANDROID_ARCHS: arm64-v8a
+          MYGORCA_GRADLE_WORKERS: '4'
         run: |
           set -euo pipefail
           set +x
@@ -430,14 +435,21 @@ jobs:
           ANDROID_BUILD_TOOLS=$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)
           test -n "$ANDROID_BUILD_TOOLS"
           export ANDROID_BUILD_TOOLS
+          # Keep signing keys in a private temp HOME separate from the cached GRADLE_USER_HOME.
+          export GRADLE_USER_HOME="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_USER_HOME"
+          cat > "$GRADLE_USER_HOME/gradle.properties" <<'EOF'
+          org.gradle.jvmargs=-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8
+          org.gradle.caching=true
+          org.gradle.parallel=true
+          EOF
           signing_home=$(mktemp -d "$RUNNER_TEMP/mygorca-android.XXXXXXXX")
           trap 'rm -rf -- "$signing_home"' EXIT
-          mkdir -m 700 "$signing_home/.android" "$signing_home/.android/mygorca" "$signing_home/.gradle"
+          mkdir -m 700 "$signing_home/.android" "$signing_home/.android/mygorca"
           printf '%s' "$MYGORCA_ANDROID_P12_BASE64" | base64 -d > "$signing_home/.android/mygorca/release.p12"
           printf '%s\n' "$MYGORCA_ANDROID_PASS" > "$signing_home/.android/mygorca/release.pass"
           chmod 600 "$signing_home/.android/mygorca/release.p12" "$signing_home/.android/mygorca/release.pass"
-          echo 'org.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' > "$signing_home/.gradle/gradle.properties"
-          export HOME="$signing_home" GRADLE_USER_HOME="$signing_home/.gradle"
+          export HOME="$signing_home"
           bash scripts/build-mygorca-apk.sh
       - uses: actions/upload-artifact@v7
         with:

@@ -12,6 +12,7 @@ export function brandSelfHostedText(text: string): string {
 }
 
 export const MYGORCA_BRAND_POST_PROCESSOR_NAME = 'mygorcaBrand'
+export const MYGORCA_GITHUB_URL = 'https://github.com/zbl-jerry/mygorca'
 
 export const mygorcaBrandPostProcessor: PostProcessorModule = {
   type: 'postProcessor',
