@@ -66,7 +66,7 @@ try {
       ['-extract', 'CFBundleVersion', 'raw', join(bundle, 'Contents/Info.plist')],
       { encoding: 'utf8' }
     ).trim()
-    if (!/^\d+\.\d+\.\d+\.\d+$/.test(found) || (i === 0 && found !== version)) {
+    if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(found) || (i === 0 && found !== version)) {
       throw new Error('Unexpected personal bundle version')
     }
     const policy = join(bundle, 'Contents/Resources/personal-update.json')

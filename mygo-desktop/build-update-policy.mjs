@@ -58,8 +58,8 @@ export function verifySignedArtifact(path, identity) {
 export function buildPolicy(mode, defaultVersion, env) {
   const signed = mode === 'developer-id'
   const version = env.MYGORCA_VERSION ?? (signed ? '' : defaultVersion)
-  if (!/^\d+\.\d+\.\d+\.\d+$/.test(version)) {
-    throw new Error('Expected four numeric version components')
+  if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(version)) {
+    throw new Error('Expected three or four numeric version components')
   }
   const upstreamTag = env.MYGORCA_UPSTREAM_TAG || (signed ? '' : 'local')
   if (!/^[a-zA-Z0-9._-]+$/.test(upstreamTag)) {

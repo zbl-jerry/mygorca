@@ -100,14 +100,12 @@ jobs:
             macos_runner_json='["macos-15"]'
           fi
           if [[ "$raw" =~ ^[0-9]+\.[0-9]+$ ]]; then
-            version="${raw}.0.0"
-          elif [[ "$raw" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             version="${raw}.0"
           else
             version="$raw"
           fi
-          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-            echo "Invalid 4-part version '$version' (derived from '$tag'). Expected X.Y.Z.W." >&2
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "Invalid version '$version' (derived from '$tag'). Expected X.Y.Z (or X.Y.Z.W)." >&2
             exit 1
           fi
           owner_lc=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
@@ -290,7 +288,7 @@ jobs:
               if [ -z "$base_ver" ] || [[ " $seen_versions " == *" $base_ver "* ]]; then
                 continue
               fi
-              is_older=$(node -e 'const [a,b]=process.argv.slice(1).map(v=>v.split(".").map(Number)); for(let i=0;i<4;i++){if(a[i]!==b[i]){console.log(a[i]<b[i]?"1":"0");process.exit(0)}} console.log("0")' "$base_ver" "$MYGORCA_VERSION")
+              is_older=$(node -e 'const [a,b]=process.argv.slice(1).map(v=>v.split(".").map(Number)); for(let i=0;i<Math.max(a.length,b.length);i++){const x=a[i]||0,y=b[i]||0;if(x!==y){console.log(x<y?"1":"0");process.exit(0)}} console.log("0")' "$base_ver" "$MYGORCA_VERSION")
               if [ "$is_older" != "1" ]; then
                 continue
               fi

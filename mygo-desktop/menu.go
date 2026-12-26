@@ -105,7 +105,7 @@ func (d *Desktop) installMenu(w *mygo.Window) {
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{{Role: mygo.RoleAppMenu}, {Role: mygo.RoleFileMenu}, {Role: mygo.RoleEditMenu}, {Role: mygo.RoleViewMenu}, {Label: "Host", Submenu: menus}, {Role: mygo.RoleWindowMenu}}))
 }
 
-var updateVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$`)
+var updateVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$`)
 
 func installMygorcaCli(w *mygo.Window) error {
 	cfgDir, err := os.UserConfigDir()
