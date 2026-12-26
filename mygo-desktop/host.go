@@ -218,7 +218,10 @@ func buildHostEnv(root, version string) []string {
 
 func (h *host) stopForUpdate(version string) error {
 	ack, err := h.request("host.stopForUpdate", version)
-	if err != nil || string(ack) != "true" {
+	if err != nil {
+		return errors.New("Update postponed: " + err.Error())
+	}
+	if string(ack) != "true" {
 		return errors.New("Update postponed. Close tasks and forwarded ports, then retry when the host is idle")
 	}
 	if h.cmd == nil {
@@ -487,12 +490,16 @@ func (h *host) requestContext(ctx context.Context, op, arg string) (json.RawMess
 		ID    int
 		OK    *bool
 		Value json.RawMessage
+		Error string
 	}
 	if err != nil || json.Unmarshal(line, &reply) != nil || reply.ID != id || reply.OK == nil || (*reply.OK && reply.Value == nil) {
 		h.disconnect()
 		return nil, errors.New("lost private host connection")
 	}
 	if !*reply.OK {
+		if reply.Error != "" {
+			return nil, errors.New(reply.Error)
+		}
 		return nil, errors.New("operation refused by local host")
 	}
 	return reply.Value, nil

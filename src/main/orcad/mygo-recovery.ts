@@ -190,9 +190,11 @@ async function serveMygoRequests(
             : `${JSON.stringify({ id, ok: false })}\n`
         )
       }
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.error(`[mygorca-control] ${op} failed:`, message)
       if (!connection.destroyed) {
-        connection.write(`${JSON.stringify({ id, ok: false })}\n`)
+        connection.write(`${JSON.stringify({ id, ok: false, error: message.slice(0, 512) })}\n`)
       }
     }
   }

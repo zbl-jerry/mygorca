@@ -54,12 +54,19 @@ if [[ -z "$apk" ]]; then
     cd "$stage"
     node_modules/.bin/expo prebuild --platform android --no-install
     cd android
+    archs="${MYGORCA_ANDROID_ARCHS:-arm64-v8a}"
+    if grep -q '^reactNativeArchitectures=' gradle.properties 2>/dev/null; then
+      sed -i.bak "s/^reactNativeArchitectures=.*/reactNativeArchitectures=$archs/" gradle.properties
+      rm -f gradle.properties.bak
+    else
+      printf '\nreactNativeArchitectures=%s\n' "$archs" >> gradle.properties
+    fi
     export ORCA_ANDROID_REQUIRE_RELEASE_SIGNING=true ORCA_ANDROID_KEY_ALIAS=mygorca
     export ORCA_ANDROID_KEYSTORE_PATH="$keys/release.p12"
     ORCA_ANDROID_KEYSTORE_PASSWORD=$(<"$keys/release.pass")
     export ORCA_ANDROID_KEYSTORE_PASSWORD ORCA_ANDROID_KEY_PASSWORD="$ORCA_ANDROID_KEYSTORE_PASSWORD"
-    ./gradlew --no-daemon --max-workers="${MYGORCA_GRADLE_WORKERS:-2}" --build-cache --parallel --console=plain \
-      "-PreactNativeArchitectures=${MYGORCA_ANDROID_ARCHS:-arm64-v8a}" \
+    ./gradlew --no-daemon --max-workers="${MYGORCA_GRADLE_WORKERS:-2}" --build-cache --console=plain \
+      "-PreactNativeArchitectures=$archs" \
       :app:assembleRelease
   )
   apk="$stage/android/app/build/outputs/apk/release/app-release.apk"

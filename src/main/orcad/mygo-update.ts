@@ -24,8 +24,14 @@ export async function stopForMygoUpdate(
   device: string,
   authorized: () => boolean
 ): Promise<boolean> {
-  if (!root || activeForwards.size || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(arg)) {
-    throw new Error('Cannot prepare this host for an update')
+  if (!root) {
+    throw new Error('Missing Mygorca data directory')
+  }
+  if (activeForwards.size) {
+    throw new Error('Close active forwarded ports before updating')
+  }
+  if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(arg)) {
+    throw new Error(`Invalid target update version: ${arg}`)
   }
   const signal = AbortSignal.timeout(15000)
   const admission = await closeOrcadTerminalAdmissionForRestart({
@@ -41,20 +47,38 @@ export async function stopForMygoUpdate(
       signal
     )
     // No await between this inventory, claiming shutdown and closing RPC admission.
-    if (
-      !authorized() ||
-      terminals.length !== 0 ||
-      emulators !== false ||
-      activeForwards.size !== 0 ||
-      (getStructuredAgentSessionHost()?.chatSessionCount() ?? 0) !== 0 ||
-      work.agentStates().some((agent) => agent.state === 'working') ||
-      work.automationsBusy() !== false ||
-      work.hasStagedMigration() ||
-      rpc.readClientActivity().requestsInFlight !== 0 ||
-      !saveTargets() ||
-      !requestMygoUpdateShutdown()
-    ) {
-      throw new Error('Cannot stop this host for an update')
+    if (!authorized()) {
+      throw new Error('Desktop controller authorization lost')
+    }
+    if (terminals.length !== 0) {
+      throw new Error(`Close ${terminals.length} active terminal(s) before updating`)
+    }
+    if (emulators !== false) {
+      throw new Error('Stop running emulator sessions before updating')
+    }
+    if (activeForwards.size !== 0) {
+      throw new Error('Close active forwarded ports before updating')
+    }
+    if ((getStructuredAgentSessionHost()?.chatSessionCount() ?? 0) !== 0) {
+      throw new Error('Close active chat sessions before updating')
+    }
+    if (work.agentStates().some((agent) => agent.state === 'working')) {
+      throw new Error('Wait for working agents to finish before updating')
+    }
+    if (work.automationsBusy() !== false) {
+      throw new Error('Wait for running automations to finish before updating')
+    }
+    if (work.hasStagedMigration()) {
+      throw new Error('Finish staged data migration before updating')
+    }
+    if (rpc.readClientActivity().requestsInFlight !== 0) {
+      throw new Error('Wait for in-flight requests to finish before updating')
+    }
+    if (!saveTargets()) {
+      throw new Error('Could not write update recovery targets')
+    }
+    if (!requestMygoUpdateShutdown()) {
+      throw new Error('Local host shutdown handler is unavailable')
     }
     rpc.fenceForIdleStop()
     return true
