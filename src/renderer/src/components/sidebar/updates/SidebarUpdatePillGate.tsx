@@ -2,6 +2,8 @@ import { useAppStoreFields } from '@/store/use-app-store-keys'
 import React, { Suspense } from 'react'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
+import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { classifyAppKind } from './sidebar-update-pill-model'
 
 const SidebarUpdatePill = lazy(() =>
@@ -21,7 +23,7 @@ export const SidebarUpdatePillGate = React.memo(function SidebarUpdatePillGate()
         status,
         dismissed,
         initiated,
-        isPairedWebClientWindow(),
+        isPairedWebClientWindow() && !(selfHosted && hasMygo()),
         settingsRun !== null
       )
   )

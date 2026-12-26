@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from '@/store/shallow'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo, isMygoLocalRuntimeEnvironment } from '@/web/preload-api/mygo'
 import { visibleAccountHostId } from '@/lib/workspace/ownership/visible-account-surface'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
@@ -110,12 +113,14 @@ export function useUsageMachine(withLabels = true): UsageMachineView {
     if (!saved || saved === LOCAL_EXECUTION_HOST_ID) {
       return saved
     }
-    // Why: a removed machine is ignored, not rewritten, so re-adding it restores the pick.
-    return s.runtimeEnvironments.some(
+    const matched = s.runtimeEnvironments.find(
       (environment) => toRuntimeExecutionHostId(environment.id) === saved
     )
-      ? saved
-      : null
+    if (!matched) {
+      // Why: a removed machine is ignored, not rewritten, so re-adding it restores the pick.
+      return null
+    }
+    return selfHosted && isMygoLocalRuntimeEnvironment(matched) ? LOCAL_EXECUTION_HOST_ID : saved
   })
   const followHostId = useAppStore((s) => {
     const hostId = visibleAccountHostId(s)
@@ -123,12 +128,26 @@ export function useUsageMachine(withLabels = true): UsageMachineView {
     if (hostId === undefined) {
       return LOCAL_EXECUTION_HOST_ID
     }
-    return hostId && !isUnresolvedOwnerHostId(hostId) ? hostId : null
+    if (!hostId || isUnresolvedOwnerHostId(hostId)) {
+      return null
+    }
+    if (
+      selfHosted &&
+      s.runtimeEnvironments.some(
+        (environment) =>
+          toRuntimeExecutionHostId(environment.id) === hostId &&
+          isMygoLocalRuntimeEnvironment(environment)
+      )
+    ) {
+      return LOCAL_EXECUTION_HOST_ID
+    }
+    return hostId
   })
   const shownHostId = pickedHostId ?? followHostId
-  const hasOtherMachines = useAppStoreKey(
-    'runtimeEnvironments',
-    (runtimeEnvironments) => runtimeEnvironments.length > 0
+  const hasOtherMachines = useAppStoreKey('runtimeEnvironments', (runtimeEnvironments) =>
+    runtimeEnvironments.some(
+      (environment) => !(selfHosted && isMygoLocalRuntimeEnvironment(environment))
+    )
   )
   const needsHostname = useAppStoreKey(
     'settings',
@@ -176,18 +195,28 @@ export function useUsageMachineOptions(
 ): UsageMachineOption[] {
   const environmentIds = useAppStoreFields(
     ['runtimeEnvironments'],
-    useShallow((s) => s.runtimeEnvironments.map((environment) => environment.id))
+    useShallow((s) =>
+      s.runtimeEnvironments
+        .filter((environment) => !(selfHosted && isMygoLocalRuntimeEnvironment(environment)))
+        .map((environment) => environment.id)
+    )
   )
+  const includeLocalHost =
+    !isPairedWebClientWindow() || (selfHosted && hasMygo()) || environmentIds.length === 0
   const needsHostname = useAppStoreKey(
     'settings',
     (settings) =>
+      includeLocalHost &&
       !settings?.machineName?.trim() &&
       !getHostSettingOverride(settings, LOCAL_EXECUTION_HOST_ID, 'displayLabel')
   )
   const localHostname = useLocalHostname(needsHostname)
   const hostIds = useMemo<ExecutionHostId[]>(
-    () => [LOCAL_EXECUTION_HOST_ID, ...environmentIds.map(toRuntimeExecutionHostId)],
-    [environmentIds]
+    () =>
+      includeLocalHost
+        ? [LOCAL_EXECUTION_HOST_ID, ...environmentIds.map(toRuntimeExecutionHostId)]
+        : environmentIds.map(toRuntimeExecutionHostId),
+    [includeLocalHost, environmentIds]
   )
   const labels = useAppStore(
     useShallow((s) => hostIds.map((hostId) => selectUsageMachineLabel(s, hostId, localHostname)))
@@ -196,7 +225,7 @@ export function useUsageMachineOptions(
   return useMemo(
     () =>
       hostIds.flatMap((hostId, index) => {
-        const environmentId = environmentIds[index - 1]
+        const environmentId = includeLocalHost ? environmentIds[index - 1] : environmentIds[index]
         const unreachable =
           environmentId !== undefined &&
           isDisconnectedRuntimeHostState(
@@ -206,6 +235,6 @@ export function useUsageMachineOptions(
           ? []
           : [{ hostId, label: labels[index] ?? hostId, unreachable }]
       }),
-    [hostIds, environmentIds, labels, statuses, pickedHostId, followHostId]
+    [hostIds, includeLocalHost, environmentIds, labels, statuses, pickedHostId, followHostId]
   )
 }

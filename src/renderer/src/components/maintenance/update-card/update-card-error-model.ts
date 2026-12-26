@@ -7,6 +7,7 @@ import {
   isWindowsSignatureMismatchFailure
 } from '../../../../../shared/updater/updater-windows-signature-check'
 import { getReleaseNotesUrlForVersion } from '../../../../../shared/updater/release-channel'
+import { selfHosted } from '@/lib/self-hosted'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { updaterMessageText } from '@/app-shell/updates/updater-message-copy'
@@ -215,7 +216,7 @@ export function buildUpdateCardErrorModel(
           ? t('auto.components.UpdateCard.updateIncomplete', 'Could not complete the update.')
           : t('auto.components.UpdateCard.checkFailed', 'Could not check for updates.'),
     detail: message,
-    releaseUrl: getReleaseNotesUrlForVersion(cachedVersion),
+    releaseUrl: selfHosted ? undefined : getReleaseNotesUrlForVersion(cachedVersion),
     primaryAction:
       cachedVersion && status.retryable !== false
         ? {

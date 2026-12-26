@@ -1,6 +1,8 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from '@/web/preload-api/mygo'
 import type { AppState } from '@/store/types'
 import type { UpdateStatus } from '../../../../../shared/updater/update-status-types'
 
@@ -66,7 +68,11 @@ export function classifyAppKind(
 
 export function deriveSidebarUpdatePillView(st: PillState, o: PillOpts = {}) {
   const { updateStatus: s } = st
-  const { isWeb = isPairedWebClientWindow(), t = translate, localCliBusy = false } = o
+  const {
+    isWeb = isPairedWebClientWindow() && !(selfHosted && hasMygo()),
+    t = translate,
+    localCliBusy = false
+  } = o
   const appKind = classifyAppKind(
     s,
     st.dismissedUpdateVersion,

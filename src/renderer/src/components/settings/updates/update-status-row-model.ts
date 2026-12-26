@@ -1,5 +1,6 @@
 import type { UpdateStatus } from '../../../../../shared/updater/update-status-types'
 import { isDelayedUpdatePending } from '../../../../../shared/updater/update-delay'
+import { selfHosted } from '@/lib/self-hosted'
 
 export type UpdateStatusLine =
   | { kind: 'none' }
@@ -67,7 +68,7 @@ const act = (kind: UpdateStatusActionKind, busy = false, disabled = busy): Updat
 })
 
 function notesFor(status: UpdateStatus, version: string): string | null {
-  return status.source === 'local' ? null : version
+  return status.source === 'local' || selfHosted ? null : version
 }
 
 const SECONDARY_CHECK_PRIMARIES = new Set<UpdateStatusActionKind>([

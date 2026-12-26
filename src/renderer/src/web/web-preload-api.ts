@@ -1,6 +1,9 @@
 import type { PreloadApi } from '../../../preload/api-types'
 import type { StatsSummary } from '../../../shared/diagnostics/process-stats-types'
 import { MAIN_WINDOW_KEY } from '../../../shared/window-ownership/window-claims'
+import { parseRuntimeHostSnapshot } from '@/components/status-bar/host-connections/runtime-host-resources'
+import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from './preload-api/mygo'
 import { createWebE2EApi } from './preload-api/app/web-e2e-api'
 import {
   createClaudeAccountsApi,
@@ -138,7 +141,12 @@ function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins'
         }))
     },
     memory: {
-      getSnapshot: () => Promise.resolve(null),
+      getSnapshot: () =>
+        selfHosted && hasMygo()
+          ? callRuntimeResult<unknown>('diagnostics.memory', { includeAgents: true })
+              .then((reply) => parseRuntimeHostSnapshot(reply))
+              .catch(() => null)
+          : Promise.resolve(null),
       // The web client reads no local host, so it has nothing to warn about.
       readPerfNoticeSignals: () => Promise.resolve(null),
       countHiddenBrowserPages: () => Promise.resolve(0),

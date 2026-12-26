@@ -12,6 +12,7 @@ import { UpdateErrorCardContent, type UpdateErrorCardModel } from './UpdateError
 import { LinuxPackageInstallRecoveryCard } from './LinuxPackageInstallRecoveryCard'
 import { formatUpdateDelayDate } from '../../settings/updates/update-delay-copy'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import { UpdateCheckFeedback } from './UpdateCheckFeedback'
 import {
   UpdateAvailableRichContent,
@@ -178,16 +179,17 @@ export function UpdateCardStateContent({
         onMediaError={onMediaError}
         onMediaLoad={onMediaLoad}
         onCollapse={onCollapse}
-        showReleaseNotes={!isLocalBuild}
+        showReleaseNotes={!isLocalBuild && !selfHosted}
       />
     )
   }
   if (status.state !== 'available') {
     return null
   }
-  const releaseUrl = isLocalBuild
-    ? undefined
-    : (status.releaseUrl ?? getReleaseNotesUrlForVersion(status.version))
+  const releaseUrl =
+    isLocalBuild || selfHosted
+      ? status.releaseUrl
+      : (status.releaseUrl ?? getReleaseNotesUrlForVersion(status.version))
   return changelog?.release ? (
     <UpdateAvailableRichContent
       release={changelog.release}

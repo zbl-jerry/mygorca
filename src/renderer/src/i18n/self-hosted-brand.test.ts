@@ -4,6 +4,7 @@ import { brandSelfHostedText } from './self-hosted-brand'
 describe('brandSelfHostedText', () => {
   it('replaces standalone brand occurrences across Latin and CJK copy', () => {
     expect(brandSelfHostedText('Orca')).toBe('Mygorca')
+    expect(brandSelfHostedText('ORCA')).toBe('MYGORCA')
     expect(brandSelfHostedText('Welcome to Orca')).toBe('Welcome to Mygorca')
     expect(brandSelfHostedText('欢迎使用 Orca')).toBe('欢迎使用 Mygorca')
     expect(brandSelfHostedText('欢迎使用Orca工作区')).toBe('欢迎使用Mygorca工作区')

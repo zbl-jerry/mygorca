@@ -24,3 +24,12 @@ export function isMygoLocalEndpoint(endpoint: string): boolean {
     endpoint === `ws://${host}`
   )
 }
+
+export function isMygoLocalRuntimeEnvironment(
+  environment: { endpoints?: readonly { endpoint: string }[] } | null | undefined
+): boolean {
+  return (
+    hasMygo() &&
+    Boolean(environment?.endpoints?.some((entry) => isMygoLocalEndpoint(entry.endpoint)))
+  )
+}
