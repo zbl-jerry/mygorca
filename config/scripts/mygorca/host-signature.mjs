@@ -131,7 +131,7 @@ async function main([command, path, target, build, version, pin, ...extra]) {
     (signing ? pin !== undefined : command !== 'verify' || !/^[a-f0-9]{64}$/.test(pin)) ||
     !['darwin-arm64', 'linux-x64-glibc'].includes(target) ||
     !/^[a-f0-9]{16}$/.test(build) ||
-    !/^\d+(?:\.\d+){3}$/.test(version)
+    !/^\d+(?:\.\d+){2,3}$/.test(version)
   ) {
     throw new Error(
       'Expected init | sign ARCHIVE TARGET BUILD VERSION | verify ARCHIVE TARGET BUILD VERSION FINGERPRINT'

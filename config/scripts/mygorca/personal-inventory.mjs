@@ -33,7 +33,7 @@ function one(pattern) {
 const pins = JSON.parse(text(pinFile))
 assert.equal(pins.scope, 'persistent-personal')
 const dmg = record(one(/\.dmg$/))
-const [, version] = /^Mygorca-(\d+(?:\.\d+){3})-arm64\.dmg$/.exec(dmg.name)
+const [, version] = /^Mygorca-(\d+(?:\.\d+){2,3})-arm64\.dmg$/.exec(dmg.name)
 const report = JSON.parse(text(join(dir, `${dmg.name}.json`)))
 assert.equal(report.name, dmg.name)
 assert.equal(report.sha256, dmg.sha256)

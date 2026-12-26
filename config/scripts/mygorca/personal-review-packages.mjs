@@ -113,7 +113,7 @@ export function verifyMac(path, id, pin, work) {
 
 export function verifyPackages(dir, work, candidate, pins, checkFeed) {
   const { desktop, android, hosts } = candidate
-  const [, version] = /^Mygorca-(\d+(?:\.\d+){3})-arm64\.dmg$/.exec(desktop.name)
+  const [, version] = /^Mygorca-(\d+(?:\.\d+){2,3})-arm64\.dmg$/.exec(desktop.name)
   const dmg = checkFile(dir, desktop, `Mygorca-${version}-arm64.dmg`)
   const { bytes: _bytes, ...report } = desktop
   assert.deepEqual(JSON.parse(text(`${dmg}.json`)), report)

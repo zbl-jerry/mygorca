@@ -36,7 +36,7 @@ const version = runProcessSync({
   program: '/usr/bin/plutil',
   args: ['-extract', 'CFBundleVersion', 'raw', join(app, 'Contents/Info.plist')]
 }).stdout.trim()
-assert.match(version, /^\d+(?:\.\d+){3}$/)
+assert.match(version, /^\d+(?:\.\d+){2,3}$/)
 const build = readFileSync(join(folder, '.build-hash'), 'utf8').trim()
 assert.equal(build, hostSha256.slice(0, 16))
 assert.equal(

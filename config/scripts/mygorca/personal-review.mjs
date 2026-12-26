@@ -88,7 +88,7 @@ export function verifyFeed(dir, work, app, version, pins) {
   const apply = ['reconstruct']
   const copies = []
   for (const delta of manifest.deltas) {
-    assert.match(delta.from, /^\d+(?:\.\d+){3}$/)
+    assert.match(delta.from, /^\d+(?:\.\d+){2,3}$/)
     assert(delta.from.localeCompare(version, 'en', { numeric: true }) < 0)
     const patch = artifact(delta, 'delta', delta.from)
     const { app: base, executableSha256 } = pins.deltaBases[delta.from]
