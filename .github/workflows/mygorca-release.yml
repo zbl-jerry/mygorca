@@ -21,6 +21,13 @@ on:
         description: Build and push self-hosted Docker images to GHCR
         type: boolean
         default: true
+      macos_runner:
+        description: macOS runner (macos-15 default, or self-hosted backup MBP)
+        type: choice
+        default: macos-15
+        options:
+          - macos-15
+          - self-hosted
 
 permissions:
   contents: read
@@ -46,6 +53,8 @@ jobs:
       prerelease: ${{ steps.meta.outputs.prerelease }}
       draft: ${{ steps.meta.outputs.draft }}
       publish_docker: ${{ steps.meta.outputs.publish_docker }}
+      macos_runner: ${{ steps.meta.outputs.macos_runner }}
+      macos_runner_json: ${{ steps.meta.outputs.macos_runner_json }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -58,8 +67,10 @@ jobs:
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
           INPUT_DRAFT: ${{ inputs.draft }}
           INPUT_PUBLISH_DOCKER: ${{ inputs.publish_docker }}
+          INPUT_MACOS_RUNNER: ${{ inputs.macos_runner }}
         run: |
           set -euo pipefail
+          macos_runner="macos-15"
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             tag="$GITHUB_REF_NAME"
             raw="${tag#v}"
@@ -81,6 +92,12 @@ jobs:
             prerelease="${INPUT_PRERELEASE:-false}"
             draft="${INPUT_DRAFT:-false}"
             publish_docker="${INPUT_PUBLISH_DOCKER:-true}"
+            macos_runner="${INPUT_MACOS_RUNNER:-macos-15}"
+          fi
+          if [ "$macos_runner" = "self-hosted" ]; then
+            macos_runner_json='["self-hosted","macOS","ARM64","mygorca-release"]'
+          else
+            macos_runner_json='["macos-15"]'
           fi
           if [[ "$raw" =~ ^[0-9]+\.[0-9]+$ ]]; then
             version="${raw}.0.0"
@@ -101,29 +118,56 @@ jobs:
             echo "prerelease=$prerelease"
             echo "draft=$draft"
             echo "publish_docker=$publish_docker"
+            echo "macos_runner=$macos_runner"
+            echo "macos_runner_json=$macos_runner_json"
           } >> "$GITHUB_OUTPUT"
 
   macos:
     needs: prepare
-    runs-on: macos-15
+    runs-on: ${{ fromJSON(needs.prepare.outputs.macos_runner_json) }}
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          clean: ${{ needs.prepare.outputs.macos_runner != 'self-hosted' }}
+      - name: Configure persistent local build caches (self-hosted backup runner)
+        if: needs.prepare.outputs.macos_runner == 'self-hosted'
+        shell: bash
+        run: |
+          set -euo pipefail
+          cache_root="$HOME/.cache/mygorca-runner"
+          mkdir -p "$cache_root/cargo-target" "$cache_root/mygorca-libs"
+          {
+            echo "CARGO_TARGET_DIR=$cache_root/cargo-target"
+            echo "ORCAD_RUST_BIN_DIR=$cache_root/mygorca-libs"
+          } >> "$GITHUB_ENV"
+          # Keep node_modules and compiler caches; clear only per-release staging outputs.
+          rm -rf \
+            mygo-desktop/resources/orcad \
+            mygo-desktop/resources/renderer-web \
+            out/orcad-bun \
+            out/web \
+            out/mobile-web \
+            out/mygorca-macos \
+            out/mygorca-hosts \
+            out/release-assets
       - uses: ./.github/actions/setup-pnpm
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
-          cache: pnpm
+          cache: ${{ needs.prepare.outputs.macos_runner == 'self-hosted' && '' || 'pnpm' }}
       - uses: actions/setup-go@v6
         with:
           go-version-file: mygo-desktop/go.mod
+          cache: ${{ needs.prepare.outputs.macos_runner != 'self-hosted' }}
           cache-dependency-path: mygo-desktop/go.sum
       - name: Install workspace dependencies and pinned Bun
         run: |
           pnpm install --frozen-lockfile --ignore-scripts
-          pnpm rebuild bun
+          if [ ! -x node_modules/.bin/bun ] || [ "$(node_modules/.bin/bun --version)" != "$(node -p 'require("./package.json").devDependencies.bun')" ]; then
+            pnpm rebuild bun
+          fi
           test "$(node_modules/.bin/bun --version)" = "$(node -p 'require("./package.json").devDependencies.bun')"
           pnpm --dir mobile install --frozen-lockfile
           pnpm run build:cli
@@ -137,6 +181,9 @@ jobs:
           pnpm run build:mobile-web
           pnpm run build:web
           ORCAD_BUN_EXECUTABLE="$PWD/node_modules/.bin/bun" pnpm run build:orcad:bun
+          if [ -n "${ORCAD_RUST_BIN_DIR:-}" ] && [ -f out/orcad-bun/orcad.libsqlite3.dylib ] && [ ! -f "$ORCAD_RUST_BIN_DIR/libsqlite3.dylib" ]; then
+            cp out/orcad-bun/orcad.libsqlite3.dylib "$ORCAD_RUST_BIN_DIR/libsqlite3.dylib"
+          fi
           node config/scripts/native-build/macos/build-socket-owner-macos.mjs
           cp native/socket-owner-macos/.build/release/orca-socket-owner out/orcad-bun/
           node config/scripts/mygorca/stage.mjs
