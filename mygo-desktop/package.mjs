@@ -106,8 +106,10 @@ try {
     'recovery.go',
     'restart.go',
     'menu.go',
+    'tray.go',
     'update_snapshot.go',
     'update_transport.go',
+    'update_ui.go',
     'voice.go',
     'voice_darwin.go',
     'voice_other.go'
