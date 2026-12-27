@@ -12,7 +12,28 @@ import {
 import { OptionalFiniteNumber, OptionalString } from '../rpc-param-primitives'
 import { editorFormatterSchema } from '../../editor/formatting/editor-formatter'
 import { normalizeDictationTerms } from '../../speech/dictation/dictation-dictionary'
-import { RepoWorkspaceCleanupPolicyParam } from '../workspace-cleanup/workspace-cleanup-policy-params'
+import {
+  RepoWorkspaceCleanupPolicyParam,
+  WorkspaceCleanupRulesParam
+} from '../workspace-cleanup/workspace-cleanup-policy-params'
+
+// Keep the guard inside the strict policy field: old hosts strip unknown sibling keys.
+const RepoCleanupUpdate = lazyZodSchema(() => {
+  const policy = RepoWorkspaceCleanupPolicyParam.refine(
+    (value) => value?.mode !== 'custom' || value.rules.botWorkspaces !== undefined
+  )
+  return z.union([
+    RepoWorkspaceCleanupPolicyParam,
+    z
+      .object({
+        mode: z.literal('conditional'),
+        expectedPolicy: policy,
+        expectedGlobalRules: WorkspaceCleanupRulesParam.required(),
+        policy
+      })
+      .strict()
+  ])
+})
 
 export const RepoSourceControlAiOverrides = lazyZodSchema(() =>
   z
@@ -107,7 +128,7 @@ export function createRepoUpdateSchema<T extends Readonly<Record<string, z.ZodTy
       browserProfileId: OptionalString.nullable().optional(),
       projectGroupOrder: OptionalFiniteNumber.nullable().optional(),
       sourceControlAi: RepoSourceControlAiOverrides,
-      workspaceCleanupPolicy: RepoWorkspaceCleanupPolicyParam.optional()
+      workspaceCleanupPolicy: RepoCleanupUpdate.optional()
     })
   })
 }

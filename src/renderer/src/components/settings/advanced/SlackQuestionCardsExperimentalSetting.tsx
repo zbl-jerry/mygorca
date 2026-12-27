@@ -27,7 +27,11 @@ export function SlackQuestionCardsExperimentalSetting({
         ? getHostSettingUnsupportedNote(hostLabel, t)
         : description
   const enabled = hostSetting.setting.state === 'ready' && hostSetting.setting.value
-  const disabled = !hostAvailable || hostSetting.setting.state !== 'ready' || hostSetting.readOnly
+  const disabled =
+    !hostAvailable ||
+    hostSetting.setting.state !== 'ready' ||
+    hostSetting.readOnly ||
+    hostSetting.relayReadOnly
 
   return (
     <SearchableSetting

@@ -38,7 +38,7 @@ export function CodexTerminalServerIsolationSetting({
   const title = getCodexTerminalServerIsolationTitle(t)
   const description = getCodexTerminalServerIsolationDescription(t)
   const hostLabel = useSettingsHostLabel(hostScope.target)
-  const { setting, readOnly, update } = useHostSetting({
+  const { setting, readOnly, relayReadOnly, update } = useHostSetting({
     owner: hostScope.target,
     available: hostScope.available,
     settingKey: 'codexTerminalServerIsolation',
@@ -64,7 +64,7 @@ export function CodexTerminalServerIsolationSetting({
             : description
         }
         checked={enabled}
-        disabled={setting.state !== 'ready' || readOnly}
+        disabled={setting.state !== 'ready' || readOnly || relayReadOnly}
         onChange={() => void update(!enabled)}
       />
       {/* With isolation off, sharing is intentional and needs no warning control. */}

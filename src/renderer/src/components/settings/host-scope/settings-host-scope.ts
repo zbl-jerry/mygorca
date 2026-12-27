@@ -1,3 +1,5 @@
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasMygo } from '@/web/preload-api/mygo'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 export type SettingsHostScope = {
@@ -9,6 +11,16 @@ export type SettingsHostScope = {
 export const LOCAL_SETTINGS_HOST_SCOPE: SettingsHostScope = {
   target: { kind: 'local' },
   available: true
+}
+
+// MyGo Relay forwards workspace reads but not settings-write RPCs.
+export function isMygoRelaySettingsTarget(target: RuntimeClientTarget): boolean {
+  return (
+    target.kind === 'environment' &&
+    target.environmentId.startsWith('mygorca-') &&
+    isWebClientLocation() &&
+    hasMygo()
+  )
 }
 
 export function resolveSettingsHostScope(args: {

@@ -1,3 +1,4 @@
+import { isMygoRelaySettingsTarget } from '../host-scope/settings-host-scope'
 import { StatsPane } from '../../stats/StatsPane'
 import { AppearancePane } from '../appearance/AppearancePane'
 import { ChatSettingsSection } from '../chat/ChatSettingsSection'
@@ -9,7 +10,7 @@ import { SettingsSection } from '../section-layout/SettingsSection'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
 import { getSettingsHostServerName, type SettingsRenderContext } from './settings-render-context'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SettingsHostScopeUnavailableNotice } from '../host-scope/SettingsHostScopePicker'
@@ -81,7 +82,10 @@ export function renderChatSettingsSection(context: ChatSettingsRenderContext): R
       chatPromptDiscardSignal={model.sourceControlAiPromptDiscardSignal}
       hasUnsavedChatPromptChanges={model.hasUnsavedChatPromptChanges}
       searchEntries={navigation.getSectionSearchEntries('chat')}
-      showDesktopOnlySettings={model.showDesktopOnlySettings}
+      showDesktopOnlySettings={
+        hasLocalDesktopHostCapabilities(!model.showDesktopOnlySettings) &&
+        !isMygoRelaySettingsTarget(model.settingsHostScope.target)
+      }
       hostScope={model.settingsHostScope}
       isMounted={view.isSectionMounted('chat')}
     />
@@ -114,7 +118,7 @@ export function renderNotificationsSettingsSection(
 ): React.JSX.Element | null {
   const { model, navigation, view } = context
   const serverName = getSettingsHostServerName(model, t)
-  return model.showDesktopOnlySettings || hasMygo() ? (
+  return hasLocalDesktopHostCapabilities(!model.showDesktopOnlySettings) ? (
     <SettingsSection
       id="notifications"
       title={t('auto.components.settings.Settings.9907545fa3', 'Notifications')}

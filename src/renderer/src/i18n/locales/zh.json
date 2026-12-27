@@ -25643,6 +25643,7 @@
         }
       },
       "hostScope": {
+        "relayReadOnly": "通过 Relay 连接时，主机设置为只读。请直接在目标主机上修改。",
         "usageDataThisComputer": "此开关仅适用于这台计算机。Orca 通过 WSL 或 SSH 设置的服务器自身不会发送匿名使用数据。运行 Orca 应用的其他计算机有自己的开关。",
         "diagnosticsThisComputer": "该文件涵盖这台计算机上的 Orca，不包括 {{host}} 上的 Orca。",
         "loadFailed": "无法加载此主机的设置",
@@ -36512,7 +36513,8 @@
         "tokenLabel": "令牌",
         "tokenKeepHint": "（留空以保持不变）",
         "confirmDeletion": "确认删除",
-        "save": "保存"
+        "save": "保存",
+        "copySuffix": "{{name}} 副本"
       }
     }
   },

@@ -1,5 +1,6 @@
 // One authenticated device's call, once its message is parsed and routed: shared by full pairings and
 // teammates' share devices, which get only what `dispatchForDevice` gives every device.
+import { mygoSocketVerifier } from '../../../orcad/mygo-device'
 import { isBoundRuntimeRelayDevice } from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
 import { parseRuntimeClientCapabilities } from '../callers/runtime-client-capabilities'
 import { randomUUID } from 'node:crypto'
@@ -9,7 +10,10 @@ import type { RpcCallerScope } from '../callers/rpc-caller-scope'
 import type { PersonWorkspaceKey } from '../../../../shared/workspace/identity/person-workspace-key'
 import { homeAnswerToView } from '../../../bots/team-share/teammate-view-caller'
 import type { RpcRequest, RpcResponse } from '../core'
-import type { RpcDispatchStreamingOptions } from '../dispatch/dispatcher-stream-options'
+import type {
+  PairedDeviceContext,
+  RpcDispatchStreamingOptions
+} from '../dispatch/dispatcher-stream-options'
 import type { AuthenticatedMobileSocket } from '../mobile/mobile-socket-wiring'
 import type { RpcBinarySender } from '../transports/rpc-binary-sender'
 import type { DeviceEntry } from './pairing/device-entry'
@@ -48,19 +52,6 @@ import {
   RUNTIME_BINARY_CHANNELS_CAPABILITY
 } from '../../../../shared/remote-runtime/protocol/runtime-binary-channel'
 
-type PairedDeviceContext = Pick<
-  RpcDispatchStreamingOptions,
-  | 'updateClientCapabilities'
-  | 'deviceSelf'
-  | 'renewPhonePass'
-  | 'mobileRelayHosts'
-  | 'peerDesktops'
-  | 'delegatedMobileDevices'
-  | 'delegatedPhoneServerOffers'
-  | 'pairedDesktopMobileOffers'
-  | 'pairingDirectEndpoints'
->
-
 export class RuntimeRpcDeviceDispatch extends RuntimeRpcMobileDevices {
   protected readonly dispatchAborts = new WebSocketDispatchAborts()
   protected readonly stagedReplies = new RuntimeRpcStagedReplies(() => this.runtime.getRuntimeId())
@@ -89,6 +80,7 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcMobileDevices {
     ws: WebSocket | undefined
   ): PairedDeviceContext {
     return {
+      isVerifiedMygoCaller: mygoSocketVerifier(authenticatedSocket),
       updateClientCapabilities:
         authenticatedSocket && device.scope === 'mobile'
           ? (next) => {
@@ -302,14 +294,25 @@ export class RuntimeRpcDeviceDispatch extends RuntimeRpcMobileDevices {
     const capabilities = Array.isArray(request.binaryChannelCapabilities)
       ? parseRuntimeClientCapabilities(request.binaryChannelCapabilities)
       : authenticatedSocket.clientCapabilities
-    return this.binaryChannels.open(socketConnectionId, request.binaryChannel, sendBinary, capabilities)
+    return this.binaryChannels.open(
+      socketConnectionId,
+      request.binaryChannel,
+      sendBinary,
+      capabilities
+    )
   }
 
   /** One call as a share device with no socket (its held message), admitted as its socket's calls
    *  are: the share allowlist and guard, then the handler. */
-  protected async callAsBotShareDevice(device: BotShareDevice, method: string, params: unknown): Promise<unknown> {
+  protected async callAsBotShareDevice(
+    device: BotShareDevice,
+    method: string,
+    params: unknown
+  ): Promise<unknown> {
     const principal = botSharePrincipalOf(device)
-    const clientCapabilities = remoteRuntimeClientCapabilities(ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES)
+    const clientCapabilities = remoteRuntimeClientCapabilities(
+      ELECTRON_REMOTE_RUNTIME_CLIENT_CAPABILITIES
+    )
     const response = await this.dispatcher.dispatch(
       { id: randomUUID(), authToken: '', method, params },
       {

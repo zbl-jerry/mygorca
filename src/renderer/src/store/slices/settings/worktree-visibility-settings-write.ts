@@ -1,3 +1,5 @@
+import { hasMygo } from '@/web/preload-api/mygo'
+import { rebaseMygoNaming } from '@/web/preload-api/preferences/web-mygo-host-settings'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { defaultScopeHost } from '@/runtime/hosts/selection/default-creation-host'
@@ -90,7 +92,7 @@ export async function persistVisibilityAwareSettings(args: {
   set: (updater: (state: AppState) => Partial<AppState>) => void
 }): Promise<void> {
   const {
-    normalizedUpdates,
+    normalizedUpdates: updates,
     currentSettings,
     supportedRuntimeEnvironmentId,
     sourceDefaultsSupportedRuntimeEnvironmentId = null,
@@ -98,6 +100,10 @@ export async function persistVisibilityAwareSettings(args: {
     onAcknowledged,
     set
   } = args
+  const normalizedUpdates =
+    hasMygo() && updates.sourceControlAi && currentSettings
+      ? { ...updates, sourceControlAi: rebaseMygoNaming(currentSettings, updates.sourceControlAi) }
+      : updates
   // Why: the write lands on the default scope host whose defaults the store mirrors.
   const target = defaultScopeHost(currentSettings)
   if ('worktreeVisibilityDefaults' in normalizedUpdates && target.kind === 'environment') {
@@ -176,6 +182,14 @@ export async function persistVisibilityAwareSettings(args: {
   const nextSettings = await writeLocalSettings(normalizedUpdates)
   onAcknowledged?.(nextSettings)
   if (!shouldPublish()) {
+    if (hasMygo() && updates.sourceControlAi) {
+      const confirmed = window.api.settings.getSync()?.sourceControlAi
+      set((state) =>
+        state.settings && confirmed
+          ? { settings: { ...state.settings, sourceControlAi: confirmed } }
+          : {}
+      )
+    }
     return
   }
   set((state) => ({

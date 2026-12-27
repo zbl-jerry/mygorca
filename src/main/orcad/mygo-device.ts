@@ -168,3 +168,21 @@ export function verifiedMygoDeviceId(): string | null {
   }
   return null
 }
+
+export function mygoSocketVerifier(
+  socket: AuthenticatedMobileSocket | undefined
+): ((deviceId: string) => boolean) | undefined {
+  if (!socket || socket.device.deviceId !== boundMygoDeviceId()) {
+    return undefined
+  }
+  return (deviceId) => socket.device.deviceId === deviceId && isVerifiedMygoSocket(socket)
+}
+
+// A bound MyGo identity must prove its own socket even without a browser Origin.
+export function isDesktopConnection(
+  deviceId: string,
+  browser: boolean | undefined,
+  verify: ((deviceId: string) => boolean) | undefined
+): boolean {
+  return verify ? verify(deviceId) : !browser && deviceId !== boundMygoDeviceId()
+}

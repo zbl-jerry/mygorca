@@ -10,6 +10,7 @@ import { matchesSettingsSearch } from '../search/settings-search'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SettingsHostScopeUnavailableNotice } from '../host-scope/SettingsHostScopePicker'
 import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import { canManageWorkspaceCleanup } from './workspace-cleanup-target'
 import { useWorkspaceCleanupHostRules } from './use-workspace-cleanup-host-rules'
 import { useWorkspaceCleanupHostActivity } from './use-workspace-cleanup-host-activity'
 import { WorkspaceCleanupAutomaticSection } from './workspace-cleanup-automatic-section'
@@ -40,9 +41,10 @@ export function WorkspaceCleanupSettingsPane({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const owner = hostScope.target
+  const supported = canManageWorkspaceCleanup(owner)
   const query = useAppStateValue((state) => state.settingsSearchQuery)
   const { hostRules, readLatest, reload, update } = useWorkspaceCleanupHostRules(
-    owner,
+    supported && hostScope.available ? owner : null,
     settings,
     updateSettings
   )
@@ -57,8 +59,8 @@ export function WorkspaceCleanupSettingsPane({
     shouldPreview: (_latest, nextRules) => hasEnabledWorkspaceCleanupRule(nextRules),
     previewPair: (latest, nextRules) =>
       Promise.all([previewRules(nextRules), previewRules(latest)]),
-    save: async (nextRules, nextPreview) => {
-      const saved = await update(nextRules)
+    save: async (baseline, nextRules, nextPreview) => {
+      const saved = await update(baseline, nextRules)
       if (saved && nextPreview) {
         adoptPreview(nextRules, nextPreview)
       }
@@ -69,6 +71,7 @@ export function WorkspaceCleanupSettingsPane({
     scopeKey: owner.kind === 'environment' ? owner.environmentId : 'local',
     rules,
     busy: flow.busy,
+    readLatest,
     runPreview: previewRules
   })
   const search = getWorkspaceCleanupSettingsSearchParts()
@@ -78,6 +81,9 @@ export function WorkspaceCleanupSettingsPane({
     ? hasEnabledWorkspaceCleanupRule(rules) || Boolean(report?.nextRunAt)
     : false
 
+  if (!supported) {
+    return null
+  }
   if (!hostScope.available) {
     return <SettingsHostScopeUnavailableNotice />
   }

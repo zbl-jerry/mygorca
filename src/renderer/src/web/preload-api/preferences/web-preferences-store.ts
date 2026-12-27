@@ -5,10 +5,7 @@ import { normalizeWorktreeVisibilityDefaults } from '../../../../../shared/workt
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import { osc52ClipboardDefaultOnOverridesPersistedOff } from '../../../../../shared/terminal/clipboard/osc52-clipboard-settings'
-import {
-  applyPRBotAuthorOverride,
-  normalizePRBotAuthorOverrides
-} from '../../../../../shared/source-control/review-comments/pr-bot-author-overrides'
+import { normalizePRBotAuthorOverrides } from '../../../../../shared/source-control/review-comments/pr-bot-author-overrides'
 import { readStoredWebRuntimeEnvironment } from '../../pairing/web-runtime-environment'
 import * as prefNorm from './web-preference-normalization'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
@@ -21,6 +18,8 @@ import { zcodePlanSiteOwner, settingsForZcodePlanSiteOwner } from './web-zcode-p
 import * as cardPreferences from '../workspaces/web-worktree-card-style-sync'
 import { seedBrowserCohortDefaults } from './web-defaults-cohort'
 import { republishWebKeybindingsForSettings } from '../keybindings/web-keybindings-api'
+import { hasMygo } from '../mygo'
+import { readMygoHostSettings, runtimeSettingsWriteReply } from './web-mygo-host-settings'
 import { SETTINGS_STORAGE_KEY, UI_STORAGE_KEY, readJson, writeJson } from '../web-storage'
 
 let skillsPageOwner: string | null = null
@@ -111,7 +110,7 @@ export function writeStoredSettings(
   republishWebKeybindingsForSettings(durable)
 }
 
-function settleRuntimeSettings(patch: Partial<GlobalSettings>): GlobalSettings {
+export function settleRuntimeSettings(patch: Partial<GlobalSettings>): GlobalSettings {
   const next = prefNorm.mergeSettings(getStoredSettings(), patch)
   writeStoredSettings(next)
   return next
@@ -171,13 +170,15 @@ export async function getRuntimeBackedStoredSettings(): Promise<GlobalSettings> 
         result.settings.prBotAuthorOverrides
       )
     }
+    const sameGetEnv = prefNorm.isSameRuntimeEnvironment(currentEnvironment, requestedEnvironment)
     Object.assign(
       runtimeSettings,
       prefNorm.runtimeChatPermissionSetting(result.settings),
-      prefNorm.isSameRuntimeEnvironment(currentEnvironment, requestedEnvironment)
-        ? prefNorm.runtimeWorkspaceDirectorySettings(result.settings)
-        : {}
+      sameGetEnv ? prefNorm.runtimeWorkspaceDirectorySettings(result.settings) : {}
     )
+    if (hasMygo() && sameGetEnv) {
+      Object.assign(runtimeSettings, readMygoHostSettings(getStoredSettings(), result.settings))
+    }
     chatSettings.publish(requestedEnvironment, result.settings)
     // Read-only host capability; a host without a sharing service omits it, which must not keep a stale local grant.
     runtimeSettings.artifactSharingEnabled = result.settings.artifactSharingEnabled === true
@@ -211,11 +212,12 @@ export function settingsForActiveVisibilityOwner(settings: GlobalSettings): Glob
 }
 
 export async function syncRuntimeBackedSettings(
-  updates: Partial<GlobalSettings>
+  updates: Partial<GlobalSettings>,
+  mygoHostUpdates: Record<string, unknown>
 ): Promise<GlobalSettings> {
   const requestedEnvironment = requireActiveEnvironmentOrNull()
   if (requestedEnvironment) {
-    const runtimeUpdates: Partial<GlobalSettings> = {}
+    const runtimeUpdates: Partial<GlobalSettings> & Record<string, unknown> = {}
     const visibilityDefaults = normalizeWorktreeVisibilityDefaults(
       updates.worktreeVisibilityDefaults
     )
@@ -238,17 +240,19 @@ export async function syncRuntimeBackedSettings(
       )
     }
     const workspaceDirUpdates = prefNorm.runtimeWorkspaceDirectorySettingUpdates(updates)
-    const hasWorkspaceDirUpdates = Object.keys(workspaceDirUpdates).length > 0
+    const strictWrite =
+      Object.keys(workspaceDirUpdates).length > 0 || Object.keys(mygoHostUpdates).length > 0
     Object.assign(
       runtimeUpdates,
       workspaceDirUpdates,
+      mygoHostUpdates,
       await chatSettings.updates(updates, requestedEnvironment)
     )
     if (Object.keys(runtimeUpdates).length > 0) {
       try {
         // Host-gated settings are written only to the host whose support was checked.
         const result =
-          hasWorkspaceDirUpdates ||
+          strictWrite ||
           typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean' ||
           typeof runtimeUpdates.worktreeCardDetailsRow === 'boolean' ||
           typeof runtimeUpdates.experimentalWorktreeCardV2 === 'boolean'
@@ -259,12 +263,17 @@ export async function syncRuntimeBackedSettings(
               )
             : await callRuntimeResult<SettingsResult>('settings.update', runtimeUpdates, 15_000)
         chatSettings.publish(requestedEnvironment, result.settings)
-        const runtimeSettings = prefNorm.stripBrowserLocalRuntimeSettings(result.settings)
-        delete runtimeSettings.activeRuntimeEnvironmentId
         const sameEnvironment = prefNorm.isSameRuntimeEnvironment(
           requireActiveEnvironmentOrNull(),
           requestedEnvironment
         )
+        const runtimeSettings = runtimeSettingsWriteReply(
+          result.settings,
+          runtimeUpdates,
+          getStoredSettings,
+          sameEnvironment
+        )
+        delete runtimeSettings.activeRuntimeEnvironmentId
         const updatedVisibilityDefaults = normalizeWorktreeVisibilityDefaults(
           runtimeSettings.worktreeVisibilityDefaults
         )
@@ -280,7 +289,7 @@ export async function syncRuntimeBackedSettings(
       } catch (error) {
         if (
           visibilityDefaults ||
-          hasWorkspaceDirUpdates ||
+          strictWrite ||
           typeof runtimeUpdates.nativeChatAutoContinueAfterUsageLimit === 'boolean'
         ) {
           throw error
@@ -291,28 +300,4 @@ export async function syncRuntimeBackedSettings(
     }
   }
   return getStoredSettings()
-}
-
-export async function updateRuntimePRBotAuthorOverride(args: { author: string; isBot: boolean }): Promise<GlobalSettings> {
-  if (requireActiveEnvironmentOrNull()) {
-    // Why: don't report a successful mark the authoritative runtime failed to persist and will later overwrite.
-    const result = await callRuntimeResult<{ settings: Partial<GlobalSettings> }>(
-      'settings.updatePRBotAuthorOverride',
-      args,
-      15_000
-    )
-    return settleRuntimeSettings({
-      prBotAuthorOverrides: normalizePRBotAuthorOverrides(result.settings.prBotAuthorOverrides)
-    })
-  }
-  const local = getStoredSettings()
-  const next = prefNorm.mergeSettings(local, {
-    prBotAuthorOverrides: applyPRBotAuthorOverride(
-      local.prBotAuthorOverrides,
-      args.author,
-      args.isBot
-    )
-  })
-  writeStoredSettings(next)
-  return next
 }

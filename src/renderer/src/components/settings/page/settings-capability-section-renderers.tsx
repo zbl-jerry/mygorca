@@ -180,7 +180,7 @@ export function renderOrchestrationSettingsSection(
         <OrchestrationPane
           hostScope={model.settingsHostScope}
           settings={model.settings}
-          updateSettings={model.updateSettings}
+          updateSettings={model.updateSettingsOrThrow}
         />
       ) : null}
     </SettingsSection>

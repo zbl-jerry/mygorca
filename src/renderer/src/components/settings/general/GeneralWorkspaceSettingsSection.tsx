@@ -87,7 +87,11 @@ export function GeneralWorkspaceSettingsSection({
                     )
               }
               checked={nested}
-              disabled={nestWorkspaces.setting.state !== 'ready' || !hostScope.available}
+              disabled={
+                nestWorkspaces.setting.state !== 'ready' ||
+                !hostScope.available ||
+                nestWorkspaces.relayReadOnly
+              }
               onChange={() => void nestWorkspaces.update(!nested)}
             />
           </SearchableSetting>

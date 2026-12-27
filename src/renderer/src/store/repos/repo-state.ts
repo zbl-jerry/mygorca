@@ -1,3 +1,4 @@
+import type { RepoWorkspaceCleanupPolicyUpdate } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import type {
   FolderWorkspaceCreateInput,
   FolderWorkspaceCreateResult
@@ -81,7 +82,7 @@ export type RepoUpdate = Partial<
   externalWorktreeDiscoverySuppressedAt?: Repo['externalWorktreeDiscoverySuppressedAt'] | null
   hiddenAt?: Repo['hiddenAt'] | null
   ghAccount?: GhAccountBinding | null
-  workspaceCleanupPolicy?: Repo['workspaceCleanupPolicy'] | null
+  workspaceCleanupPolicy?: RepoWorkspaceCleanupPolicyUpdate
   browserProfileId?: string | null
   /** The import list the write started from, so main applies only its change. */
   importedExternalWorktreePathsBase?: string[]

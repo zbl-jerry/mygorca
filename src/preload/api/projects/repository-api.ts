@@ -1,3 +1,4 @@
+import type { RepoWorkspaceCleanupPolicyUpdate } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import type { GitPushLease, GitPushTarget } from '../../../shared/worktree/types'
 import type { GroupHookCheckResult } from '../../../shared/project/groups/project-group-hooks'
 import type { RepoCreateFailure } from '../../../shared/repository/creation/repo-create-failure-copy'
@@ -96,7 +97,7 @@ export type RepositoryApi = {
       externalWorktreeDiscoverySuppressedAt?: Repo['externalWorktreeDiscoverySuppressedAt'] | null
       hiddenAt?: Repo['hiddenAt'] | null
       ghAccount?: GhAccountBinding | null
-      workspaceCleanupPolicy?: Repo['workspaceCleanupPolicy'] | null
+      workspaceCleanupPolicy?: RepoWorkspaceCleanupPolicyUpdate
       browserProfileId?: string | null
       importedExternalWorktreePathsBase?: string[]
       forgottenWorktreePathsRestore?: string[]

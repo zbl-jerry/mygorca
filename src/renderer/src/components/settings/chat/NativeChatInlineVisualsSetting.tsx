@@ -1,3 +1,7 @@
+import { toast } from 'sonner'
+import { errorMessage } from '../../../../../shared/errors/error-message'
+import { getLocalExecutionHostLabel } from '../../../../../shared/execution-host/execution-host'
+import { getHostSettingUpdateFailedMessage } from '../host-scope/use-host-setting'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
@@ -9,7 +13,7 @@ import { getChatInlineVisualsSearchEntry } from './chat-inline-visuals-search'
 
 type NativeChatInlineVisualsSettingProps = {
   settings: GlobalSettings
-  updateSettings: (updates: Partial<GlobalSettings>) => void
+  updateSettings: (updates: Partial<GlobalSettings>) => Promise<void>
   forceVisible?: boolean
 }
 
@@ -42,7 +46,13 @@ export function NativeChatInlineVisualsSetting({
             'components.settings.nativeChat.inlineVisualsToggleLabel',
             'Toggle inline visuals'
           )}
-          onChange={() => updateSettings({ nativeChatInlineVisuals: !enabled })}
+          onChange={() => {
+            void updateSettings({ nativeChatInlineVisuals: !enabled }).catch((error) => {
+              toast.error(getHostSettingUpdateFailedMessage(getLocalExecutionHostLabel(), t), {
+                description: errorMessage(error)
+              })
+            })
+          }}
         />
       </SearchableSetting>
     </SettingsGroup>

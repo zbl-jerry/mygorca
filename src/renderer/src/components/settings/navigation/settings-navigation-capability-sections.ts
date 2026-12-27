@@ -1,4 +1,4 @@
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { getAccountsPaneSearchEntries } from '@/components/settings/accounts/accounts-search'
 import { getAgentsPaneSearchEntries } from '@/components/settings/agents/agents-search'
@@ -35,6 +35,7 @@ export function buildCapabilitySettingsSections(
   {
     isLocalWindowsHost,
     isWebClient,
+    mygoRelay,
     isLinearConnected,
     mcpServersAvailable = false,
     promptCacheTimerEnabled = false,
@@ -43,6 +44,7 @@ export function buildCapabilitySettingsSections(
   t: Translate = translate
 ): SettingsNavSection[] {
   const showDesktopOnlySettings = !isWebClient
+  const hasDesktopHostCapabilities = hasLocalDesktopHostCapabilities(isWebClient) && !mygoRelay
   return [
     {
       id: 'agents',
@@ -54,11 +56,11 @@ export function buildCapabilitySettingsSections(
       icon: Bot,
       searchEntries: getAgentsPaneSearchEntries({
         includeAgentAwake: !isWebClient,
-        includeAgentChatChoice: !isWebClient,
+        includeAgentChatChoice: hasDesktopHostCapabilities,
         includeAgentRuntime: isLocalWindowsHost,
         includeAgentWorkspaceTrust: !isWebClient,
-        includeDeleteAgentHistory: !isWebClient,
-        includeCodexTerminalServerIsolation: !isWebClient,
+        includeDeleteAgentHistory: hasDesktopHostCapabilities,
+        includeCodexTerminalServerIsolation: hasDesktopHostCapabilities,
         includeAgentCacheTimerDuration: promptCacheTimerEnabled
       }),
       group: 'capabilities'
@@ -98,7 +100,7 @@ export function buildCapabilitySettingsSections(
       ),
       icon: Network,
       searchEntries: getOrchestrationPaneSearchEntries({
-        includeLocalRuntimeSettings: !isWebClient
+        includeLocalRuntimeSettings: hasDesktopHostCapabilities
       }),
       group: 'capabilities'
     },
@@ -151,6 +153,7 @@ export function buildSetupSettingsSections(
   {
     isLocalWindowsHost,
     isWebClient,
+    mygoRelay,
     defaultWorktreeHostAvailable = false,
     showUpdateDelay = true,
     showSettingsFile = false,
@@ -217,7 +220,7 @@ export function buildSetupSettingsSections(
       }),
       group: 'interface'
     },
-    ...(showDesktopOnlySettings
+    ...(hasLocalDesktopHostCapabilities(isWebClient) && !mygoRelay
       ? [
           {
             id: 'workspace-cleanup',
@@ -243,7 +246,7 @@ export function buildSetupSettingsSections(
       searchEntries: getIntegrationsPaneSearchEntries(),
       group: 'setup'
     },
-    ...(showDesktopOnlySettings || hasMygo()
+    ...(hasLocalDesktopHostCapabilities(isWebClient)
       ? [
           {
             id: 'mobile',

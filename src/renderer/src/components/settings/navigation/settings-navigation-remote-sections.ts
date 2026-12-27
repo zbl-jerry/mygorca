@@ -113,7 +113,8 @@ export function buildRemoteSettingsSections(
             icon: Wrench,
             searchEntries: getAdvancedPaneSearchEntries({
               includeDeleteAccount: accountSelfDeleteAvailable,
-              isWebClient
+              isWebClient,
+              isMac
             }),
             group: 'advanced'
           }

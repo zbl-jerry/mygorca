@@ -30,7 +30,7 @@ export function ClaudeProfileEditorDialog({
   busy,
   notice,
   onClose,
-  onError,
+  onNewTokenRequired,
   onApply
 }: {
   editor: ClaudeProfileEditorState
@@ -38,7 +38,7 @@ export function ClaudeProfileEditorDialog({
   busy: boolean
   notice: React.ReactNode
   onClose: () => void
-  onError: (message: string) => void
+  onNewTokenRequired: () => void
   onApply: (command: unknown) => Promise<void>
 }) {
   const t = useTranslate()
@@ -95,9 +95,7 @@ export function ClaudeProfileEditorDialog({
             const changed =
               selected && route.ANTHROPIC_BASE_URL !== selected.route.ANTHROPIC_BASE_URL
             if (full && changed && !token) {
-              onError(
-                t('web.mygo.claude.newTokenRequired', 'Enter a new token for the new gateway.')
-              )
+              onNewTokenRequired()
               return
             }
             void onApply(
@@ -138,7 +136,13 @@ export function ClaudeProfileEditorDialog({
                 required
                 maxLength={100}
                 name="name"
-                defaultValue={action === 'Copy' ? `${selected?.name} copy` : selected?.name}
+                defaultValue={
+                  action === 'Copy'
+                    ? t('web.mygo.claude.copySuffix', '{{name}} copy', {
+                        name: selected?.name ?? ''
+                      }).slice(0, 100)
+                    : selected?.name
+                }
               />
             </label>
           )}

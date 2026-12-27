@@ -104,6 +104,41 @@ describe('bot workspaces cleanup existing-profile cohort', () => {
     }
   })
 
+  it('rejects a project cleanup save when another writer changed either preview input', async () => {
+    const rules = { ...legacyFiveRules, botWorkspaces: { enabled: false } }
+    const repo = makeRepo({ workspaceCleanupPolicy: { mode: 'custom', rules } })
+    writeDataFile({ ...legacyProfile({ workspaceCleanupPolicy: rules }), repos: [repo] })
+    const store = createStore()
+    const change = {
+      mode: 'conditional',
+      expectedPolicy: { mode: 'custom', rules },
+      expectedGlobalRules: rules,
+      policy: { mode: 'custom', rules: { ...rules, unchanged: { enabled: false, afterDays: 4 } } }
+    } as const
+
+    // A concurrent opt-out between preview and save must not be undone by disabling another rule.
+    const optOut = { ...rules, merged: { enabled: false } }
+    const latest = { mode: 'custom', rules: optOut } as const
+    store.updateRepo(repo, { workspaceCleanupPolicy: latest })
+    expect(() => store.updateRepo(repo, { workspaceCleanupPolicy: change })).toThrow(
+      'Workspace cleanup rules changed'
+    )
+    const inherit = { ...change, expectedPolicy: latest, policy: null }
+    store.updateSettings({ workspaceCleanupPolicy: optOut })
+    expect(() => store.updateRepo(repo, { workspaceCleanupPolicy: inherit })).toThrow(
+      'Workspace cleanup rules changed'
+    )
+    expect(store.getRepo(repo.id)?.workspaceCleanupPolicy).toMatchObject({
+      mode: 'custom',
+      rules: { merged: { enabled: false }, unchanged: { enabled: true } }
+    })
+    store.updateRepo(repo, {
+      workspaceCleanupPolicy: { ...inherit, expectedGlobalRules: optOut }
+    })
+    await store.flushAsync()
+    expect(readPersistedState().repos[0]).not.toHaveProperty('workspaceCleanupPolicy')
+  })
+
   it('migrates same-id cross-host twin repos independently in both orderings without dirtying reopen', async () => {
     const repoBotCleanupStates = (repos: ReturnType<Store['getRepos']>) =>
       repos.map((repo) => [

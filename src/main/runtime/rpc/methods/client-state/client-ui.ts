@@ -1,3 +1,4 @@
+import { isDesktopConnection } from '../../../../orcad/mygo-device'
 import { normalizeJiraQuickFilterState } from '../../../../../shared/jira/jira-quick-filters'
 import { JiraQuickFilterStateParam } from '../../../../../shared/rpc-contract/jira/jira-quick-filter-params'
 import {
@@ -58,8 +59,8 @@ function uiForCaller(
 
 const isPairedDesktopPerson = (ctx: RpcContext): boolean =>
   ctx.callerScope?.kind === 'runtime-paired' &&
-  !ctx.callerScope.browser &&
   ctx.caller?.kind === 'paired-device' &&
+  isDesktopConnection(ctx.caller.deviceId, ctx.callerScope.browser, ctx.isVerifiedMygoCaller) &&
   isPersonCaller(ctx)
 
 const projectSettingsForCaller = <T extends { chatNaming?: unknown }>(

@@ -54,7 +54,11 @@ export function RemoteWorkspaceDirectorySetting({
   const isUnsupported =
     workspaceDir.setting.state === 'unsupported' ||
     (workspaceDir.setting.state === 'ready' && workspaceDir.readOnly)
-  const isDisabled = workspaceDir.setting.state !== 'ready' || !hostScope.available || isUnsupported
+  const isDisabled =
+    workspaceDir.setting.state !== 'ready' ||
+    !hostScope.available ||
+    isUnsupported ||
+    workspaceDir.relayReadOnly
 
   const [draftValue, setDraftValue] = useState(confirmedValue)
   const draftValueRef = useRef(confirmedValue)

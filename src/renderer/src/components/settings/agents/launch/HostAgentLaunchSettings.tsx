@@ -1,3 +1,4 @@
+import { isMygoRelaySettingsTarget } from '../../host-scope/settings-host-scope'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type {
   AgentLaunchSettings,
@@ -46,6 +47,7 @@ export function HostAgentLaunchSettings({
   renderPermissions: AgentPermissionsRenderer
 }): React.JSX.Element {
   const t = useTranslate()
+  const readOnly = isMygoRelaySettingsTarget({ kind: 'environment', environmentId })
   const owner = useMemo(
     () => ({ environmentId, pairingRevision }),
     [environmentId, pairingRevision]
@@ -118,7 +120,7 @@ export function HostAgentLaunchSettings({
   ): Promise<void> => {
     const controller = controllerRef.current
     const latest = currentRead.current
-    if (!controller || controller.signal.aborted || latest.kind !== 'ready') {
+    if (readOnly || !controller || controller.signal.aborted || latest.kind !== 'ready') {
       throw new Error('agent_launch_settings_unavailable')
     }
     setSaveFailed(false)
@@ -183,7 +185,7 @@ export function HostAgentLaunchSettings({
   }
   return (
     <div className="space-y-3">
-      <fieldset className="min-w-0 space-y-10">
+      <fieldset disabled={readOnly} inert={readOnly} className="min-w-0 space-y-10">
         <AgentLaunchSettingsCatalog
           settings={read.settings}
           mutate={mutate}

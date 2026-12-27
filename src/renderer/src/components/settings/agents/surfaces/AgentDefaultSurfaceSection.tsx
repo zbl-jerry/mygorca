@@ -56,6 +56,7 @@ function SurfaceTile({
   name,
   checked,
   pending,
+  disabled = false,
   title,
   description,
   preview,
@@ -65,6 +66,7 @@ function SurfaceTile({
   name: string
   checked: boolean
   pending: boolean
+  disabled?: boolean
   title: string
   description: string
   preview: ReactNode
@@ -72,11 +74,12 @@ function SurfaceTile({
   /** Saves even the checked tile, so a server's untouched default can be confirmed as a choice. */
   selectOnClick?: boolean
 }): JSX.Element {
+  const isDisabled = pending || disabled
   return (
     <label
       className={cn(
         'block min-w-0 cursor-pointer rounded-xl border p-2.5 pb-3.5 transition-[border-color,box-shadow,background-color] duration-150 motion-reduce:transition-none has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-[3px] has-[:focus-visible]:outline-ring',
-        pending && 'cursor-wait opacity-60',
+        pending ? 'cursor-wait opacity-60' : disabled && 'cursor-not-allowed opacity-60',
         checked
           ? 'border-foreground bg-card shadow-[0_0_0_1px_var(--foreground),0_4px_14px_rgb(0_0_0/0.08)]'
           : 'group border-foreground/15 bg-card/60 hover:border-foreground/40 hover:bg-card'
@@ -86,7 +89,7 @@ function SurfaceTile({
         type="radio"
         name={name}
         checked={checked}
-        disabled={pending}
+        disabled={isDisabled}
         onChange={selectOnClick ? () => {} : onSelect}
         onClick={selectOnClick ? onSelect : undefined}
         className="sr-only"
@@ -143,6 +146,7 @@ export function AgentDefaultSurfaceSection({
     updateFailedMessage: getHostSettingUpdateFailedMessage(hostLabel, t)
   })
   const onServer = hostScope.target.kind === 'environment'
+  const readOnly = hostSurface.relayReadOnly
   const serverReady = hostScope.available && hostSurface.setting.state === 'ready'
   const pending = mutation.isPending('default-surface') || (onServer && !serverReady)
   const surface = onServer
@@ -152,6 +156,9 @@ export function AgentDefaultSurfaceSection({
     : normalizeAgentDefaultSurface(settings.agentDefaultSurface)
   const title = t('settings.agents.defaultSurfaceTitle', 'Open agents as')
   const choose = (next: AgentDefaultSurface): void => {
+    if (readOnly) {
+      return
+    }
     if (onServer) {
       void hostSurface.update(next)
       return
@@ -189,7 +196,7 @@ export function AgentDefaultSurfaceSection({
           control={
             <Button
               variant={surface === 'chat' ? 'outline' : 'default'}
-              disabled={pending}
+              disabled={pending || readOnly}
               onClick={() => choose(surface === 'chat' ? 'terminal' : 'chat')}
             >
               {surface === 'chat'
@@ -230,6 +237,7 @@ export function AgentDefaultSurfaceSection({
           <SurfaceTile
             name={name}
             pending={pending}
+            disabled={readOnly}
             checked={surface === 'chat'}
             title={t('settings.agents.defaultOpensAsChat', 'Chat')}
             description={t(
@@ -243,6 +251,7 @@ export function AgentDefaultSurfaceSection({
           <SurfaceTile
             name={name}
             pending={pending}
+            disabled={readOnly}
             checked={surface === 'terminal'}
             title={t('settings.agents.defaultSurfaceTerminal', 'Terminal')}
             description={t(

@@ -1,3 +1,4 @@
+import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
 import { useConsentFleet } from './agent-cli-consent-fleet'
 import { BulkCliConsent } from './BulkCliConsent'
 import { CircleHelp, Info, Lock } from 'lucide-react'
@@ -51,12 +52,16 @@ import {
   SettingsSwitchRow
 } from '../form-controls/SettingsFormControls'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
 import { AgentLaunchSettingsSection } from './launch/AgentLaunchSettingsSection'
 import {
   AgentPermissionsSetting,
   type AgentPermissionsSettingProps
 } from './permissions/AgentPermissionsSetting'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  isMygoRelaySettingsTarget,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentWorkspaceTrustSetting } from './behavior/AgentWorkspaceTrustSetting'
@@ -88,8 +93,11 @@ export function AgentsPane({
   wslCapabilitiesLoading
 }: AgentsPaneProps): React.JSX.Element {
   const t = useTranslate()
+  const mygoRelay = isMygoRelaySettingsTarget(hostScope.target)
+  const showDesktopHostSettings = hasLocalDesktopHostCapabilities() && !mygoRelay
   return (
     <div className="space-y-10">
+      {mygoRelay ? <RelaySettingsNotice /> : null}
       <AgentLaunchSettingsSection
         settings={settings}
         updateSettings={updateSettings}
@@ -113,17 +121,17 @@ export function AgentsPane({
       <SettingsGroup>
         <CodexHistorySharingSetting
           settings={settings}
-          updateSettings={updateSettings}
+          updateSettings={appStoreActions.updateSettingsOrThrow}
           hostScope={hostScope}
         />
-        {!isPairedWebClientWindow() ? (
+        {showDesktopHostSettings ? (
           <CodexTerminalServerIsolationSetting
             settings={settings}
             updateSettings={updateSettings}
             hostScope={hostScope}
           />
         ) : null}
-        {showDeleteAgentHistory && !isPairedWebClientWindow() ? (
+        {showDeleteAgentHistory && showDesktopHostSettings ? (
           <DeleteAgentHistoryWithWorkspaceSetting settings={settings} hostScope={hostScope} />
         ) : null}
       </SettingsGroup>

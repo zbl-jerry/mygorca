@@ -153,6 +153,7 @@ const HostOwnedSettingsSchema = z.object({
   deleteOrcaChatsWithWorkspace: z.boolean(),
   deleteAgentTranscriptsWithWorkspace: z.boolean(),
   nativeChatAutoName: z.boolean(),
+  nativeChatInlineVisuals: z.boolean(),
   nativeChatResumeWorkOnRestart: z.boolean(),
   antigravityChatNaming: z.boolean(),
   nativeChatAutoContinueAfterUsageLimit: z.boolean(),
@@ -204,6 +205,7 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   deleteOrcaChatsWithWorkspace: false,
   deleteAgentTranscriptsWithWorkspace: false,
   nativeChatAutoName: true,
+  nativeChatInlineVisuals: true,
   nativeChatResumeWorkOnRestart: false,
   antigravityChatNaming: false,
   nativeChatAutoContinueAfterUsageLimit: true,
@@ -250,6 +252,7 @@ export const PAIRED_DESKTOP_ONLY_HOST_SETTING_KEYS: readonly HostOwnedSettingKey
   // Sharing shell history can expose commands from other workspaces.
   'terminalScopeHistoryByWorktree',
   'codexTerminalServerIsolation',
+  'nativeChatInlineVisuals',
   'artifactSharingEnabled',
   'agentSkillSharingEnabled',
   'nestedWorkerMaxDepth',

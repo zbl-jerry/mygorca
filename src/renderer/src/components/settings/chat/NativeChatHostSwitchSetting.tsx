@@ -1,7 +1,10 @@
 import { useTranslate } from '@/i18n/use-translate'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  isMygoRelaySettingsTarget,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import { useHostSetting, useSettingsHostLabel } from '../host-scope/use-host-setting'
 import { appStoreActions } from '@/store/actions'
 
@@ -60,6 +63,7 @@ export function NativeChatHostSwitchSetting({
       disabled={
         setting.state !== 'ready' ||
         readOnly ||
+        isMygoRelaySettingsTarget(hostScope.target) ||
         (hostScope.target.kind === 'local' && settings[settingKey] === undefined)
       }
       ariaLabel={ariaLabel}

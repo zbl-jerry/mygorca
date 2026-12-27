@@ -67,9 +67,11 @@ function HostProfiles({ host }: { host: string }) {
   const writable = isDesktopClaudeHost(host)
   const [profiles, setProfiles] = useState<ClaudeProfile[]>()
   const [editor, setEditor] = useState<Editor>()
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const [errorKey, setErrorKey] = useState<'read' | 'apply' | 'newTokenRequired' | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
   const [refresh, setRefresh] = useState(0)
+  const busy = loading || submitting
   const actionLabels: Record<Editor['action'], string> = {
     New: t('web.mygo.claude.newProfile', 'New profile'),
     Edit: t('web.mygo.claude.edit', 'Edit'),
@@ -79,8 +81,8 @@ function HostProfiles({ host }: { host: string }) {
   }
   useEffect(() => {
     let active = true
-    setBusy(true)
-    setError('')
+    setLoading(true)
+    setErrorKey(null)
     void readProfiles(host)
       .then(
         (items) => {
@@ -90,39 +92,49 @@ function HostProfiles({ host }: { host: string }) {
         },
         () => {
           if (active) {
-            setError(t('web.mygo.claude.readError', 'Could not read Claude profiles on this host.'))
+            setErrorKey('read')
           }
         }
       )
       .finally(() => {
         if (active) {
-          setBusy(false)
+          setLoading(false)
         }
       })
     return () => {
       active = false
     }
-  }, [host, refresh, t])
+  }, [host, refresh])
   async function apply(command: unknown) {
-    setBusy(true)
-    setError('')
+    if (submitting) {
+      return
+    }
+    setSubmitting(true)
+    setErrorKey(null)
     try {
       await editProfile(host, command)
       setEditor(undefined)
       setRefresh((n) => n + 1)
     } catch {
-      setBusy(false)
-      setError(
-        t(
-          'web.mygo.claude.applyError',
-          'Change cancelled or refused. Check the gateway, credentials and host connection.'
-        )
-      )
+      setErrorKey('apply')
+    } finally {
+      setSubmitting(false)
     }
   }
-  const notice = error && (
+  const errorText =
+    errorKey === 'read'
+      ? t('web.mygo.claude.readError', 'Could not read Claude profiles on this host.')
+      : errorKey === 'apply'
+        ? t(
+            'web.mygo.claude.applyError',
+            'Change cancelled or refused. Check the gateway, credentials and host connection.'
+          )
+        : errorKey === 'newTokenRequired'
+          ? t('web.mygo.claude.newTokenRequired', 'Enter a new token for the new gateway.')
+          : ''
+  const notice = errorText && (
     <p role="alert" className="text-sm text-destructive">
-      {error}
+      {errorText}
     </p>
   )
   return (
@@ -202,7 +214,7 @@ function HostProfiles({ host }: { host: string }) {
                     variant="outline"
                     key={label}
                     onClick={() => {
-                      setError('')
+                      setErrorKey(null)
                       setEditor({ action: label, profile: p })
                     }}
                   >
@@ -260,9 +272,9 @@ function HostProfiles({ host }: { host: string }) {
           notice={notice}
           onClose={() => {
             setEditor(undefined)
-            setError('')
+            setErrorKey(null)
           }}
-          onError={setError}
+          onNewTokenRequired={() => setErrorKey('newTokenRequired')}
           onApply={apply}
         />
       )}

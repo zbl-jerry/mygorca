@@ -38,7 +38,7 @@ export function shouldShowAutomationsButton(
 export function shouldShowArtifactsButton(
   settings: Partial<Pick<GlobalSettings, 'showArtifactsButton'>> | null | undefined
 ): boolean {
-  return settings?.showArtifactsButton === true
+  return !selfHosted && settings?.showArtifactsButton === true
 }
 
 export function shouldShowSkillsButton(

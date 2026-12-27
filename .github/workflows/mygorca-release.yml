@@ -7,7 +7,8 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 4-part version (e.g. 1.4.214.1). Defaults to package.json version + run number
+        description: Mygorca release version (X.Y.Z or X.Y.Z.W), independent of the Orca Server baseline
+        required: true
         type: string
       prerelease:
         description: Mark GitHub Release as prerelease (skips updating Docker latest tag)
@@ -71,7 +72,7 @@ jobs:
         run: |
           set -euo pipefail
           macos_runner="macos-15"
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then
             tag="$GITHUB_REF_NAME"
             raw="${tag#v}"
             prerelease=false
@@ -82,12 +83,7 @@ jobs:
             draft=false
             publish_docker=true
           else
-            if [ -n "$INPUT_VERSION" ]; then
-              raw="${INPUT_VERSION#v}"
-            else
-              base=$(node -p 'require("./package.json").version')
-              raw="${base}.${GITHUB_RUN_NUMBER}"
-            fi
+            raw="${INPUT_VERSION#v}"
             tag="v${raw}"
             prerelease="${INPUT_PRERELEASE:-false}"
             draft="${INPUT_DRAFT:-false}"

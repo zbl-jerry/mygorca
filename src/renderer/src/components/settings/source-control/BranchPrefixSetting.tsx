@@ -45,7 +45,10 @@ export function BranchPrefixSetting({
   const branchPrefix = strategy.setting.state === 'ready' ? strategy.setting.value : null
   const savedCustom = custom.setting.state === 'ready' ? custom.setting.value : ''
   const ready =
-    hostScope.available && strategy.setting.state === 'ready' && custom.setting.state === 'ready'
+    hostScope.available &&
+    !strategy.relayReadOnly &&
+    strategy.setting.state === 'ready' &&
+    custom.setting.state === 'ready'
   const unsupported =
     strategy.setting.state === 'unsupported' || custom.setting.state === 'unsupported'
   const environmentId = runtimeTargetEnvironmentId(hostScope.target)

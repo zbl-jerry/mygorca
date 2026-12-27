@@ -228,7 +228,7 @@ function HistoryDeletionSwitch({
   const t = useTranslate()
   const updateSettingsOrThrow = appStoreActions.updateSettingsOrThrow
   const hostLabel = useSettingsHostLabel(hostScope.target)
-  const { setting, update } = useHostSetting({
+  const { setting, relayReadOnly, update } = useHostSetting({
     owner: hostScope.target,
     settingKey,
     localSettings: settings,
@@ -268,7 +268,7 @@ function HistoryDeletionSwitch({
               : search.description
           }
           checked={enabled}
-          disabled={setting.state !== 'ready' || !hostScope.available}
+          disabled={setting.state !== 'ready' || !hostScope.available || relayReadOnly}
           // Turning it on deletes history from workspaces deleted before now, so it asks first.
           onChange={() => (enabled ? void update(false) : setConfirming(true))}
           ariaLabel={search.title}

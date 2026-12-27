@@ -74,7 +74,7 @@ export function OrchestrationHostWorkerSettings({
         value={'value' in depth.setting ? depth.setting.value : undefined}
         min={1}
         integer
-        disabled={depthState !== 'ready' || !hostScope.available}
+        disabled={depthState !== 'ready' || !hostScope.available || depth.relayReadOnly}
         onChange={(nestedWorkerMaxDepth) => void depth.update(nestedWorkerMaxDepth)}
       />
       <SettingsSwitchRow
@@ -82,7 +82,7 @@ export function OrchestrationHostWorkerSettings({
         description={note(autoReleaseState) ?? getWorkerAutoReleaseDescription(t)}
         checked={'value' in autoRelease.setting && autoRelease.setting.value}
         ariaLabel={getWorkerAutoReleaseTitle(t)}
-        disabled={autoReleaseState !== 'ready' || !hostScope.available}
+        disabled={autoReleaseState !== 'ready' || !hostScope.available || autoRelease.relayReadOnly}
         onChange={() => {
           if ('value' in autoRelease.setting) {
             void autoRelease.update(!autoRelease.setting.value)
@@ -94,7 +94,7 @@ export function OrchestrationHostWorkerSettings({
         description={note(approvalsState) ?? getCoordinatorApprovalsDescription(t, hostLabel)}
         checked={'value' in approvals.setting && approvals.setting.value}
         ariaLabel={getCoordinatorApprovalsTitle(t)}
-        disabled={approvalsState !== 'ready' || !hostScope.available}
+        disabled={approvalsState !== 'ready' || !hostScope.available || approvals.relayReadOnly}
         onChange={() => {
           if ('value' in approvals.setting) {
             void approvals.update(!approvals.setting.value)

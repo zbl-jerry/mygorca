@@ -41,7 +41,7 @@ export function useWorkspaceCleanupChangeFlow<B, N>(args: {
   previewPair: (baseline: B, next: N) => Promise<[Preview, Preview] | null>
   onPreviewUnsupported?: () => void
   toastOnSaveFalse?: boolean
-  save: (next: N, nextPreview?: Preview) => Promise<boolean>
+  save: (baseline: B, next: N, nextPreview?: Preview) => Promise<boolean>
 }) {
   const t = useTranslate()
   const updateWorktreeMeta = appStoreActions.updateWorktreeMeta
@@ -67,13 +67,13 @@ export function useWorkspaceCleanupChangeFlow<B, N>(args: {
     }
   }
 
-  const persist = async (next: N, nextPreview?: Preview): Promise<boolean> => {
+  const persist = async (baseline: B, next: N, nextPreview?: Preview): Promise<boolean> => {
     const fail = t(
       'components.settings.workspaceCleanup.updateFailed',
       "Couldn't save the cleanup rules."
     )
     try {
-      const saved = await args.save(next, nextPreview)
+      const saved = await args.save(baseline, next, nextPreview)
       if (!saved && args.toastOnSaveFalse) {
         toast.error(fail)
       }
@@ -158,7 +158,7 @@ export function useWorkspaceCleanupChangeFlow<B, N>(args: {
     if (enabling) {
       setPending({ key: pendingKey, phase: 'enabling' })
     }
-    const saved = await persist(next, outcome.nextPreview)
+    const saved = await persist(baseline, next, outcome.nextPreview)
     if (!mountedRef.current) {
       return 'unmounted'
     }
@@ -203,7 +203,7 @@ export function useWorkspaceCleanupChangeFlow<B, N>(args: {
         return
       }
     }
-    if (mountedRef.current && (await persist(next, outcome.nextPreview))) {
+    if (mountedRef.current && (await persist(baseline, next, outcome.nextPreview))) {
       finish(true)
     }
   }

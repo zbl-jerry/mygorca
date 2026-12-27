@@ -25,7 +25,7 @@ export function TerminalShellHistorySetting({
   const t = useTranslate()
   const searchEntry = getTerminalShellHistorySearchEntry(t)
   const host = useSettingsHostLabel(hostScope.target)
-  const { setting, readOnly, update } = useHostSetting({
+  const { setting, readOnly, relayReadOnly, update } = useHostSetting({
     owner: hostScope.target,
     available: hostScope.available,
     settingKey: 'terminalScopeHistoryByWorktree',
@@ -48,7 +48,11 @@ export function TerminalShellHistorySetting({
         description={description}
         checked={pendingChecked ?? (setting.state === 'ready' && setting.value)}
         disabled={
-          !hostScope.available || setting.state !== 'ready' || readOnly || pendingChecked !== null
+          !hostScope.available ||
+          setting.state !== 'ready' ||
+          readOnly ||
+          relayReadOnly ||
+          pendingChecked !== null
         }
         onChange={(checked) => {
           setPendingChecked(checked)

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -8,6 +9,7 @@ import {
   getDefaultWorkspaceCleanupRules,
   readHostWorkspaceCleanupRules,
   serializeWorkspaceCleanupRulesForHost,
+  WORKSPACE_ARCHIVE_SUPPORTED,
   type WorkspaceCleanupRules
 } from '../../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { errorMessage } from '../../../../../shared/errors/error-message'
@@ -39,16 +41,23 @@ export function readWorkspaceCleanupHostRules(
   }
 }
 
-function readEnvironmentRules(environmentId: string): Promise<WorkspaceCleanupHostRules> {
-  return callRuntimeRpc<HostSettings>(
-    { kind: 'environment', environmentId },
-    'settings.get',
-    undefined,
-    {
-      timeoutMs: HOST_SETTINGS_TIMEOUT_MS
-    }
-  ).then(
-    (result) => readWorkspaceCleanupHostRules(result.settings),
+function readRuntimeRules(owner: RuntimeClientTarget): Promise<WorkspaceCleanupHostRules> {
+  return callRuntimeRpc<HostSettings>(owner, 'settings.get', undefined, {
+    timeoutMs: HOST_SETTINGS_TIMEOUT_MS
+  }).then(
+    (result): WorkspaceCleanupHostRules => {
+      const host = readWorkspaceCleanupHostRules(result?.settings)
+      // A normalized apply must never turn an unsupported archive action into deletion.
+      if (
+        hasMygo() &&
+        host.state === 'ready' &&
+        (!host.supportsBotWorkspaces ||
+          (!WORKSPACE_ARCHIVE_SUPPORTED && host.rules.inactive.action === 'archive'))
+      ) {
+        return { state: 'unsupported' }
+      }
+      return host
+    },
     (error: unknown): WorkspaceCleanupHostRules => ({
       state: 'error',
       message: errorMessage(error)
@@ -66,22 +75,26 @@ export function useWorkspaceCleanupHostRules(
   /** The host's rules as they are now; another client may have changed them since the last read. */
   readLatest: () => Promise<WorkspaceCleanupRules | null>
   reload: () => void
-  update: (rules: WorkspaceCleanupRules) => Promise<boolean>
+  update: (baseline: WorkspaceCleanupRules, rules: WorkspaceCleanupRules) => Promise<boolean>
 } {
   const t = useTranslate()
   const environmentId = owner?.kind === 'environment' ? owner.environmentId : null
+  const mygo = hasMygo()
+  const runtimeBacked = !!owner && (mygo || environmentId !== null)
   const [remote, setRemote] = useState<{
-    environmentId: string
+    environmentId: string | null
     hostRules: WorkspaceCleanupHostRules
   } | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
-    if (!environmentId) {
+    if (!runtimeBacked) {
       return
     }
     let current = true
-    void readEnvironmentRules(environmentId).then((hostRules) => {
+    void readRuntimeRules(
+      environmentId === null ? { kind: 'local' } : { kind: 'environment', environmentId }
+    ).then((hostRules) => {
       if (current) {
         setRemote({ environmentId, hostRules })
       }
@@ -89,7 +102,7 @@ export function useWorkspaceCleanupHostRules(
     return () => {
       current = false
     }
-  }, [environmentId, attempt])
+  }, [environmentId, runtimeBacked, attempt])
 
   const reportFailure = (error: unknown): void => {
     toast.error(
@@ -107,7 +120,7 @@ export function useWorkspaceCleanupHostRules(
       update: () => Promise.resolve(false)
     }
   }
-  if (!environmentId) {
+  if (!runtimeBacked) {
     const localRules = localSettings
       ? (localSettings.workspaceCleanupPolicy ?? getDefaultWorkspaceCleanupRules())
       : null
@@ -118,7 +131,7 @@ export function useWorkspaceCleanupHostRules(
       // The store follows this app's settings as they change, so its copy is current.
       readLatest: () => Promise.resolve(localRules),
       reload,
-      update: async (rules) => {
+      update: async (_baseline, rules) => {
         try {
           await updateLocalSettings({ workspaceCleanupPolicy: rules })
           return true
@@ -135,7 +148,7 @@ export function useWorkspaceCleanupHostRules(
   return {
     hostRules: currentRemote ?? { state: 'loading' },
     readLatest: async () => {
-      const hostRules = await readEnvironmentRules(environmentId)
+      const hostRules = await readRuntimeRules(owner)
       if (hostRules.state === 'error' && currentRemote?.state === 'ready') {
         toast.error(
           t(
@@ -150,10 +163,38 @@ export function useWorkspaceCleanupHostRules(
       return hostRules.state === 'ready' ? hostRules.rules : null
     },
     reload,
-    update: async (rules) => {
+    update: async (baseline, rules) => {
       try {
+        if (mygo) {
+          const latest = await readRuntimeRules(owner)
+          setRemote({ environmentId, hostRules: latest })
+          if (
+            latest.state !== 'ready' ||
+            JSON.stringify(latest.rules) !== JSON.stringify(baseline)
+          ) {
+            throw new Error(t('components.settings.workspaceCleanup.retry', 'Try again'))
+          }
+          // Empty selection commits under the runner’s guard without requesting any removals.
+          const applied = await callRuntimeRpc(
+            owner,
+            'workspaceCleanup.applyRules',
+            {
+              expectedRules: baseline,
+              rules,
+              worktreeIds: [],
+              timeoutMs: HOST_SETTINGS_TIMEOUT_MS
+            },
+            { timeoutMs: HOST_SETTINGS_TIMEOUT_MS * 2 }
+          )
+          if (applied.status !== 'done') {
+            reload()
+            throw new Error(t('components.settings.workspaceCleanup.retry', 'Try again'))
+          }
+          setRemote({ environmentId, hostRules: { ...latest, rules } })
+          return true
+        }
         const result = await callRuntimeRpc<HostSettings>(
-          { kind: 'environment', environmentId },
+          owner,
           'settings.update',
           {
             workspaceCleanupPolicy: serializeWorkspaceCleanupRulesForHost(

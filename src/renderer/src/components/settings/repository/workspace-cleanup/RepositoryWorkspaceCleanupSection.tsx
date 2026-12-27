@@ -1,9 +1,13 @@
 import { useRef, useState } from 'react'
+import { structuralValuesEqual } from '../../../../../../shared/collections/structural-value-equality'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import {
   hasEnabledWorkspaceCleanupRule,
+  readHostWorkspaceCleanupRules,
+  WORKSPACE_ARCHIVE_SUPPORTED,
   withEveryRuleOff,
   type RepoWorkspaceCleanupPolicy,
+  type RepoWorkspaceCleanupPolicyUpdate,
   type WorkspaceCleanupRules
 } from '../../../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { useTranslate } from '@/i18n/use-translate'
@@ -32,7 +36,8 @@ import {
   resolveRepoWorkspaceCleanupOwner
 } from './repository-workspace-cleanup-search'
 import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasMygo } from '@/web/preload-api/mygo'
+import { toast } from 'sonner'
 import { matchesSettingsSearch } from '../../search/settings-search'
 import {
   WorkspaceCleanupRuleChangeDialog,
@@ -59,7 +64,7 @@ export function RepositoryWorkspaceCleanupSection({
   repo: Repo
   updateRepo: (
     repoId: string,
-    updates: { workspaceCleanupPolicy: RepoWorkspaceCleanupPolicy | null }
+    updates: { workspaceCleanupPolicy: RepoWorkspaceCleanupPolicyUpdate }
   ) => void | Promise<boolean>
   forceVisible: boolean
 }): React.JSX.Element | null {
@@ -67,6 +72,7 @@ export function RepositoryWorkspaceCleanupSection({
   const searchQuery = useAppStoreKey('settingsSearchQuery')
   const settings = useAppStoreKey('settings')
   const updateSettings = appStoreActions.updateSettings
+  const mygo = hasMygo()
   const owner = resolveRepoWorkspaceCleanupOwner(repo)
   const target = owner ?? { kind: 'local' as const }
   const ownerKey = owner?.kind === 'environment' ? owner.environmentId : 'local'
@@ -96,15 +102,48 @@ export function RepositoryWorkspaceCleanupSection({
       { timeoutMs: EVALUATE_TIMEOUT_MS }
     )
 
+  const readBaseline = async (): Promise<Baseline | null> => {
+    const globalRules = await readLatest()
+    if (!globalRules || !owner) {
+      return null
+    }
+    if (mygo) {
+      const result = await callRuntimeRpc<{ repo: Repo }>(
+        owner,
+        'repo.show',
+        { repo: repo.id },
+        { timeoutMs: 15_000 }
+      ).catch(() => null)
+      const currentPolicy = result?.repo?.workspaceCleanupPolicy ?? null
+      const custom =
+        currentPolicy?.mode === 'custom'
+          ? readHostWorkspaceCleanupRules({ workspaceCleanupPolicy: currentPolicy.rules })
+          : null
+      if (
+        result?.repo?.id !== repo.id ||
+        (currentPolicy !== null &&
+          currentPolicy.mode !== 'off' &&
+          (!custom?.supported ||
+            !custom.supportsBotWorkspaces ||
+            (!WORKSPACE_ARCHIVE_SUPPORTED && custom.rules.inactive.action === 'archive')))
+      ) {
+        toast.error(
+          t(
+            'components.settings.workspaceCleanup.previewFailed',
+            "Couldn't check which workspaces this change matches."
+          )
+        )
+        return null
+      }
+      return { currentPolicy, globalRules }
+    }
+    const live = useAppStore.getState().repos.find((r) => isSameRepoRow(r, repo))
+    return { currentPolicy: (live ? live.workspaceCleanupPolicy : policy) ?? null, globalRules }
+  }
+
   const flow = useWorkspaceCleanupChangeFlow<Baseline, Policy>({
     owner: target,
-    readBaseline: async () => {
-      const globalRules = await readLatest()
-      const live = useAppStore.getState().repos.find((r) => isSameRepoRow(r, repo))
-      return globalRules
-        ? { currentPolicy: (live ? live.workspaceCleanupPolicy : policy) ?? null, globalRules }
-        : null
-    },
+    readBaseline,
     shouldPreview: (baseline, next) =>
       next?.mode !== 'off' &&
       hasEnabledWorkspaceCleanupRule(next?.mode === 'custom' ? next.rules : baseline.globalRules),
@@ -114,15 +153,34 @@ export function RepositoryWorkspaceCleanupSection({
         : Promise.resolve(null),
     onPreviewUnsupported: () => setUnsupportedOwner(ownerKey),
     toastOnSaveFalse: true,
-    save: async (next) =>
-      (await Promise.resolve(updateRepo(repo.id, { workspaceCleanupPolicy: serialize(next) }))) !==
-      false
+    save: async (baseline, next) => {
+      if (!mygo) {
+        return (await updateRepo(repo.id, { workspaceCleanupPolicy: serialize(next) })) !== false
+      }
+      if (!structuralValuesEqual(await readBaseline(), baseline)) {
+        return false
+      }
+      return (
+        (await updateRepo(repo.id, {
+          workspaceCleanupPolicy: {
+            mode: 'conditional',
+            expectedPolicy: baseline.currentPolicy,
+            expectedGlobalRules: baseline.globalRules,
+            policy: next
+          }
+        })) === true
+      )
+    }
   })
 
   const rulePreviews = useWorkspaceCleanupRulePreviews({
     scopeKey: `${ownerKey}:${repo.id}`,
     rules: policy?.mode === 'custom' ? policy.rules : null,
     busy: flow.busy,
+    readLatest: async () => {
+      const baseline = await readBaseline()
+      return baseline?.currentPolicy?.mode === 'custom' ? baseline.currentPolicy.rules : null
+    },
     runPreview: (rules) => previewPolicy({ mode: 'custom', rules }),
     onUnsupported: () => setUnsupportedOwner(ownerKey)
   })
@@ -133,7 +191,6 @@ export function RepositoryWorkspaceCleanupSection({
     !owner ||
     hostRules.state !== 'ready' ||
     isFolderRepo(repo) ||
-    isWebClientLocation() ||
     !(forceVisible || matchesSettingsSearch(searchQuery, entry))
   ) {
     return null

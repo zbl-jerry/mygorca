@@ -9,6 +9,7 @@ export type SettingsNavigationBuildOptions = {
   isWindows: boolean
   isLocalWindowsHost: boolean
   isWebClient: boolean
+  mygoRelay?: boolean
   /** Settings › Bots › Enable bots. */
   botsEnabled: boolean
   hostQueuesMessages: boolean

@@ -8,7 +8,10 @@ import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { getChatBehaviorEntriesByKey } from './chat-behavior-search'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  isMygoRelaySettingsTarget,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,
@@ -151,7 +154,10 @@ export function NativeChatShellEnvironmentSetting({
   const inherit = useHostSetting({ ...hostArgs, settingKey: 'nativeChatInheritShellEnvironment' })
   const names = useHostSetting({ ...hostArgs, settingKey: 'nativeChatShellEnvironmentVariables' })
   const ready =
-    hostScope.available && inherit.setting.state === 'ready' && names.setting.state === 'ready'
+    hostScope.available &&
+    !isMygoRelaySettingsTarget(hostScope.target) &&
+    inherit.setting.state === 'ready' &&
+    names.setting.state === 'ready'
   const unsupported =
     inherit.setting.state === 'unsupported' || names.setting.state === 'unsupported'
   const inheritAll = inherit.setting.state !== 'ready' || inherit.setting.value

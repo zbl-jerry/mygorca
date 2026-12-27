@@ -23,6 +23,7 @@ import {
 } from './settings-render-context'
 import { isNestedSettingsSection } from '../navigation/settings-pages'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { canManageWorkspaceCleanup } from '../workspace-cleanup/workspace-cleanup-target'
 import { WorkspaceCleanupSettingsPane } from '../workspace-cleanup/WorkspaceCleanupSettingsPane'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 
@@ -332,8 +333,11 @@ export function renderWorkspaceCleanupSettingsSection(
   t: Translate = translate
 ): React.JSX.Element | null {
   const { model, navigation, view } = context
-  // A paired browser's settings are its own; the cleanup rules live on the host it pairs with.
-  return model.showDesktopOnlySettings ? (
+  // Plain browsers cannot manage host cleanup rules; local MyGo desktop syncs them to local orcad.
+  return canManageWorkspaceCleanup(
+    model.settingsHostScope.target,
+    !model.showDesktopOnlySettings
+  ) ? (
     <SettingsSection
       id="workspace-cleanup"
       title={t('components.settings.workspaceCleanup.title', 'Workspace Cleanup')}

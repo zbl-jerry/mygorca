@@ -1,3 +1,5 @@
+import { hasMygo } from '@/web/preload-api/mygo'
+
 export function isWebClientLocation(): boolean {
   if (typeof window === 'undefined') {
     return false
@@ -8,4 +10,9 @@ export function isWebClientLocation(): boolean {
     Boolean((window as unknown as { __ORCA_WEB_CLIENT__?: boolean }).__ORCA_WEB_CLIENT__) ||
     (typeof pathname === 'string' && pathname.endsWith('/web-index.html'))
   )
+}
+
+/** True for Electron desktop and MyGo's local native shell; false for plain remote web browsers. */
+export function hasLocalDesktopHostCapabilities(isWebClient = isWebClientLocation()): boolean {
+  return !isWebClient || hasMygo()
 }

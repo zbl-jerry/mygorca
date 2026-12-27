@@ -11,11 +11,11 @@ import { applyExternalWorktreeImport } from '../../../shared/worktree/visibility
 import type { ExternalWorktreeImportBase } from '../../../shared/worktree/visibility/external-worktree-inbox'
 import { normalizeRepoSourceControlAiOverrides } from '../../../shared/source-control/ai/settings/source-control-ai-repo-settings'
 import { isGitHubAvatarOf } from '../../../shared/repository/appearance/repo-icon'
-import { normalizeRepoWorkspaceCleanupPolicy } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
+import type { RepoWorkspaceCleanupPolicyUpdate } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { normalizeWorktreeVisibilitySourcePreferences } from '../../../shared/worktree/visibility/visibility-sources'
 import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
 import { invalidateGhAccountTokenCache } from '../../github/accounts/gh-account-token'
-import { sanitizeRepoUpdatesForPersistence } from './repo-sanitization'
+import { sanitizeRepoCleanupUpdate, sanitizeRepoUpdatesForPersistence } from './repo-sanitization'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { findExtraFolderWorkspaceIds } from '../../workspaces/catalog/folder-workspace-meta-presence'
 
@@ -129,7 +129,7 @@ export class RepoUpdatePersistenceOperations {
       externalWorktreeVisibility?: Repo['externalWorktreeVisibility'] | null
       agentWorktreeVisibility?: Repo['agentWorktreeVisibility'] | null
       sourceControlAi?: Repo['sourceControlAi'] | null
-      workspaceCleanupPolicy?: Repo['workspaceCleanupPolicy'] | null
+      workspaceCleanupPolicy?: RepoWorkspaceCleanupPolicyUpdate
       externalWorktreeDiscoverySuppressedAt?: Repo['externalWorktreeDiscoverySuppressedAt'] | null
       hiddenAt?: Repo['hiddenAt'] | null
       ghAccount?: GhAccountBinding | null
@@ -149,13 +149,18 @@ export class RepoUpdatePersistenceOperations {
       throw new Error('This folder is already linked to another project.')
     }
     assertKindChangeKeepsFolderWorkspaces(repo, updates.kind, this.state.worktreeMeta)
+    const sanitizedUpdates = sanitizeRepoUpdatesForPersistence(updates)
+    sanitizeRepoCleanupUpdate(
+      repo,
+      sanitizedUpdates,
+      this.operations.state.settings?.workspaceCleanupPolicy
+    )
     if (updates.kind === 'folder' && !isFolderRepo(repo)) {
       repo.hadGitWorktreeCatalog = true
     }
     const previousGhAccount = repo.ghAccount
     const previousExecutionHostId = getRepoExecutionHostId(repo)
     const previousKind = repo.kind
-    const sanitizedUpdates = sanitizeRepoUpdatesForPersistence(updates)
     applyExternalWorktreeImport(repo, sanitizedUpdates)
     if (
       'executionHostId' in updates &&
@@ -275,24 +280,9 @@ export class RepoUpdatePersistenceOperations {
         sanitizedUpdates.sourceControlAi = normalizedSourceControlAi
       }
     }
-    if (
-      'workspaceCleanupPolicy' in sanitizedUpdates &&
-      (sanitizedUpdates.workspaceCleanupPolicy === undefined ||
-        sanitizedUpdates.workspaceCleanupPolicy === null)
-    ) {
+    if (sanitizedUpdates.workspaceCleanupPolicy === null) {
       delete repo.workspaceCleanupPolicy
       delete sanitizedUpdates.workspaceCleanupPolicy
-    } else if ('workspaceCleanupPolicy' in sanitizedUpdates) {
-      const workspaceCleanupPolicy = normalizeRepoWorkspaceCleanupPolicy(
-        sanitizedUpdates.workspaceCleanupPolicy,
-        repo.workspaceCleanupPolicy,
-        this.operations.state.settings?.workspaceCleanupPolicy
-      )
-      if (workspaceCleanupPolicy === undefined) {
-        delete sanitizedUpdates.workspaceCleanupPolicy
-      } else {
-        sanitizedUpdates.workspaceCleanupPolicy = workspaceCleanupPolicy
-      }
     }
     if ('ghAccount' in updates) {
       // Rebind/unbind must invalidate credentials cached for the old account.

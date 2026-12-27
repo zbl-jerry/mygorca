@@ -1,3 +1,4 @@
+import { isMygoRelaySettingsTarget } from '../host-scope/settings-host-scope'
 import { isSettingsFileActive } from '../../../../../shared/settings/settings-file/settings-file-types'
 import { shallow } from '@/store/shallow'
 import {
@@ -124,6 +125,7 @@ export function useSettingsNavigationMetadata(
   )
   // Why: navigation is shared with the palette, which has no host picker.
   const runtimeTarget = defaultScopeHost(settings)
+  const mygoRelay = isMygoRelaySettingsTarget(pickedHost ?? runtimeTarget)
   const promptCacheTimerEnabled = settings?.promptCacheTimerEnabled === true
   const showZcodeCliSetup = useAppStoreKey('runtimeEnvironments', (fieldValue) =>
     isZcodeCliSetupVisible({
@@ -205,6 +207,7 @@ export function useSettingsNavigationMetadata(
               isLocalWindowsHost,
               isWindowsTerminalHost,
               isWebClient,
+              mygoRelay,
               botsEnabled,
               hostQueuesMessages,
               typedChatPermissions,
@@ -250,6 +253,7 @@ export function useSettingsNavigationMetadata(
       isLocalWindowsHost,
       isWindowsTerminalHost,
       isWebClient,
+      mygoRelay,
       botsEnabled,
       hostQueuesMessages,
       typedChatPermissions,

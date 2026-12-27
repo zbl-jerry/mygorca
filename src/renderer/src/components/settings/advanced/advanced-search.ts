@@ -2,12 +2,14 @@ import type { SettingsSearchEntry } from '../search/settings-search'
 import { getAdvancedNetworkSearchEntries } from './network/advanced-network-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { isMacUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { translate } from '@/i18n/i18n'
 import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { searchKeywords } from '../search/settings-search-keywords'
 
-const getSelfHostedAdvancedSearchEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
-  {
+const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(() => ({
+  hostProxy: {
     title: translate('web.mygo.hostProxyTitle', 'Host proxy'),
     description: translate(
       'auto.components.settings.AdvancedPane.networkDescription',
@@ -25,7 +27,7 @@ const getSelfHostedAdvancedSearchEntries = createLocalizedCatalog((): SettingsSe
       '网络'
     ]
   },
-  {
+  claudeProfiles: {
     title: translate('web.mygo.claudeProfilesTitle', 'Claude Code profiles'),
     description: translate(
       'web.mygo.claudeProfilesDescription',
@@ -43,7 +45,7 @@ const getSelfHostedAdvancedSearchEntries = createLocalizedCatalog((): SettingsSe
       '网关'
     ]
   },
-  {
+  desktopUpdates: {
     title: translate('web.mygo.updatesTitle', 'Desktop updates & recovery'),
     description: translate(
       'web.mygo.updatesDescription',
@@ -61,7 +63,7 @@ const getSelfHostedAdvancedSearchEntries = createLocalizedCatalog((): SettingsSe
       '快照'
     ]
   },
-  {
+  externalVoice: {
     title: translate('web.mygo.externalVoice', 'External voice input'),
     description: translate(
       'web.mygo.voiceHint',
@@ -80,7 +82,7 @@ const getSelfHostedAdvancedSearchEntries = createLocalizedCatalog((): SettingsSe
       '快捷键'
     ]
   },
-  {
+  externalTools: {
     title: translate('web.mygo.externalTools', 'External automation tools'),
     description: translate(
       'web.mygo.toolsHint',
@@ -97,7 +99,7 @@ const getSelfHostedAdvancedSearchEntries = createLocalizedCatalog((): SettingsSe
       '自动化'
     ]
   }
-])
+}))
 
 export const getAdvancedSearchEntry = createLocalizedCatalog(
   () =>
@@ -161,10 +163,20 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
 )
 
 export function getAdvancedPaneSearchEntries(
-  options: { includeDeleteAccount?: boolean; isWebClient?: boolean } = {}
+  options: { includeDeleteAccount?: boolean; isWebClient?: boolean; isMac?: boolean } = {}
 ): SettingsSearchEntry[] {
   if (selfHosted && (options.isWebClient ?? isWebClientLocation())) {
-    return [...getAdvancedNetworkSearchEntries(), ...getSelfHostedAdvancedSearchEntries()]
+    const entries = getSelfHostedAdvancedSearchEntriesByKey()
+    const mygo = hasMygo()
+    const mac = options.isMac ?? isMacUserAgent()
+    return [
+      ...getAdvancedNetworkSearchEntries(),
+      entries.hostProxy,
+      entries.claudeProfiles,
+      ...(mygo ? [entries.desktopUpdates] : []),
+      ...(mygo && mac ? [entries.externalVoice] : []),
+      entries.externalTools
+    ]
   }
   return [
     ...getAdvancedNetworkSearchEntries(),

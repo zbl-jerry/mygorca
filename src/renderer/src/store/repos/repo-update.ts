@@ -13,6 +13,7 @@ import {
   normalizeCustomWorktreeVisibilitySources,
   normalizeWorktreeVisibilitySourcePreferences
 } from '../../../../shared/worktree/visibility/visibility-sources'
+import { cleanupWriteAccepted, mergeCleanupFallback } from './repo-cleanup-update'
 import type { RepoSlice, RepoUpdate } from './repo-state'
 import { adoptFromEndpoint } from '../host-catalog/endpoint-catalog-adoption'
 import { getProjectSetupRuntimeTarget } from '../projects/project-host-routing'
@@ -161,6 +162,11 @@ export function createRepoUpdateActions(
                   )
                 ).repo
           if (
+            !cleanupWriteAccepted(projectId, sanitizedUpdates.workspaceCleanupPolicy, updatedRepo)
+          ) {
+            return false
+          }
+          if (
             sanitizedUpdates.projectGroupOrder !== undefined &&
             (!updatedRepo ||
               (updatedRepo.projectGroupOrder ?? null) !== sanitizedUpdates.projectGroupOrder)
@@ -263,12 +269,7 @@ export function createRepoUpdateActions(
               } else if (ghAccount !== undefined) {
                 mergedRepo = { ...mergedRepo, ghAccount }
               }
-              if (workspaceCleanupPolicy === null) {
-                const { workspaceCleanupPolicy: _policy, ...repoWithoutCleanupPolicy } = mergedRepo
-                mergedRepo = repoWithoutCleanupPolicy
-              } else if (workspaceCleanupPolicy !== undefined) {
-                mergedRepo = { ...mergedRepo, workspaceCleanupPolicy }
-              }
+              mergedRepo = mergeCleanupFallback(mergedRepo, workspaceCleanupPolicy)
               if (browserProfileId === null) {
                 const { browserProfileId: _browserProfileId, ...repoWithoutBrowserProfile } =
                   mergedRepo

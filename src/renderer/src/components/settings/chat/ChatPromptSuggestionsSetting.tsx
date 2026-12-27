@@ -23,7 +23,10 @@ import { useTranslate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { SettingsRow, SettingsSwitchRow } from '../form-controls/SettingsFormControls'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  isMygoRelaySettingsTarget,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,
@@ -86,6 +89,7 @@ export function ChatPromptSuggestionsSetting({
   const updateSettingsOrThrow = appStoreActions.updateSettingsOrThrow
   const masterEnabled = nativeChatShowsPromptSuggestions(settings)
 
+  const mygoRelay = isMygoRelaySettingsTarget(hostScope.target)
   const isRemoteHost = hostScope.target.kind === 'environment'
   const updateFailedMessage = getHostSettingUpdateFailedMessage(hostLabel, t)
 
@@ -212,6 +216,7 @@ export function ChatPromptSuggestionsSetting({
             disabled={
               fallback.setting.state !== 'ready' ||
               fallback.readOnly ||
+              mygoRelay ||
               !hostScope.available ||
               (hostScope.target.kind === 'local' &&
                 settings.nativeChatPromptSuggestionsFallback === undefined)
@@ -260,7 +265,10 @@ export function ChatPromptSuggestionsSetting({
                 <Select
                   value={predictorSelectValue}
                   disabled={
-                    predictorSetting.state !== 'ready' || predictorReadOnly || !hostScope.available
+                    predictorSetting.state !== 'ready' ||
+                    predictorReadOnly ||
+                    mygoRelay ||
+                    !hostScope.available
                   }
                   onValueChange={handlePredictorChange}
                 >

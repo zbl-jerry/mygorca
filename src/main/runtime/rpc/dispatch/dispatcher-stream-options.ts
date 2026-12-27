@@ -9,6 +9,7 @@ export type RpcDispatchStreamingOptions = Pick<
   RpcContext,
   | 'authenticatedCallerFingerprint'
   | 'connectionId'
+  | 'isVerifiedMygoCaller'
   | 'windowKey'
   | 'signal'
   | 'clientId'
@@ -45,6 +46,20 @@ export type RpcDispatchStreamingOptions = Pick<
   onHandlerError?: (error: unknown) => void
 }
 
+export type PairedDeviceContext = Pick<
+  RpcDispatchStreamingOptions,
+  | 'updateClientCapabilities'
+  | 'isVerifiedMygoCaller'
+  | 'deviceSelf'
+  | 'renewPhonePass'
+  | 'mobileRelayHosts'
+  | 'peerDesktops'
+  | 'delegatedMobileDevices'
+  | 'delegatedPhoneServerOffers'
+  | 'pairedDesktopMobileOffers'
+  | 'pairingDirectEndpoints'
+>
+
 export function rpcContextFromTransport(
   runtime: OrcaRuntimeService,
   request: RpcRequest,
@@ -57,6 +72,7 @@ export function rpcContextFromTransport(
     signal: options?.signal,
     requestId: request.id,
     connectionId: options?.connectionId,
+    isVerifiedMygoCaller: options?.isVerifiedMygoCaller,
     windowKey: options?.windowKey,
     // Session tabs always need this fence. COMPAT(terminal request-addressed unsubscribe): terminal only for phones without `requestId`.
     // Capture before middleware yields to a replacement subscribe on the same connection.

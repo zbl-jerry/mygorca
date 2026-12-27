@@ -15,7 +15,7 @@ import { getStatsPaneSearchEntries } from '@/components/stats/stats-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
 import { BarChart3, Bell, Keyboard, MessageSquare, Palette, TextCursorInput } from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
@@ -25,6 +25,7 @@ export function buildInterfaceSettingsSections(
     isMac,
     isWindows,
     isWebClient,
+    mygoRelay,
     hostQueuesMessages,
     typedChatPermissions,
     managedBrowserCreationEnabled,
@@ -40,7 +41,8 @@ export function buildInterfaceSettingsSections(
   t: Translate = translate
 ): SettingsNavSection[] {
   const showDesktopOnlySettings = !isWebClient
-  const hasNativeDesktopBridge = showDesktopOnlySettings || hasMygo()
+  const hasNativeDesktopBridge = hasLocalDesktopHostCapabilities(isWebClient)
+  const showChatHostSettings = hasNativeDesktopBridge && !mygoRelay
   return [
     {
       id: 'appearance',
@@ -70,14 +72,14 @@ export function buildInterfaceSettingsSections(
       description: t('settings.chat.description', 'Choose how chats look and behave.'),
       icon: MessageSquare,
       searchEntries: [
-        ...(showDesktopOnlySettings ? getChatLaunchSearchEntries(t) : []),
+        ...(showChatHostSettings ? getChatLaunchSearchEntries(t) : []),
         getChatPermissionSearchEntry(typedChatPermissions),
         ...getChatAppearanceSearchEntries(t),
         ...getChatTurnActivitySearchEntries(t),
         ...getChatBehaviorSearchEntries(t).filter(
           (entry) => hostQueuesMessages || entry.targetSectionId !== 'chat-queue-follow-ups'
         ),
-        ...(showDesktopOnlySettings
+        ...(showChatHostSettings
           ? [getChatNamingSearchEntry(), getChatInlineVisualsSearchEntry()]
           : [])
       ],

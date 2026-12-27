@@ -29,6 +29,7 @@ export function useWorkspaceCleanupRulePreviews(args: {
   scopeKey: string
   rules: WorkspaceCleanupRules | null
   busy: boolean
+  readLatest: () => Promise<WorkspaceCleanupRules | null>
   runPreview: (hypotheticalRules: WorkspaceCleanupRules) => Promise<WorkspaceCleanupPreview>
   onUnsupported?: () => void
 }): WorkspaceCleanupRulePreviewController {
@@ -67,26 +68,39 @@ export function useWorkspaceCleanupRulePreviews(args: {
       }
     }
     patch({ state: 'loading' })
-    void Promise.all([
-      runPreview(setWorkspaceCleanupRuleEnabled(rules, key, true)),
-      runPreview(rules)
-    ]).then(
-      ([next, baseline]) => {
-        const rows = newRemovals(next, baseline)
-        patch({
-          state: 'ready',
-          matches: { rows, sizeBytes: rows.reduce((sum, r) => sum + (r.sizeBytes ?? 0), 0) },
-          version: seq
-        })
-      },
-      (error: unknown) => {
-        const unsupported = Boolean(onUnsupported && isRepoOverrideUnsupportedError(error))
-        if (unsupported && live()) {
-          onUnsupported?.()
+    void args
+      .readLatest()
+      .then((latest) => {
+        if (!live() || !latest || latest[key].enabled) {
+          patch({ state: 'error' })
+          return null
         }
-        patch(unsupported ? undefined : { state: 'error' })
-      }
-    )
+        return Promise.all([
+          runPreview(setWorkspaceCleanupRuleEnabled(latest, key, true)),
+          runPreview(latest)
+        ])
+      })
+      .then(
+        (pair) => {
+          if (!pair) {
+            return
+          }
+          const [next, baseline] = pair
+          const rows = newRemovals(next, baseline)
+          patch({
+            state: 'ready',
+            matches: { rows, sizeBytes: rows.reduce((sum, r) => sum + (r.sizeBytes ?? 0), 0) },
+            version: seq
+          })
+        },
+        (error: unknown) => {
+          const unsupported = Boolean(onUnsupported && isRepoOverrideUnsupportedError(error))
+          if (unsupported && live()) {
+            onUnsupported?.()
+          }
+          patch(unsupported ? undefined : { state: 'error' })
+        }
+      )
   }
 
   return { entries: state.contextKey === contextKey ? state.entries : {}, onPreview }

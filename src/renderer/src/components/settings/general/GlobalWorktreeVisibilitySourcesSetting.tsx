@@ -3,7 +3,10 @@ import type {
   CustomWorktreeVisibilitySource,
   WorktreeVisibilityDefaults
 } from '../../../../../shared/repository/repo-types'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  isMygoRelaySettingsTarget,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import { SettingsHostScopeUnavailableNotice } from '../host-scope/SettingsHostScopePicker'
 import { useWorktreeVisibilityDefaults } from './use-worktree-visibility-defaults'
 
@@ -31,6 +34,7 @@ const DEFAULT_WORKTREE_VISIBILITY_DEFAULTS: WorktreeVisibilityDefaults = { exter
 
 export function GlobalWorktreeVisibilitySourcesSetting({ hostScope }: Props): React.JSX.Element {
   const t = useTranslate()
+  const relayReadOnly = isMygoRelaySettingsTarget(hostScope.target)
   const visibility = useWorktreeVisibilityDefaults(hostScope)
   const save = appStoreActions.saveWorktreeVisibilityDefaults
   const defaultsSupported = Boolean(visibility.defaults)
@@ -50,7 +54,7 @@ export function GlobalWorktreeVisibilitySourcesSetting({ hostScope }: Props): Re
 
   const commit = useCallback(
     async (next: WorktreeVisibilityDefaults): Promise<boolean> => {
-      if (pendingRef.current) {
+      if (pendingRef.current || relayReadOnly) {
         return false
       }
       pendingRef.current = true
@@ -72,7 +76,7 @@ export function GlobalWorktreeVisibilitySourcesSetting({ hostScope }: Props): Re
         setPending(false)
       }
     },
-    [hostScope.target, save]
+    [hostScope.target, relayReadOnly, save]
   )
 
   const handleToggle = useCallback(
@@ -163,7 +167,7 @@ export function GlobalWorktreeVisibilitySourcesSetting({ hostScope }: Props): Re
         visibilityDefaults={defaults}
         customSources={customSources}
         removableSourceIds={removableSourceIds}
-        disabled={pending || !defaultsSupported}
+        disabled={pending || !defaultsSupported || relayReadOnly}
         sourceDefaultsDisabled={!sourceDefaultsSupported}
         onAdd={handleAdd}
         onRemove={handleRemove}

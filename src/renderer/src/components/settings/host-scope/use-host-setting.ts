@@ -15,6 +15,7 @@ import { isConnectedRuntimeHostState } from '../../../../../shared/remote-runtim
 import { getLocalExecutionHostLabel } from '../../../../../shared/execution-host/execution-host'
 import { errorMessage } from '../../../../../shared/errors/error-message'
 import { HOST_SETTINGS_TIMEOUT_MS, readHostSettings, type HostSettings } from './host-settings-read'
+import { isMygoRelaySettingsTarget } from './settings-host-scope'
 import type { HostNotificationSettings } from '../../../../../shared/notifications/notification-settings-types'
 import {
   hostAcceptsSettingWrite,
@@ -234,10 +235,13 @@ export function useHostSetting<K extends HostOwnedSettingKey>(args: {
   setting: HostSetting<HostOwnedSettings[K]>
   /** The host reports the value but would refuse a write (an older host). Rows that ignore this still show the value. */
   readOnly: boolean
+  /** MyGo Relay targets cannot accept settings-write RPCs. */
+  relayReadOnly: boolean
   update: (value: HostOwnedSettings[K]) => Promise<void>
 } {
   const { owner, settingKey, localSettings, updateLocalSettings, updateFailedMessage } = args
   const environmentId = owner.kind === 'environment' ? owner.environmentId : null
+  const relayReadOnly = isMygoRelaySettingsTarget(owner)
   const gone = args.available === false
   const read = useCallback(
     (settings: HostSettingsReply) => {
@@ -258,6 +262,7 @@ export function useHostSetting<K extends HostOwnedSettingKey>(args: {
     return {
       setting: { state: 'ready', value: resolveHostOwnedSetting(localSettings, settingKey) },
       readOnly: false,
+      relayReadOnly: false,
       update: async (value) => {
         try {
           await updateLocalSettings({ [settingKey]: value })
@@ -268,14 +273,23 @@ export function useHostSetting<K extends HostOwnedSettingKey>(args: {
     }
   }
   if (gone) {
-    return { setting: { state: 'error' }, readOnly: false, update: async () => {} }
+    return {
+      setting: { state: 'error' },
+      readOnly: false,
+      relayReadOnly,
+      update: async () => {}
+    }
   }
   const reported = remote.setting
   return {
     setting:
       reported.state === 'ready' ? { state: 'ready', value: reported.value.value } : reported,
     readOnly: reported.state === 'ready' && !reported.value.writable,
-    update: (value) => remote.update({ [settingKey]: value }, { value, writable: true })
+    relayReadOnly,
+    update: (value) =>
+      relayReadOnly
+        ? Promise.resolve()
+        : remote.update({ [settingKey]: value }, { value, writable: true })
   }
 }
 

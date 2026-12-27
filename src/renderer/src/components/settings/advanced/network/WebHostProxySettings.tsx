@@ -6,13 +6,18 @@ import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
 
+type ProxyErrorCode = 'request' | 'enterManualUrl'
+
 export function WebHostProxySettings({ environmentId }: { environmentId: string | null }) {
   const t = useTranslate()
   const [local, setLocal] = useState(false)
-  const [host, setHost] = useState('')
+  const [hostDisplay, setHostDisplay] = useState<
+    { kind: 'local' } | { kind: 'remote'; name: string } | null
+  >(null)
   const [status, setStatus] = useState('')
+  const [statusError, setStatusError] = useState(false)
   const [result, setResult] = useState('')
-  const [error, setError] = useState('')
+  const [errorCode, setErrorCode] = useState<ProxyErrorCode | null>(null)
   const [busy, setBusy] = useState(false)
   const [target, setTarget] = useState('')
   const address = useRef<HTMLInputElement>(null)
@@ -41,7 +46,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
         setBusy(false)
         setLocal(false)
         setResult('')
-        setError('')
+        setErrorCode(null)
         setTarget('')
       }
       const response = await window.api.runtime.call({
@@ -52,23 +57,20 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
         throw new Error('Unavailable')
       }
       if (current === revision.current) {
-        setHost(native ? t('web.mygo.thisMac', 'This Mac') : selected.name)
+        setHostDisplay(native ? { kind: 'local' } : { kind: 'remote', name: selected.name })
         setLocal(native)
+        setStatusError(false)
         setStatus(response.result)
       }
     } catch {
       if (current === revision.current) {
         setLocal(false)
-        setHost('')
-        setStatus(
-          t(
-            'web.mygo.proxy.readError',
-            'Error: Cannot read proxy status. Check the host connection and version.'
-          )
-        )
+        setHostDisplay(null)
+        setStatusError(true)
+        setStatus('')
       }
     }
-  }, [environmentId, t])
+  }, [environmentId])
   useEffect(() => {
     void refresh()
     window.addEventListener('online', refresh)
@@ -92,7 +94,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
       return
     }
     setBusy(true)
-    setError('')
+    setErrorCode(null)
     setResult('')
     try {
       const reply = await invokeMygo<string>(op, arg)
@@ -110,12 +112,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
       if (current !== nativeTarget.current) {
         return
       }
-      setError(
-        t(
-          'web.mygo.proxy.requestError',
-          'Request cancelled or rejected. Check the address, host secret storage and native confirmation.'
-        )
-      )
+      setErrorCode('request')
     } finally {
       if (current === nativeTarget.current) {
         setBusy(false)
@@ -123,19 +120,42 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
     }
   }
 
+  const hostLabel =
+    hostDisplay?.kind === 'local'
+      ? t('web.mygo.thisMac', 'This Mac')
+      : hostDisplay?.kind === 'remote'
+        ? hostDisplay.name
+        : ''
+  const statusText = statusError
+    ? t(
+        'web.mygo.proxy.readError',
+        'Error: Cannot read proxy status. Check the host connection and version.'
+      )
+    : status || t('web.mygo.proxy.reading', 'Reading proxy settings…')
+  const configError = /^Error:/m.test(status) || status === 'Invalid host proxy mode.'
+  const errorText =
+    errorCode === 'enterManualUrl'
+      ? t('web.mygo.proxy.enterManualUrl', 'Enter a manual proxy URL.')
+      : errorCode === 'request'
+        ? t(
+            'web.mygo.proxy.requestError',
+            'Request cancelled or rejected. Check the address, host secret storage and native confirmation.'
+          )
+        : ''
+
   return (
     <div className="space-y-3 text-settings-detail">
       <Label>
         {t('web.mygo.proxy.httpProxy', 'HTTP proxy')}
-        {host && ` · ${host}`}
+        {hostLabel && ` · ${hostLabel}`}
       </Label>
       <p
         role="status"
-        className={`whitespace-pre-wrap break-all font-mono text-xs ${status.includes('Error:') ? 'text-destructive' : 'text-muted-foreground'}`}
+        className={`whitespace-pre-wrap break-all font-mono text-xs ${statusError || configError ? 'text-destructive' : 'text-muted-foreground'}`}
       >
-        {status || t('web.mygo.proxy.reading', 'Reading proxy settings…')}
+        {statusText}
       </p>
-      {status && !local && (
+      {(status || statusError) && !local && (
         <p className="text-muted-foreground">
           {t('web.mygo.proxy.readOnly', 'Read only. Change this host’s proxy on its own desktop.')}
         </p>
@@ -208,7 +228,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
             disabled={busy}
             onClick={() => {
               if (!address.current?.value.trim()) {
-                setError(t('web.mygo.proxy.enterManualUrl', 'Enter a manual proxy URL.'))
+                setErrorCode('enterManualUrl')
                 return
               }
               const input = `${address.current.value.trim()}\n${bypass.current?.value ?? ''}`
@@ -254,9 +274,9 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
               {result}
             </p>
           )}
-          {error && (
+          {errorText && (
             <p role="alert" className="text-destructive">
-              {error}
+              {errorText}
             </p>
           )}
         </>

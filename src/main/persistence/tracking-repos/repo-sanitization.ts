@@ -1,3 +1,10 @@
+import { structuralValuesEqual } from '../../../shared/collections/structural-value-equality'
+import {
+  normalizeRepoWorkspaceCleanupPolicy,
+  normalizeWorkspaceCleanupRules,
+  type RepoWorkspaceCleanupPolicyUpdate,
+  type WorkspaceCleanupRules
+} from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import type { RepoProjectHostSetupMethod } from '../../../shared/project/project-types'
 import type { Repo } from '../../../shared/repository/repo-types'
 import { editorFormatterSchema } from '../../../shared/editor/formatting/editor-formatter'
@@ -67,6 +74,57 @@ export function sanitizeRepoProjectHostSetupMethod(
 
 export function sanitizeForkSyncMode(value: unknown): Repo['forkSyncMode'] | undefined {
   return value === 'ask' || value === 'safe-auto' || value === 'off' ? value : undefined
+}
+
+/** Compare both live inputs before mutating the row; only the policy belongs in the patch. */
+export function sanitizeRepoCleanupUpdate(
+  repo: Repo,
+  updates: { workspaceCleanupPolicy?: RepoWorkspaceCleanupPolicyUpdate },
+  globalRules: WorkspaceCleanupRules | undefined
+): void {
+  if (!('workspaceCleanupPolicy' in updates)) {
+    return
+  }
+  let policy = updates.workspaceCleanupPolicy
+  if (policy?.mode === 'conditional') {
+    const livePolicy =
+      repo.workspaceCleanupPolicy == null
+        ? null
+        : (normalizeRepoWorkspaceCleanupPolicy(
+            repo.workspaceCleanupPolicy,
+            undefined,
+            globalRules
+          ) ?? null)
+    const expectedPolicy =
+      policy.expectedPolicy == null
+        ? null
+        : (normalizeRepoWorkspaceCleanupPolicy(policy.expectedPolicy, undefined, globalRules) ??
+          null)
+    if (
+      !structuralValuesEqual(livePolicy, expectedPolicy) ||
+      !structuralValuesEqual(
+        normalizeWorkspaceCleanupRules(globalRules),
+        policy.expectedGlobalRules
+      )
+    ) {
+      throw new Error('Workspace cleanup rules changed. Review the latest rules and try again.')
+    }
+    policy = policy.policy
+  }
+  if (policy == null) {
+    updates.workspaceCleanupPolicy = null
+    return
+  }
+  const normalized = normalizeRepoWorkspaceCleanupPolicy(
+    policy,
+    repo.workspaceCleanupPolicy,
+    globalRules
+  )
+  if (normalized === undefined) {
+    delete updates.workspaceCleanupPolicy
+  } else {
+    updates.workspaceCleanupPolicy = normalized
+  }
 }
 
 export function sanitizeRepoUpdatesForPersistence<

@@ -8,6 +8,7 @@ import { isNativeChatAgent } from '../../../../../shared/agent-launch/permission
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import type { AntigravityChatAuthConfig } from '../../../../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import { SourceControlActionRecipeRow } from '../source-control/SourceControlActionRecipeRow'
@@ -122,7 +123,9 @@ export function ChatNamingSetting({
     sourceControlAiOverride: remoteNaming.remoteSourceControlAi,
     ownerKey: draftOwnerKey,
     remoteHost: isRemoteHost,
-    writeSourceControlAiSettings: remoteNaming.writeRecipeSettings,
+    writeSourceControlAiSettings: autoName.relayReadOnly
+      ? async () => {}
+      : remoteNaming.writeRecipeSettings,
     onDirtyChange,
     onSaveError: (error) => {
       console.error('Failed to save chat name recipe', error)
@@ -182,6 +185,7 @@ export function ChatNamingSetting({
     return null
   }
   const showAntigravityRow =
+    !selfHosted &&
     (!isRemoteHost ||
       remoteNaming.state !== 'ready' ||
       (!recipe?.agentId && !recipe?.agentArgs?.trim())) &&
@@ -214,7 +218,8 @@ export function ChatNamingSetting({
             followsThisComputer ||
             !hostScope.available ||
             autoName.setting.state !== 'ready' ||
-            autoName.readOnly
+            autoName.readOnly ||
+            autoName.relayReadOnly
           }
           onChange={() => void autoName.update(!enabled)}
         />
@@ -242,12 +247,13 @@ export function ChatNamingSetting({
             followsThisComputer ||
             !hostScope.available ||
             antigravityNaming.setting.state !== 'ready' ||
-            antigravityNaming.readOnly
+            antigravityNaming.readOnly ||
+            antigravityNaming.relayReadOnly
           }
           onChange={() => void antigravityNaming.update(!antigravityEnabled)}
         />
       ) : null}
-      {enabled || dirty ? (
+      {!autoName.relayReadOnly && (enabled || dirty) ? (
         <SettingsGroupDisclosure forceOpen={dirty || isSaving}>
           <div className="space-y-3 pt-1 pb-2">
             {followsThisComputer ? (
@@ -287,7 +293,9 @@ export function ChatNamingSetting({
                   onTextModelChoiceChange={(_id, modelChoice, agentArgs, modelEdits) =>
                     updateDraft({ ...value, modelChoice, agentArgs, modelEdits })
                   }
-                  writeSourceControlAiSettings={remoteNaming.writeDiscoveredModels}
+                  writeSourceControlAiSettings={
+                    autoName.relayReadOnly ? async () => {} : remoteNaming.writeDiscoveredModels
+                  }
                   selectedAgent={recipe?.agentId ?? null}
                   defaultAgentLabel={defaultAgentLabel}
                   defaultAgentRunsPick={cliRecipe ? undefined : chatAgentRunsNamingPick}

@@ -1,3 +1,5 @@
+import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
+import { appStoreActions } from '@/store/actions'
 import { useTranslate } from '@/i18n/use-translate'
 import { AppearanceChatSection } from '../appearance/chat/AppearanceChatSection'
 import { ChatBehaviorSetting } from './ChatBehaviorSetting'
@@ -18,7 +20,10 @@ import { AgentDefaultSurfaceSection } from '../agents/surfaces/AgentDefaultSurfa
 import { ChatAgentLaunchSettings } from './ChatAgentLaunchSettings'
 import { getChatLaunchEntriesByKey } from './chat-launch-search'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  isMygoRelaySettingsTarget,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 
 export function ChatSettingsSection({
   settings,
@@ -66,6 +71,7 @@ export function ChatSettingsSection({
     >
       {isMounted ? (
         <>
+          {isMygoRelaySettingsTarget(hostScope.target) ? <RelaySettingsNotice /> : null}
           {showDesktopOnlySettings ? (
             <>
               <SearchableSetting
@@ -111,7 +117,7 @@ export function ChatSettingsSection({
           {showDesktopOnlySettings ? (
             <NativeChatInlineVisualsSetting
               settings={settings}
-              updateSettings={updateSettings}
+              updateSettings={appStoreActions.updateSettingsOrThrow}
               forceVisible={matchesSettingsSearch(query, [{ title }])}
             />
           ) : null}
@@ -125,7 +131,7 @@ export function ChatSettingsSection({
             <ChatNamingSetting
               key={chatPromptDiscardSignal}
               settings={settings}
-              updateSettings={updateSettings}
+              updateSettings={appStoreActions.updateSettingsOrThrow}
               writeSourceControlAiSettings={writeSourceControlAiSettings}
               hostScope={hostScope}
               onDirtyChange={onChatPromptDirtyChange}

@@ -20,6 +20,7 @@ import {
 import { reactPluginOptions } from './build-plugins/react-compiler.ts'
 import { createDarkBuildMarkerPlugin } from './build-plugins/dark-build-marker.ts'
 import { resolveBuildSourceCommit } from './scripts/build-identity/build-source-commit.mjs'
+import sourcePackage from '../package.json' with { type: 'json' }
 
 const { darkBuildDefines }: { darkBuildDefines: () => Record<string, string> } = createRequire(
   import.meta.url
@@ -57,6 +58,7 @@ export default defineConfig({
   ],
   define: {
     MYGORCA_SELF_HOSTED: JSON.stringify(process.env.ORCA_SELF_HOSTED === '1'),
+    MYGORCA_UPSTREAM_VERSION: JSON.stringify(sourcePackage.version),
     ORCA_BUILD_COMMIT: JSON.stringify(resolveBuildSourceCommit()),
     ...darkBuildDefines()
   },

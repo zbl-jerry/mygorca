@@ -14,6 +14,13 @@ import {
 } from '../../../../persistence/persistence-test-harness'
 import { SkillCloudService } from '../../../../skills/cloud/skill-cloud-package-service'
 import { OrcaRuntimeService } from '../../../orca-runtime'
+import {
+  bindMygoProfile,
+  mygoSocketVerifier,
+  revokeMygoBinding,
+  trackMygoSocket
+} from '../../../../orcad/mygo-device'
+import type { AuthenticatedMobileSocket } from '../../mobile/mobile-socket-transport'
 import { RpcDispatcher } from '../../dispatcher'
 import type { RpcDispatchStreamingOptions } from '../../dispatch/dispatcher-stream-options'
 import { CLIENT_UI_METHODS } from './client-ui'
@@ -39,6 +46,7 @@ afterEach(async () => {
 })
 
 const before = {
+  nativeChatInlineVisuals: true,
   codexTerminalServerIsolation: true,
   terminalScopeHistoryByWorktree: true,
   artifactSharingEnabled: false,
@@ -48,6 +56,7 @@ const before = {
   orchestrationCoordinatorApprovalsEnabled: false
 }
 const after = {
+  nativeChatInlineVisuals: false,
   codexTerminalServerIsolation: false,
   terminalScopeHistoryByWorktree: false,
   artifactSharingEnabled: true,
@@ -222,4 +231,111 @@ it('lets a person, but no agent or plugin, change which server receives the Gite
     result: { settings: { giteaApiBaseUrl: null } }
   })
   expect(store.getSettings().giteaApiBaseUrl).toBeNull()
+})
+
+it('lets only the verified local MyGo desktop device update desktop-only host settings over a browser socket', async () => {
+  const store = createSqliteTestStore(Store, { dataFile: join(directory, 'state.json') })
+  const runtime = new OrcaRuntimeService(store)
+  const rpcStub = {
+    getDeviceRegistry: () => ({
+      isReadable: () => true,
+      listDevices: () => []
+    }),
+    revokeRuntimeAccess: () => true
+  } as never
+  bindMygoProfile(directory, 'profile-1', rpcStub, 'offer-1')
+  const closeHandlers: (() => void)[] = []
+  const mygoSocket = {
+    connectionId: 'local',
+    transcriptHashB64: 'transcript',
+    transport: { transport: 'direct', sourceClass: 'loopback', hasUpgradeOrigin: true },
+    device: { deviceId: 'mygo-desktop-1' },
+    ws: {
+      readyState: 1,
+      close: vi.fn(),
+      once: (_event: string, fn: () => void) => closeHandlers.push(fn)
+    }
+  } as unknown as AuthenticatedMobileSocket
+  let revoked = false
+  const registryStub = {
+    resolveAuthenticatedPrincipal: () =>
+      revoked
+        ? null
+        : {
+            deviceId: 'mygo-desktop-1',
+            scope: 'runtime',
+            credentialKind: 'device-key',
+            forkedFrom: 'offer-1'
+          }
+  } as never
+  trackMygoSocket(mygoSocket, registryStub)
+  const relaySocket = {
+    ...mygoSocket,
+    connectionId: 'relay',
+    transport: { transport: 'relay' }
+  } as AuthenticatedMobileSocket
+  trackMygoSocket(relaySocket, registryStub)
+  const browser = (socket: AuthenticatedMobileSocket): RpcDispatchStreamingOptions => ({
+    callerScope: { ...paired, browser: true },
+    pairedDeviceId: socket.device.deviceId,
+    connectionId: socket.connectionId,
+    isVerifiedMygoCaller: mygoSocketVerifier(socket),
+    clientCapabilities: person
+  })
+  const local = browser(mygoSocket)
+
+  const dispatcher = new RpcDispatcher({ runtime, methods: CLIENT_UI_METHODS })
+  const dispatch = (options: RpcDispatchStreamingOptions, params: Record<string, unknown>) =>
+    dispatcher.dispatch(
+      { id: 'settings', authToken: 'test', method: 'settings.update', params },
+      options
+    )
+  const read = async (options: RpcDispatchStreamingOptions) => {
+    const reply = await dispatcher.dispatch(
+      { id: 'get', authToken: 'test', method: 'settings.get' },
+      options
+    )
+    expect(reply.ok).toBe(true)
+    return reply.ok ? reply.result : null
+  }
+  try {
+    const denied = async (options: RpcDispatchStreamingOptions) => {
+      expect(await read(options)).not.toHaveProperty('settings.chatNaming')
+      await expect(dispatch(options, { nestedWorkerMaxDepth: 8 })).resolves.toMatchObject({
+        ok: false,
+        error: { code: 'invalid_argument' }
+      })
+    }
+    expect(await read(local)).toHaveProperty('settings.chatNaming')
+    await denied({ ...local, pairedDeviceId: 'other-browser' })
+    await denied({ ...local, isVerifiedMygoCaller: undefined })
+    await denied(browser({ ...mygoSocket, connectionId: 'other-browser' }))
+    await denied(browser(relaySocket))
+    await denied({ ...browser(relaySocket), callerScope: paired })
+    await denied({ ...local, callerScope: paired, isVerifiedMygoCaller: undefined })
+    await denied({ ...local, clientCapabilities: [...person, CLI_AGENT_CALLER_CLIENT_CAPABILITY] })
+    await denied({ ...local, clientCapabilities: [] })
+    await expect(
+      dispatch(local, { nestedWorkerMaxDepth: 7, codexTerminalServerIsolation: false })
+    ).resolves.toMatchObject({
+      ok: true,
+      result: { settings: { nestedWorkerMaxDepth: 7, codexTerminalServerIsolation: false } }
+    })
+    revoked = true
+    await denied(local)
+    revoked = false
+    for (const close of closeHandlers.splice(0)) {
+      close()
+    }
+    await denied(local)
+    expect(store.getSettings()).toMatchObject({
+      nestedWorkerMaxDepth: 7,
+      codexTerminalServerIsolation: false
+    })
+  } finally {
+    for (const close of closeHandlers) {
+      close()
+    }
+    revokeMygoBinding('profile-1', rpcStub)
+  }
 })

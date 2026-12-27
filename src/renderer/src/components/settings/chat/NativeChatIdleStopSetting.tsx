@@ -10,7 +10,10 @@ import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translat
 import { formatMinutesDuration } from '@/i18n/ui-intl-formatters'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  isMygoRelaySettingsTarget,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,
@@ -72,7 +75,9 @@ export function NativeChatIdleStopSetting({
       control={
         <Select
           value={minutes === null ? '' : String(minutes)}
-          disabled={minutes === null || !hostScope.available}
+          disabled={
+            minutes === null || !hostScope.available || isMygoRelaySettingsTarget(hostScope.target)
+          }
           onValueChange={(value) => void update(Number(value))}
         >
           <SelectTrigger size="sm" className="min-w-32" aria-labelledby={labelId}>

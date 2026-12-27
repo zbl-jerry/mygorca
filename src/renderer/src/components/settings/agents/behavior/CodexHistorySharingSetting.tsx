@@ -1,5 +1,8 @@
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
-import type { SettingsHostScope } from '../../host-scope/settings-host-scope'
+import {
+  isMygoRelaySettingsTarget,
+  type SettingsHostScope
+} from '../../host-scope/settings-host-scope'
 import { SettingsSwitchRow } from '../../form-controls/SettingsFormControls'
 import {
   getCodexHistorySharingDescription,
@@ -40,7 +43,11 @@ export function CodexHistorySharingSetting({
           : getCodexHistorySharingDescription(t)
       }
       checked={enabled}
-      disabled={setting.state !== 'ready' || !hostScope.available}
+      disabled={
+        setting.state !== 'ready' ||
+        !hostScope.available ||
+        isMygoRelaySettingsTarget(hostScope.target)
+      }
       onChange={() => void update(!enabled)}
     />
   )

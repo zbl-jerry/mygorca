@@ -11,7 +11,12 @@ import {
   isPerfNoticeOff,
   withPerfNoticeOff
 } from '../../../../../shared/perf-notices/perf-notice-settings'
+import {
+  applyPRBotAuthorOverride,
+  normalizePRBotAuthorOverrides
+} from '../../../../../shared/source-control/review-comments/pr-bot-author-overrides'
 import { mergeSettings, stripRetiredWebChatSettings } from './web-preference-normalization'
+import { takeMygoHostUpdates } from './web-mygo-host-settings'
 import { reconcileWebTerminalConfigImportPreview } from './web-terminal-import-preview'
 
 async function previewWebTerminalConfigImport(
@@ -46,9 +51,9 @@ async function previewWebTerminalConfigImport(
 import {
   getRuntimeBackedStoredSettings,
   getStoredSettings,
+  settleRuntimeSettings,
   settingsForActiveVisibilityOwner,
   syncRuntimeBackedSettings,
-  updateRuntimePRBotAuthorOverride,
   writeStoredSettings,
   type WebSettingsApi
 } from './web-preferences-store'
@@ -155,6 +160,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         const stored = getStoredSettings()
         Object.assign(sanitizedUpdates, legacyMatchTerminalSidebarWrite(stored, sanitizedUpdates))
         const localUpdates = { ...sanitizedUpdates }
+        const mygoHostUpdates = takeMygoHostUpdates(localUpdates, stored, !!runtimeEnvironment)
         delete localUpdates.nativeChatAutoContinueAfterUsageLimit
         if (runtimeEnvironment) {
           delete localUpdates.worktreeVisibilityDefaults
@@ -166,7 +172,9 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         })
         writeStoredSettings(next)
         syncMygoWindowMaterial(next)
-        return settingsForActiveVisibilityOwner(await syncRuntimeBackedSettings(sanitizedUpdates))
+        return settingsForActiveVisibilityOwner(
+          await syncRuntimeBackedSettings(sanitizedUpdates, mygoHostUpdates)
+        )
       },
       setActiveRuntimeEnvironmentPreference: async ({ environmentId }) => {
         const requestedEnvironmentId = environmentId?.trim() || null
@@ -179,7 +187,28 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         writeStoredSettings(next, activeRuntimeEnvironmentId)
         return settingsForActiveVisibilityOwner(next)
       },
-      updatePRBotAuthorOverride: (args) => updateRuntimePRBotAuthorOverride(args),
+      updatePRBotAuthorOverride: async (args) => {
+        if (requireActiveEnvironmentOrNull()) {
+          // Why: don't report a successful mark the authoritative runtime failed to persist and will later overwrite.
+          const result = await callRuntimeResult<{ settings: Partial<GlobalSettings> }>(
+            'settings.updatePRBotAuthorOverride',
+            args,
+            15_000
+          )
+          return settleRuntimeSettings({
+            prBotAuthorOverrides: normalizePRBotAuthorOverrides(
+              result.settings.prBotAuthorOverrides
+            )
+          })
+        }
+        return settleRuntimeSettings({
+          prBotAuthorOverrides: applyPRBotAuthorOverride(
+            getStoredSettings().prBotAuthorOverrides,
+            args.author,
+            args.isBot
+          )
+        })
+      },
       getAgentHookRows: async (agents) => {
         if (!requireActiveEnvironmentOrNull()) {
           return []

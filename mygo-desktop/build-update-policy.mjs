@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
 import { execFileSync } from 'node:child_process'
+import sourcePackage from '../package.json' with { type: 'json' }
 
 // MyGo downloads delta bases in the CLI, outside the application's HTTP client.
 export function restrictUpdateDownloads(source, origin) {
@@ -61,7 +62,7 @@ export function buildPolicy(mode, defaultVersion, env) {
   if (!/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(version)) {
     throw new Error('Expected three or four numeric version components')
   }
-  const upstreamTag = env.MYGORCA_UPSTREAM_TAG || (signed ? '' : 'local')
+  const upstreamTag = env.MYGORCA_UPSTREAM_TAG || (signed ? '' : `v${sourcePackage.version}`)
   if (!/^[a-zA-Z0-9._-]+$/.test(upstreamTag)) {
     throw new Error('Invalid upstream tag')
   }

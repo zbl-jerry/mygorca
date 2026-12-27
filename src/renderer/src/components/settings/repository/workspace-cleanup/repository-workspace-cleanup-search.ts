@@ -6,7 +6,7 @@ import {
 } from '../../../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { SettingsSearchEntry } from '../../search/settings-search'
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { canManageWorkspaceCleanup } from '../../workspace-cleanup/workspace-cleanup-target'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { searchKeywords } from '../../search/settings-search-keywords'
@@ -18,11 +18,13 @@ export function resolveRepoWorkspaceCleanupOwner(
     getRepoSshConnectionId(repo) === null
       ? parseRoutableExecutionHostId(getRepoExecutionHostId(repo))
       : null
-  return !parsed || parsed.kind === 'ssh'
-    ? null
-    : parsed.kind === 'runtime'
-      ? { kind: 'environment', environmentId: parsed.environmentId }
-      : { kind: 'local' }
+  const owner: RuntimeClientTarget | null =
+    !parsed || parsed.kind === 'ssh'
+      ? null
+      : parsed.kind === 'runtime'
+        ? { kind: 'environment', environmentId: parsed.environmentId }
+        : { kind: 'local' }
+  return owner && canManageWorkspaceCleanup(owner) ? owner : null
 }
 
 export function getRepositoryWorkspaceCleanupSearchEntry(
@@ -51,7 +53,7 @@ export function getRepositoryWorkspaceCleanupSearchEntries(
   repo: Repo,
   t: Translate = translate
 ): SettingsSearchEntry[] {
-  return !isWebClientLocation() && resolveRepoWorkspaceCleanupOwner(repo)
+  return resolveRepoWorkspaceCleanupOwner(repo)
     ? [getRepositoryWorkspaceCleanupSearchEntry(repo, t)]
     : []
 }

@@ -41,6 +41,17 @@ export type RepoWorkspaceCleanupPolicy =
   | { mode: 'off' }
   | { mode: 'custom'; rules: WorkspaceCleanupRules }
 
+/** The conditional form is a write only; never store the expected values on the repo. */
+export type RepoWorkspaceCleanupPolicyUpdate =
+  | RepoWorkspaceCleanupPolicy
+  | null
+  | {
+      mode: 'conditional'
+      expectedPolicy: RepoWorkspaceCleanupPolicy | null
+      expectedGlobalRules: WorkspaceCleanupRules
+      policy: RepoWorkspaceCleanupPolicy | null
+    }
+
 /** Hypothetical per-project policy for read-only preview; `null` previews inheriting global rules. */
 export type WorkspaceCleanupRepoOverride = {
   repoId: string

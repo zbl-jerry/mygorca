@@ -47,7 +47,7 @@ export function KeepLocalMainUpToDateSetting({
   const t = useTranslate()
   const title = getKeepLocalMainUpToDateTitle(t)
   const hostLabel = useSettingsHostLabel(hostScope.target)
-  const { setting, update } = useHostSetting({
+  const { setting, relayReadOnly, update } = useHostSetting({
     owner: hostScope.target,
     settingKey: 'refreshLocalBaseRefOnWorktreeCreate',
     localSettings: settings,
@@ -86,7 +86,7 @@ export function KeepLocalMainUpToDateSetting({
       <Switch
         aria-label={title}
         checked={setting.state === 'ready' && setting.value}
-        disabled={setting.state !== 'ready' || !hostScope.available}
+        disabled={setting.state !== 'ready' || relayReadOnly || !hostScope.available}
         onCheckedChange={(checked) => void update(checked)}
       />
     </SearchableSetting>

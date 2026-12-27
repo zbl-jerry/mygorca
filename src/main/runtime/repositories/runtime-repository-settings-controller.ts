@@ -1,3 +1,4 @@
+import type { RepoWorkspaceCleanupPolicyUpdate } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { isRepoHidden } from '../../../shared/project/catalog/hidden-projects'
 import type { Repo } from '../../../shared/repository/repo-types'
@@ -58,7 +59,7 @@ type RepositoryUpdates = Partial<
 > & {
   projectGroupOrder?: number | null
   sourceControlAi?: Repo['sourceControlAi'] | null
-  workspaceCleanupPolicy?: Repo['workspaceCleanupPolicy'] | null
+  workspaceCleanupPolicy?: RepoWorkspaceCleanupPolicyUpdate
   externalWorktreeDiscoverySuppressedAt?: Repo['externalWorktreeDiscoverySuppressedAt'] | null
   hiddenAt?: Repo['hiddenAt'] | null
   /** Only `null` clears; `omitUndefined` drops a stripped (undefined) field so it never unbinds. */

@@ -4,6 +4,8 @@ import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import type { HostNotificationSettings } from '../../../../../shared/notifications/notification-settings-types'
 import { Button } from '../../ui/button'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
+import { isMygoRelaySettingsTarget } from '../host-scope/settings-host-scope'
 import { useServerSettingValue, type HostSettingsReply } from '../host-scope/use-host-setting'
 import { NotificationSettingToggle } from './NotificationSettingToggle'
 
@@ -45,14 +47,20 @@ export function ServerNotificationsPane({
       { host }
     )
   })
+  const relayReadOnly = isMygoRelaySettingsTarget({ kind: 'environment', environmentId })
   const values = setting.state === 'ready' ? setting.value : null
   const toggle = (key: keyof HostNotificationSettings): void => {
-    if (values) {
+    if (values && !relayReadOnly) {
       void update({ hostNotifications: { [key]: !values[key] } })
     }
   }
   return (
     <SettingsGroup>
+      {relayReadOnly ? (
+        <div data-settings-row="" className="py-2">
+          <RelaySettingsNotice />
+        </div>
+      ) : null}
       {setting.state === 'error' && (
         <div
           role="alert"
@@ -86,7 +94,7 @@ export function ServerNotificationsPane({
               )
         }
         checked={values?.enabled ?? false}
-        disabled={!values}
+        disabled={!values || relayReadOnly}
         onToggle={() => toggle('enabled')}
       />
       <NotificationSettingToggle
@@ -97,7 +105,7 @@ export function ServerNotificationsPane({
           'A coding agent finishes and becomes idle.'
         )}
         checked={values?.agentTaskComplete ?? false}
-        disabled={!values?.enabled}
+        disabled={!values?.enabled || relayReadOnly}
         onToggle={() => toggle('agentTaskComplete')}
       />
       <NotificationSettingToggle
@@ -108,7 +116,7 @@ export function ServerNotificationsPane({
           'A coding agent asks for permission or has a question.'
         )}
         checked={values?.agentNeedsInput ?? false}
-        disabled={!values?.enabled}
+        disabled={!values?.enabled || relayReadOnly}
         onToggle={() => toggle('agentNeedsInput')}
       />
       <NotificationSettingToggle
@@ -119,7 +127,7 @@ export function ServerNotificationsPane({
           'A background terminal emits a bell character.'
         )}
         checked={values?.terminalBell ?? false}
-        disabled={!values?.enabled}
+        disabled={!values?.enabled || relayReadOnly}
         onToggle={() => toggle('terminalBell')}
       />
     </SettingsGroup>

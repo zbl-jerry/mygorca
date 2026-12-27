@@ -1,3 +1,4 @@
+import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
 import type { BundledSkillPlan } from '../../../../../shared/skills/bundled/bundled-skill-plan'
 import { useCallback, useState } from 'react'
 import { OrchestrationSkillPromptDialog } from './OrchestrationSkillPromptDialog'
@@ -22,9 +23,12 @@ import { OrchestrationSkillAgentCoverage } from './OrchestrationSkillAgentCovera
 import { SkillUsageExamplesSection } from '../../skills/examples/SkillUsageExamplesSection'
 import { useTranslate } from '@/i18n/use-translate'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
 import { OrchestrationHostWorkerSettings } from './OrchestrationHostWorkerSettings'
-import type { SettingsHostScope } from '../host-scope/settings-host-scope'
+import {
+  isMygoRelaySettingsTarget,
+  type SettingsHostScope
+} from '../host-scope/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 const EXAMPLE_ICONS = {
@@ -53,7 +57,8 @@ export function OrchestrationPane({
   const t = useTranslate()
   const [skillPromptOpen, setSkillPromptOpen] = useState(false)
   const searchQuery = useAppStoreKey('settingsSearchQuery')
-  const showLocalRuntimeSettings = !isPairedWebClientWindow()
+  const mygoRelay = isMygoRelaySettingsTarget(hostScope.target)
+  const showLocalRuntimeSettings = hasLocalDesktopHostCapabilities() && !mygoRelay
   const searchEntries = getOrchestrationPaneSearchEntries({
     includeLocalRuntimeSettings: showLocalRuntimeSettings
   })
@@ -149,6 +154,7 @@ export function OrchestrationPane({
             }
           />
         </div>
+        {mygoRelay ? <RelaySettingsNotice /> : null}
         {showLocalRuntimeSettings ? (
           <OrchestrationHostWorkerSettings
             hostScope={hostScope}
