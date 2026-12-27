@@ -264,7 +264,7 @@ export async function holdUpdateSnapshot(): Promise<void> {
     !isAbsolute(root) ||
     process.argv.length !== 5 ||
     process.stdin.isTTY ||
-    ![from, to].every((v) => /^\d+\.\d+\.\d+\.\d+$/.test(v))
+    ![from, to].every((v) => /^\d+\.\d+\.\d+(?:\.\d+)?$/.test(v))
   ) {
     throw refused()
   }
