@@ -21,6 +21,7 @@ import { build } from 'esbuild'
 import {
   buildOrcadCli,
   ORCAD_BUNDLE_PLUGINS,
+  ORCAD_ENTRY_POINT,
   shippedOrcadChildEntries,
   ORCAD_COMMONJS_MODULE_OPTIONS,
   ORCAD_EXTERNAL_MODULES,
@@ -28,6 +29,7 @@ import {
   ORCAD_SERVER_BUILD_TARGET,
   orcadChildOutputFilename
 } from './orcad-entry-build.mjs'
+import { assertOrcadBundleGraph } from './orcad-node-javascript.mjs'
 import {
   ORCAD_CLI_ENTRY_FILENAME,
   ORCAD_CLI_PACKAGE_FILENAME,
@@ -218,6 +220,22 @@ const bunArgs = [
   '--outfile',
   orcadBinPath
 ]
+// Fail fast before `bun build --compile` if `orcad` (including lazy RPC groups) imports Electron or node:sqlite.
+const mainGraphCheck = await build({
+  entryPoints: [join(ROOT, ORCAD_ENTRY_POINT)],
+  bundle: true,
+  write: false,
+  platform: 'node',
+  target: ORCAD_SERVER_BUILD_TARGET,
+  format: 'esm',
+  external: ORCAD_EXTERNAL_MODULES,
+  plugins: ORCAD_BUNDLE_PLUGINS,
+  metafile: true,
+  define: ORCAD_PRODUCTION_DEFINES,
+  logLevel: 'error'
+})
+assertOrcadBundleGraph([mainGraphCheck.metafile])
+
 const compileResult = spawnSync(bunExecutable, bunArgs, { cwd: ROOT, stdio: 'inherit' })
 if (compileResult.status !== 0) {
   throw new Error(`bun build --compile failed with exit code ${compileResult.status ?? 'unknown'}`)
@@ -299,7 +317,7 @@ if (targetPlatform === 'darwin') {
 }
 
 // 3. Build child worker scripts flat beside `orcad` and the bundled `orca` CLI entry.
-await Promise.all([
+const childAndCliBuilds = await Promise.all([
   ...shippedOrcadChildEntries().map((entry) =>
     build({
       ...ORCAD_COMMONJS_MODULE_OPTIONS,
@@ -311,6 +329,7 @@ await Promise.all([
       outfile: join(outDir, orcadChildOutputFilename(entry)),
       external: ORCAD_EXTERNAL_MODULES,
       plugins: ORCAD_BUNDLE_PLUGINS,
+      metafile: true,
       minify: true,
       sourcemap: false,
       define: {
@@ -322,6 +341,7 @@ await Promise.all([
   ),
   buildOrcadCli(join(outDir, ORCAD_CLI_ENTRY_FILENAME))
 ])
+assertOrcadBundleGraph(childAndCliBuilds.map((result) => result.metafile))
 const { version: cliVersion } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
 const cliPackagePath = join(outDir, ORCAD_CLI_PACKAGE_FILENAME)
 mkdirSync(dirname(cliPackagePath), { recursive: true })

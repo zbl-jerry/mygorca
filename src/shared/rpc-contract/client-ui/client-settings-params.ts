@@ -199,3 +199,52 @@ export const WarpThemeImportPreviewParam = lazyZodSchema(() =>
     .strict()
     .default({ kind: 'auto' })
 )
+
+export const PetImportPathParam = lazyZodSchema(() =>
+  z
+    .object({
+      filePath: z.string().trim().min(1).max(4096)
+    })
+    .strict()
+)
+
+export const PetFileParam = lazyZodSchema(() =>
+  z
+    .object({
+      id: z.string().trim().min(1).max(128),
+      fileName: z.string().trim().min(1).max(512),
+      kind: z.enum(['image', 'bundle']).optional()
+    })
+    .strict()
+)
+
+export const AppIconImportParam = lazyZodSchema(() =>
+  z.object({ filePath: z.string().trim().min(1).max(4096) }).strict()
+)
+
+export const AgentHookRowsParam = lazyZodSchema(() =>
+  z.object({ agents: z.array(z.string().trim().min(1).max(64)).max(32) }).strict()
+)
+
+export const AgentHookEditParam = lazyZodSchema(() =>
+  z
+    .object({
+      agents: z.array(z.string().trim().min(1).max(64)).min(1).max(32),
+      enabled: z.boolean(),
+      origin: z.enum(['master', 'surface']).optional(),
+      retry: z.enum(['saved', 'unsaved']).optional()
+    })
+    .strict()
+)
+
+export const ExternalAutomationRequestParam = lazyZodSchema(() => z.record(z.string(), z.unknown()))
+
+export const AutomationSnapshotWorkspaceNameParam = lazyZodSchema(() =>
+  z
+    .object({
+      workspaceId: z.string().trim().min(1).max(512),
+      hostId: z.string().trim().min(1).max(256).optional(),
+      displayName: z.string().max(512)
+    })
+    .strict()
+)

@@ -93,6 +93,15 @@ export function createShellApi(): NonNullable<Partial<PreloadApi>['shell']> {
       hasMygo()
         ? invokeMygo<void>('open.url', url)
         : Promise.resolve(window.open(url, '_blank', 'noopener,noreferrer') as never),
+    openMailto: (url) => (hasMygo() ? invokeMygo<void>('open.url', url) : Promise.resolve()),
+    openForwardedUrl: async (request) => {
+      if (hasMygo()) {
+        await invokeMygo<void>('open.url', request.url)
+        return { opened: true, url: request.url, movedToIpv4: false }
+      }
+      return { opened: false }
+    },
+    confirmUncHostAccess: async () => 'cancel',
     openFilePath: (path, owner) =>
       hasMygo() ? local(path, owner).then(() => true) : Promise.resolve(false),
     openFileUri: (uri, owner) => {

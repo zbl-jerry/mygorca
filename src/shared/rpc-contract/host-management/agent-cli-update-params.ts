@@ -39,3 +39,7 @@ export const AgentCliConsentSetParams = lazyZodSchema(() =>
     expectedRevision: z.uuid()
   })
 )
+
+export const AgentCliAutoUpdateAnswerCardParams = lazyZodSchema(() =>
+  z.strictObject({ mode: z.enum(['auto', 'remind']) })
+)

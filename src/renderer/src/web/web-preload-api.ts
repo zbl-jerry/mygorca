@@ -56,6 +56,15 @@ import { createWebSettingsApi } from './preload-api/preferences/web-settings-api
 import { createShellApi } from './preload-api/browser/web-shell-api'
 import { createWebSpeechApi } from './preload-api/agents/web-speech-api'
 import { createWebStarNagApi } from './preload-api/app/web-star-nag-api'
+import { createWebPetApi } from './preload-api/app/web-pet-api'
+import { createWebAppIconApi } from './preload-api/app/web-app-icon-api'
+import { createWebAgentCliAutoUpdateApi } from './preload-api/app/web-agent-cli-auto-update-api'
+import { createWebAutomationsApi } from './preload-api/app/web-automations-api'
+import { createWebDocPreviewApi } from './preload-api/browser/web-doc-preview-api'
+import { createWebExportApi } from './preload-api/filesystem/web-export-api'
+import { createWebNotebookApi } from './preload-api/filesystem/web-notebook-api'
+import { createWebProjectGroupsApi } from './preload-api/workspaces/web-project-groups-api'
+import { noopUnsubscribe } from './preload-api/web-storage'
 import { createWebTelemetryApi } from './preload-api/diagnostics/web-telemetry-api'
 import { createPtyApi, createSshApi } from './preload-api/host-capabilities/web-terminal-api'
 import { createWebUiApi } from './preload-api/preferences/web-ui-api'
@@ -83,6 +92,19 @@ function createWebPreloadApi(): Omit<Partial<PreloadApi>, 'settings' | 'plugins'
   return {
     ...createWebAppApi(),
     ...createWebStarNagApi(),
+    pet: createWebPetApi(),
+    petWindow: {
+      isSupported: () => Promise.resolve(false),
+      present: () => Promise.resolve(),
+      onAction: () => noopUnsubscribe
+    },
+    appIcon: createWebAppIconApi(),
+    export: createWebExportApi(),
+    notebook: createWebNotebookApi(),
+    docPreview: createWebDocPreviewApi(),
+    agentCliAutoUpdate: createWebAgentCliAutoUpdateApi(),
+    projectGroups: createWebProjectGroupsApi(),
+    automations: createWebAutomationsApi(),
     ...createWebPlatformApi(),
     ...createWebWorkspacePortsApi(),
     linkPreview: createWebLinkPreviewApi(),

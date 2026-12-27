@@ -1,8 +1,14 @@
+import { access } from 'node:fs/promises'
 import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
-import { resolveMainBundleDir } from '../worker-threads/worker-thread-entry-path'
-import { app } from 'electron'
-import { join } from 'node:path'
-import type { ParsedWarpThemeResult, ParseWarpThemeOptions } from './parser'
+import {
+  currentWorkerEntryLayout,
+  resolveWorkerThreadEntryPath
+} from '../worker-threads/worker-thread-entry-path'
+import {
+  parseWarpThemeYaml,
+  type ParsedWarpThemeResult,
+  type ParseWarpThemeOptions
+} from './parser'
 
 export const WARP_THEME_PARSE_TIMEOUT_MS = 1_000
 
@@ -11,10 +17,10 @@ type ParseWarpThemeTimeoutOptions = {
 }
 
 function getParserWorkerPath(): string {
-  if (app.isPackaged) {
-    return join(process.resourcesPath, 'app.asar', 'out', 'main', 'warp-theme-parser-worker.js')
-  }
-  return join(resolveMainBundleDir(__dirname), 'warp-theme-parser-worker.js')
+  return resolveWorkerThreadEntryPath(
+    currentWorkerEntryLayout(__dirname),
+    'warp-theme-parser-worker.js'
+  )
 }
 
 function isParsedWarpThemeResult(value: unknown): value is ParsedWarpThemeResult {
@@ -25,14 +31,23 @@ function isParsedWarpThemeResult(value: unknown): value is ParsedWarpThemeResult
   return record.ok === true || record.ok === false
 }
 
-export function parseWarpThemeYamlWithTimeout(
+export async function parseWarpThemeYamlWithTimeout(
   content: string,
   fileLabel: string,
   options: ParseWarpThemeOptions = {},
   timeoutOptions: ParseWarpThemeTimeoutOptions = {}
 ): Promise<ParsedWarpThemeResult> {
+  const workerPath = getParserWorkerPath()
+  const hasWorker = await access(workerPath).then(
+    () => true,
+    () => false
+  )
+  // Headless orcad bundles omit the Electron worker script; parse in-process with its built-in budget.
+  if (!hasWorker) {
+    return parseWarpThemeYaml(content, fileLabel, options)
+  }
   return new Promise((resolve) => {
-    const worker = spawnWorkerThread(getParserWorkerPath(), {
+    const worker = spawnWorkerThread(workerPath, {
       name: 'orca-warp-theme-parser',
       workerData: { content, fileLabel, options }
     })

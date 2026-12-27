@@ -245,8 +245,22 @@ const SESSION_GROUPS = [
   ),
   group(['ui.', 'settings.'], async () => [
     ...(await import('./client-state/client-ui')).CLIENT_UI_METHODS,
-    ...(await import('./client-state/terminal-import-methods')).terminalImportMethods
-  ])
+    ...(await import('./client-state/terminal-import-methods')).terminalImportMethods,
+    ...(await import('./client-state/agent-hook-settings-methods')).AGENT_HOOK_SETTINGS_METHODS
+  ]),
+  group(['pet.'], async () => (await import('./client-state/pet-methods')).PET_METHODS),
+  group(
+    ['appIcon.'],
+    async () => (await import('./client-state/app-icon-methods')).APP_ICON_METHODS
+  ),
+  group(['notebook.'], async () => (await import('./notebook/notebook-methods')).NOTEBOOK_METHODS, {
+    streamingNames: ['notebook.subscribeFrames']
+  }),
+  group(
+    ['automations.'],
+    async () =>
+      (await import('./client-state/external-automation-methods')).EXTERNAL_AUTOMATION_METHODS
+  )
 ] as const satisfies readonly LazyRpcMethodGroup[]
 
 // Each list is its own declaration: one type of every method is too long to emit.

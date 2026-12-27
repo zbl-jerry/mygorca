@@ -144,6 +144,30 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         return settingsForActiveVisibilityOwner(next)
       },
       updatePRBotAuthorOverride: (args) => updateRuntimePRBotAuthorOverride(args),
+      getAgentHookRows: async (agents) => {
+        if (!requireActiveEnvironmentOrNull()) {
+          return []
+        }
+        try {
+          const result = await callRuntimeResult<{
+            rows?: Awaited<ReturnType<NonNullable<PreloadApi['settings']['getAgentHookRows']>>>
+          }>('settings.getAgentHookRows', { agents })
+          return Array.isArray(result?.rows) ? result.rows : []
+        } catch {
+          return []
+        }
+      },
+      setAgentHookEnabled: async (args) => {
+        if (!requireActiveEnvironmentOrNull()) {
+          return []
+        }
+        const result = await callRuntimeResult<{
+          failed?: Awaited<ReturnType<NonNullable<PreloadApi['settings']['setAgentHookEnabled']>>>
+        }>('settings.setAgentHookEnabled', args)
+        return Array.isArray(result?.failed) ? result.failed : []
+      },
+      onAgentHooksChanged: () => noopUnsubscribe,
+      onAgentHookNotice: () => noopUnsubscribe,
       listFonts: async () => {
         if (!requireActiveEnvironmentOrNull()) {
           return []

@@ -196,19 +196,18 @@ export class RpcDispatcher {
     isTransportSupported: (method: RpcMethod | RpcStreamingMethod) => method is M
   ) {
     const loadPending = this.lazyLoader.ensureMethodLoaded(request.method)
-    const runAdmit = () =>
-      admitRpcRequest(
-        {
-          runtime: this.runtime,
-          registry: this.lazyLoader.registry,
-          meta,
-          pinnedCallerScope: this.pinnedCallerScope
-        },
-        request,
-        options,
-        isTransportSupported
-      )
-    return loadPending ? loadPending.then(runAdmit) : runAdmit()
+    const ctx = {
+      runtime: this.runtime,
+      registry: this.lazyLoader.registry,
+      meta,
+      pinnedCallerScope: this.pinnedCallerScope
+    }
+    const runAdmit = () => admitRpcRequest(ctx, request, options, isTransportSupported)
+    return loadPending
+      ? loadPending.then(runAdmit, (error) => ({
+          rejected: mapDispatcherError(request, meta, error)
+        }))
+      : runAdmit()
   }
 
   private async invokeUnary(

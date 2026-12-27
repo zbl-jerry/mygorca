@@ -60,30 +60,7 @@ function collectImporters(metafiles, matches) {
   return importers
 }
 
-export async function buildOrcadNodeJavaScript(outDir) {
-  const children = await buildForkedChildren(outDir)
-  const result = await buildOrcadEntry(join(outDir, ORCAD_SERVER_ENTRY_FILENAME))
-  const cliResult = await buildOrcadCli(join(outDir, ORCAD_CLI_ENTRY_FILENAME))
-  const { version: cliVersion } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
-  // Why commit: the stamp keys one serve-supervisor snapshot per build.
-  const cliPackage = {
-    type: 'commonjs',
-    private: true,
-    version: cliVersion,
-    commit: resolveBuildSourceCommit()
-  }
-  writeFileSync(join(outDir, ORCAD_CLI_PACKAGE_FILENAME), `${JSON.stringify(cliPackage)}\n`)
-  const launcherResult = await buildOrcadLauncher(join(outDir, ORCAD_LAUNCHER_FILENAME))
-
-  const output = Object.values(result.metafile.outputs).find(
-    (o) => o.entryPoint === 'src/main/orcad/main.ts'
-  )
-  const metafiles = [
-    launcherResult.metafile,
-    result.metafile,
-    cliResult.metafile,
-    children.metafile
-  ]
+export function assertOrcadBundleGraph(metafiles) {
   const electronImporters = collectImporters(
     metafiles,
     (specifier) => specifier === 'electron' || specifier.startsWith('electron/')
@@ -120,6 +97,32 @@ export async function buildOrcadNodeJavaScript(outDir) {
   if (graphErrors.length) {
     throw new Error(graphErrors.join('\n'))
   }
+}
+
+export async function buildOrcadNodeJavaScript(outDir) {
+  const children = await buildForkedChildren(outDir)
+  const result = await buildOrcadEntry(join(outDir, ORCAD_SERVER_ENTRY_FILENAME))
+  const cliResult = await buildOrcadCli(join(outDir, ORCAD_CLI_ENTRY_FILENAME))
+  const { version: cliVersion } = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8'))
+  // Why commit: the stamp keys one serve-supervisor snapshot per build.
+  const cliPackage = {
+    type: 'commonjs',
+    private: true,
+    version: cliVersion,
+    commit: resolveBuildSourceCommit()
+  }
+  writeFileSync(join(outDir, ORCAD_CLI_PACKAGE_FILENAME), `${JSON.stringify(cliPackage)}\n`)
+  const launcherResult = await buildOrcadLauncher(join(outDir, ORCAD_LAUNCHER_FILENAME))
+
+  const output = Object.values(result.metafile.outputs).find(
+    (o) => o.entryPoint === 'src/main/orcad/main.ts'
+  )
+  assertOrcadBundleGraph([
+    launcherResult.metafile,
+    result.metafile,
+    cliResult.metafile,
+    children.metafile
+  ])
   console.log(
     `[build-orcad] JavaScript verified — ${(output.bytes / 1024 / 1024).toFixed(2)} MB, ${Object.keys(output.inputs).length} modules, zero electron and node:sqlite imports`
   )

@@ -4,6 +4,7 @@ import { getPublishedHostDescriptor } from '../../../hosts/platform-probe/host-d
 import { captureAgentCliPolicy } from '../../../../orca-profiles/cloud-auth/active-team-capabilities'
 import { AGENT_CLI_UPDATE_FINISH_EVENT_CLIENT_CAPABILITY } from '../../../../../shared/agent-launch/installation/agent-cli-update'
 import {
+  AgentCliAutoUpdateAnswerCardParams,
   AgentCliConsentGetParams,
   AgentCliConsentSetParams,
   AgentCliAutoPlanParams,
@@ -22,9 +23,11 @@ import { bindStructuredAgentSessionStream } from '../structured-sessions/subscri
 import { isConsentDesktop } from './agent-cli-consent-desktop'
 import { agentCliConsentOwner } from '../../../host-runtime-capabilities'
 import {
+  answerAgentCliAutoUpdateCard,
   prepareAgentCliConsent,
   readAgentCliConsent
 } from '../../../../agent-cli-update/agent-cli-consent'
+import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 
 function consentOwner(context: RpcContext) {
   if (!isConsentDesktop(context)) {
@@ -42,6 +45,42 @@ function consentOwner(context: RpcContext) {
 const LEGACY_MOBILE_UPDATE_WAIT_MS = 60_000
 
 export const AGENT_CLI_UPDATE_METHODS = [
+  defineMethod({
+    name: 'agentCliUpdate.getState',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: (_params, { runtime }) => runtime.agentCliAutoUpdate().state
+  }),
+  defineMethod({
+    name: 'agentCliUpdate.evaluate',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: (_params, context) => {
+      if (context.plugin || !isPersonCaller(context)) {
+        throw new Error('Only a person can evaluate agent CLI updates')
+      }
+      context.runtime.agentCliAutoUpdate().loaded?.schedule()
+      return { ok: true as const }
+    }
+  }),
+  defineMethod({
+    name: 'agentCliUpdate.answerCard',
+    permission: 'settings-write',
+    share: 'not-shared',
+    params: AgentCliAutoUpdateAnswerCardParams,
+    handler: ({ mode }, context) => {
+      if (context.plugin || !isPersonCaller(context)) {
+        throw new Error('Only a person can answer the agent CLI update card')
+      }
+      const owner = agentCliConsentOwner(context.runtime)
+      if (!owner) {
+        return { saved: false }
+      }
+      return answerAgentCliAutoUpdateCard(owner.store, mode)
+    }
+  }),
   defineMethod({
     name: 'agentCliUpdate.consentGet',
     permission: 'host-admin',

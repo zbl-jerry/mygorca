@@ -1,9 +1,9 @@
-import { app } from 'electron'
+import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { basename, join, normalize, sep } from 'node:path'
 
 // Preserve uploaded pets across the sidekicks-to-pets rename.
 export function getPetsDir(): string {
-  return join(app.getPath('userData'), 'sidekicks', 'custom')
+  return join(getAppEnvironment().getPath('userData'), 'sidekicks', 'custom')
 }
 
 export function isSafeId(id: string): boolean {

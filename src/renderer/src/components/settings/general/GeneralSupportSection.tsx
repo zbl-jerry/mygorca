@@ -54,7 +54,8 @@ export function GeneralSupportStarAction(): React.JSX.Element | null {
   const handleStarClick = async (): Promise<void> => {
     if (starState === 'web-fallback') {
       setStarState('opening-github')
-      await window.api.shell.openUrl(ORCA_GITHUB_URL)
+      // Native browser confirmation may be canceled; catch rejection so the button restores.
+      await window.api.shell.openUrl(ORCA_GITHUB_URL).catch(() => undefined)
       if (mountedRef.current) {
         setStarState('web-fallback')
       }
