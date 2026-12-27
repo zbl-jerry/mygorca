@@ -4,6 +4,7 @@ import type { ExecutionHostId } from '../../../../../shared/execution-host/execu
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
 import { useTranslate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import { Label } from '../../ui/label'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import type { SettingsSearchEntry } from '../search/settings-search'
@@ -118,11 +119,13 @@ export function RepositoryIdentitySearchRows(
         updateRepo={updateSelectedRepo}
         forceVisible={forceVisible}
       />
-      <RepositoryBrowserProfileSection
-        repo={repo}
-        updateRepo={updateSelectedRepo}
-        forceVisible={forceVisible}
-      />
+      {!selfHosted ? (
+        <RepositoryBrowserProfileSection
+          repo={repo}
+          updateRepo={updateSelectedRepo}
+          forceVisible={forceVisible}
+        />
+      ) : null}
 
       <RepositoryWindowsRuntimeSection
         repo={repo}

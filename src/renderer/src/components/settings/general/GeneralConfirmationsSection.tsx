@@ -2,6 +2,7 @@ import type { SettingsSearchEntry } from '../search/settings-search'
 import { getGeneralConfirmationSearchEntries } from './general-confirmations-search'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useTranslate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
@@ -51,12 +52,16 @@ export function GeneralConfirmationsSection({
       checked: !settings.skipDeleteChatConfirm,
       onChange: () => updateSettings({ skipDeleteChatConfirm: !settings.skipDeleteChatConfirm })
     },
-    {
-      ...entries.artifact,
-      checked: !settings.skipDeleteArtifactConfirm,
-      onChange: () =>
-        updateSettings({ skipDeleteArtifactConfirm: !settings.skipDeleteArtifactConfirm })
-    },
+    ...(!selfHosted
+      ? [
+          {
+            ...entries.artifact,
+            checked: !settings.skipDeleteArtifactConfirm,
+            onChange: () =>
+              updateSettings({ skipDeleteArtifactConfirm: !settings.skipDeleteArtifactConfirm })
+          }
+        ]
+      : []),
     {
       ...entries.phone,
       checked: !settings.skipRemovePhoneConfirm,

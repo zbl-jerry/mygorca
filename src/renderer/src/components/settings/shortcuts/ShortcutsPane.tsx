@@ -197,22 +197,29 @@ export function ShortcutsPane(): React.JSX.Element {
         <SettingsSubsectionHeader
           title={t('auto.components.settings.ShortcutsPane.9a3a3ca03d', 'Keyboard shortcuts')}
           description={
-            <>
-              {t(
-                'auto.components.settings.ShortcutsPane.38e86e206a',
-                'Customize shortcuts visually or edit'
-              )}{' '}
-              <span className="font-mono text-[11px]">
-                {keybindingSnapshot?.path ??
-                  t(
-                    'auto.components.settings.ShortcutsPane.d8c988dab4',
-                    '~/.orca/keybindings.json'
-                  )}
-              </span>{' '}
-              {t('auto.components.settings.ShortcutsPane.4b7ae34062', 'directly.')}
-            </>
+            isWebClientLocation() ? (
+              t(
+                'web.mygo.shortcutsStorageDescription',
+                'Customize shortcuts visually. Saved in local storage on this device.'
+              )
+            ) : (
+              <>
+                {t(
+                  'auto.components.settings.ShortcutsPane.38e86e206a',
+                  'Customize shortcuts visually or edit'
+                )}{' '}
+                <span className="font-mono text-[11px]">
+                  {keybindingSnapshot?.path ??
+                    t(
+                      'auto.components.settings.ShortcutsPane.d8c988dab4',
+                      '~/.orca/keybindings.json'
+                    )}
+                </span>{' '}
+                {t('auto.components.settings.ShortcutsPane.4b7ae34062', 'directly.')}
+              </>
+            )
           }
-          action={<KeybindingsFileActions />}
+          action={isWebClientLocation() ? undefined : <KeybindingsFileActions />}
         />
 
         <KeybindingFileDiagnostics diagnostics={keybindingSnapshot?.diagnostics ?? []} />

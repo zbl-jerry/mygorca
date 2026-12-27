@@ -111,25 +111,10 @@ export function buildRemoteSettingsSections(
               'Low-level compatibility settings for troubleshooting.'
             ),
             icon: Wrench,
-            searchEntries: isWebClient
-              ? [
-                  {
-                    title: 'Host proxy',
-                    keywords: ['network', 'http', 'system', 'manual', '代理']
-                  },
-                  {
-                    title: 'Claude Code profiles',
-                    keywords: ['gateway', 'token', 'model', '网关']
-                  },
-                  { title: 'External voice input', keywords: ['shortcut', 'hotkey', '语音'] },
-                  {
-                    title: 'External automation tools',
-                    keywords: ['Ego Lite', 'Cua Driver', '自动化']
-                  }
-                ]
-              : getAdvancedPaneSearchEntries({
-                  includeDeleteAccount: accountSelfDeleteAvailable
-                }),
+            searchEntries: getAdvancedPaneSearchEntries({
+              includeDeleteAccount: accountSelfDeleteAvailable,
+              isWebClient
+            }),
             group: 'advanced'
           }
         ]

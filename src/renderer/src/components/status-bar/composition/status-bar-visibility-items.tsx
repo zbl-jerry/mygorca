@@ -1,6 +1,7 @@
 import { Activity, GitCommitHorizontal, Plug, Server } from 'lucide-react'
 import { AgentIcon } from '@/components/agent/icons/AgentIcon'
 import type { Translate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
 import type { RateLimitState } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { FeatureInteractionId } from '../../../../../shared/feature-education/interactions/feature-interaction-catalog'
@@ -135,7 +136,10 @@ export function statusBarVisibilityItems(
       label: t('editor.gitBlame.statusBarItem', 'Git Blame')
     }
   ]
-  return items.filter(({ id }) => {
+  return items.filter(({ id, feature }) => {
+    if (selfHosted && feature === 'usage-tracking') {
+      return false
+    }
     if (id === 'antigravity') {
       return isAntigravityStatusBarItemAvailable(
         detectedAgentIds,

@@ -3,9 +3,11 @@ import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-hos
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { useTranslate } from '@/i18n/use-translate'
 import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
 
 export function WebHostProxySettings({ environmentId }: { environmentId: string | null }) {
+  const t = useTranslate()
   const [local, setLocal] = useState(false)
   const [host, setHost] = useState('')
   const [status, setStatus] = useState('')
@@ -50,7 +52,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
         throw new Error('Unavailable')
       }
       if (current === revision.current) {
-        setHost(native ? 'This Mac' : selected.name)
+        setHost(native ? t('web.mygo.thisMac', 'This Mac') : selected.name)
         setLocal(native)
         setStatus(response.result)
       }
@@ -58,10 +60,15 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
       if (current === revision.current) {
         setLocal(false)
         setHost('')
-        setStatus('Error: Cannot read proxy status. Check the host connection and version.')
+        setStatus(
+          t(
+            'web.mygo.proxy.readError',
+            'Error: Cannot read proxy status. Check the host connection and version.'
+          )
+        )
       }
     }
-  }, [environmentId])
+  }, [environmentId, t])
   useEffect(() => {
     void refresh()
     window.addEventListener('online', refresh)
@@ -104,7 +111,10 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
         return
       }
       setError(
-        'Request cancelled or rejected. Check the address, host secret storage and native confirmation.'
+        t(
+          'web.mygo.proxy.requestError',
+          'Request cancelled or rejected. Check the address, host secret storage and native confirmation.'
+        )
       )
     } finally {
       if (current === nativeTarget.current) {
@@ -115,21 +125,24 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
 
   return (
     <div className="space-y-3 text-settings-detail">
-      <Label>HTTP proxy{host && ` · ${host}`}</Label>
+      <Label>
+        {t('web.mygo.proxy.httpProxy', 'HTTP proxy')}
+        {host && ` · ${host}`}
+      </Label>
       <p
         role="status"
         className={`whitespace-pre-wrap break-all font-mono text-xs ${status.includes('Error:') ? 'text-destructive' : 'text-muted-foreground'}`}
       >
-        {status || 'Reading proxy settings…'}
+        {status || t('web.mygo.proxy.reading', 'Reading proxy settings…')}
       </p>
       {status && !local && (
         <p className="text-muted-foreground">
-          Read only. Change this host’s proxy on its own desktop.
+          {t('web.mygo.proxy.readOnly', 'Read only. Change this host’s proxy on its own desktop.')}
         </p>
       )}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" disabled={busy} onClick={() => void refresh()}>
-          Recheck proxy
+          {t('web.mygo.proxy.recheck', 'Recheck proxy')}
         </Button>
         {local && (
           <>
@@ -139,7 +152,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
               disabled={busy}
               onClick={() => void run('settings.proxy', 'system')}
             >
-              Recheck and use system proxy
+              {t('web.mygo.proxy.useSystem', 'Recheck and use system proxy')}
             </Button>
             <Button
               size="sm"
@@ -147,7 +160,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
               disabled={busy}
               onClick={() => void run('settings.proxy', 'manual')}
             >
-              Use saved manual proxy
+              {t('web.mygo.proxy.useSavedManual', 'Use saved manual proxy')}
             </Button>
             <Button
               size="sm"
@@ -155,7 +168,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
               disabled={busy}
               onClick={() => void run('settings.proxy', 'disabled')}
             >
-              Disable proxy
+              {t('web.mygo.proxy.disable', 'Disable proxy')}
             </Button>
           </>
         )}
@@ -163,10 +176,14 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
       {local && (
         <>
           <p className="text-muted-foreground">
-            Disabling lasts until you select another mode. Shell scripts, CLI settings and VPNs may
-            still affect routing.
+            {t(
+              'web.mygo.proxy.disableHint',
+              'Disabling lasts until you select another mode. Shell scripts, CLI settings and VPNs may still affect routing.'
+            )}
           </p>
-          <Label htmlFor="settings-http-proxy-url">Manual HTTP or HTTPS proxy</Label>
+          <Label htmlFor="settings-http-proxy-url">
+            {t('web.mygo.proxy.manualUrlLabel', 'Manual HTTP or HTTPS proxy')}
+          </Label>
           <Input
             id="settings-http-proxy-url"
             type="password"
@@ -176,7 +193,9 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
             disabled={busy}
             placeholder="https://user:password@proxy.example:8080"
           />
-          <Label htmlFor="settings-http-proxy-bypass-rules">Bypass hosts (comma-separated)</Label>
+          <Label htmlFor="settings-http-proxy-bypass-rules">
+            {t('web.mygo.proxy.bypassLabel', 'Bypass hosts (comma-separated)')}
+          </Label>
           <Input
             id="settings-http-proxy-bypass-rules"
             ref={bypass}
@@ -189,7 +208,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
             disabled={busy}
             onClick={() => {
               if (!address.current?.value.trim()) {
-                setError('Enter a manual proxy URL.')
+                setError(t('web.mygo.proxy.enterManualUrl', 'Enter a manual proxy URL.'))
                 return
               }
               const input = `${address.current.value.trim()}\n${bypass.current?.value ?? ''}`
@@ -197,9 +216,11 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
               void run('settings.proxyManual', input)
             }}
           >
-            Save and use manual proxy
+            {t('web.mygo.proxy.saveManual', 'Save and use manual proxy')}
           </Button>
-          <Label htmlFor="proxy-test-origin">Test origin (HTTP or HTTPS, without a path)</Label>
+          <Label htmlFor="proxy-test-origin">
+            {t('web.mygo.proxy.testOriginLabel', 'Test origin (HTTP or HTTPS, without a path)')}
+          </Label>
           <div className="flex flex-wrap gap-2">
             <Input
               className="min-w-0 flex-1"
@@ -217,10 +238,14 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
               disabled={busy || !target.trim()}
               onClick={() => void run('settings.proxyTest', target.trim())}
             >
-              Test connection
+              {t('web.mygo.proxy.testConnection', 'Test connection')}
             </Button>
           </div>
-          {busy && <p role="status">Waiting for confirmation or host response…</p>}
+          {busy && (
+            <p role="status">
+              {t('web.mygo.proxy.waiting', 'Waiting for confirmation or host response…')}
+            </p>
+          )}
           {result && (
             <p
               role="status"

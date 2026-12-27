@@ -222,7 +222,9 @@ export function getGeneralPaneSearchEntries(
       ? []
       : [getDefaultWorktreeHostSearchEntry()]),
     ...getGeneralNavigationSearchEntries(),
-    ...Object.values(getGeneralConfirmationSearchEntries()),
+    ...Object.entries(getGeneralConfirmationSearchEntries())
+      .filter(([key]) => !selfHosted || key !== 'artifact')
+      .map(([, entry]) => entry),
     ...getGeneralDestinationSearchEntries(),
     ...(options.includeProjectRuntime === false ? [] : getGeneralProjectRuntimeSearchEntries()),
     ...getGeneralEditorSearchEntries(),

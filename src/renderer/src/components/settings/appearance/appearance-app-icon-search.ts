@@ -19,7 +19,9 @@ export const getAppIconEntries = createLocalizedCatalog((): SettingsSearchEntry[
       ['auto.components.settings.appearance.search.f586abfa35', 'blue'],
       ['auto.components.settings.appearance.search.468448bba4', 'watercolor'],
       ['settings.appearance.appIcon.customKeyword', 'custom'],
-      ['settings.appearance.appIcon.importKeyword', 'import']
+      ['settings.appearance.appIcon.importKeyword', 'import'],
+      '应用图标',
+      '图标'
     ])
   }
 ])
