@@ -113,7 +113,8 @@ try {
     'update_ui.go',
     'voice.go',
     'voice_darwin.go',
-    'voice_other.go'
+    'voice_other.go',
+    'window_material.go'
   ]) {
     cpSync(join(source, file), join(work, file))
   }

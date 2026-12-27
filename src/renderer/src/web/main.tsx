@@ -19,6 +19,7 @@ import {
   saveStoredWebRuntimeEnvironment
 } from './pairing/web-runtime-environment'
 import { installWebPreloadApi } from './web-preload-api'
+import { applyWindowMaterialToDocument } from '../app-shell/appearance/window-material-runtime'
 import { initWebDeviceKeySupport } from './runtime/security/web-device-key-support'
 import { startWebPresenceReporter } from './runtime/client/web-presence-reporter'
 import { pairingRevisionOf, readKeylessPairingRevision } from './runtime/client/web-runtime-session'
@@ -130,6 +131,7 @@ function WebRoot({ keylessPairingRevision }: WebRootProps): React.JSX.Element {
   }
 
   installWebPreloadApi()
+  applyWindowMaterialToDocument()
   return (
     <>
       <Suspense fallback={<div className="min-h-dvh bg-background" />}>

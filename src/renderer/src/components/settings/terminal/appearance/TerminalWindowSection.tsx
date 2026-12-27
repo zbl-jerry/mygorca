@@ -21,6 +21,7 @@ import { searchKeywords } from '../../search/settings-search-keywords'
 import { SettingsGroupSubsection } from '../../section-layout/SettingsGroup'
 import { clampNumber } from '@/lib/terminal/appearance/terminal-theme'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { WindowMaterialSetting } from '../../appearance/WindowMaterialSetting'
 import { useTranslate } from '@/i18n/use-translate'
 import { COLOR_OVERRIDE_GROUPS } from './terminal-window-color-groups'
@@ -94,7 +95,7 @@ export function TerminalWindowSection({
         />
       </SearchableSetting>
 
-      {isWebClientLocation() ? null : (
+      {isWebClientLocation() && !hasMygo() ? null : (
         <SearchableSetting
           title={t('settings.windowMaterial.fc2ba9b528', 'Window material')}
           description={t(

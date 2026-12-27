@@ -1,4 +1,5 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
+import { readMygoWindowMaterial } from '../mygo'
 import { getBrowserPlatform } from '../web-storage'
 
 export function createWebPlatformApi(): Partial<PreloadApi> {
@@ -10,7 +11,7 @@ export function createWebPlatformApi(): Partial<PreloadApi> {
         arch: '',
         shell: '',
         displayServer: null,
-        windowMaterial: 'off'
+        windowMaterial: readMygoWindowMaterial()
       })
     }
   }

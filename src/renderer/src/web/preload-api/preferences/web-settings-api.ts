@@ -12,6 +12,37 @@ import {
   withPerfNoticeOff
 } from '../../../../../shared/perf-notices/perf-notice-settings'
 import { mergeSettings, stripRetiredWebChatSettings } from './web-preference-normalization'
+import { reconcileWebTerminalConfigImportPreview } from './web-terminal-import-preview'
+
+async function previewWebTerminalConfigImport(
+  method: 'settings.previewGhosttyImport' | 'settings.previewKittyImport',
+  source: TerminalConfigImportSource
+): Promise<TerminalConfigImportPreview> {
+  const shouldUseDarkColors =
+    typeof window !== 'undefined' &&
+    Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+  let preview: TerminalConfigImportPreview
+  if (source.kind === 'chooseFile') {
+    if (!hasMygo()) {
+      return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
+    }
+    const filePath = await invokeMygo<string | null>('pick.file')
+    if (!filePath) {
+      return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
+    }
+    preview = await callRuntimeResult<TerminalConfigImportPreview>(method, {
+      kind: 'chooseFile',
+      filePath,
+      shouldUseDarkColors
+    })
+  } else {
+    preview = await callRuntimeResult<TerminalConfigImportPreview>(method, {
+      kind: 'auto',
+      shouldUseDarkColors
+    })
+  }
+  return reconcileWebTerminalConfigImportPreview(preview, getStoredSettings(), shouldUseDarkColors)
+}
 import {
   getRuntimeBackedStoredSettings,
   getStoredSettings,
@@ -31,7 +62,7 @@ import type {
   WarpThemeImportSource
 } from '../../../../../shared/terminal-themes/terminal-custom-themes'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
-import { hasMygo, invokeMygo } from '../mygo'
+import { hasMygo, invokeMygo, syncMygoWindowMaterial } from '../mygo'
 import {
   requireActiveEnvironmentOrNull,
   resolveEnvironment,
@@ -45,7 +76,11 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
   const settingsListeners = new Set<(updates: Partial<GlobalSettings>) => void>()
   return {
     settings: {
-      get: async () => getRuntimeBackedStoredSettings(),
+      get: async () => {
+        const settings = await getRuntimeBackedStoredSettings()
+        syncMygoWindowMaterial(settings)
+        return settings
+      },
       // Why: localStorage-backed settings are synchronous, so the pre-hydration kill-switch read works the same as desktop.
       getSync: () => settingsForActiveVisibilityOwner(getStoredSettings()),
       setPerfNoticeOff: async ({ id, off }) => {
@@ -130,6 +165,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           preserveAutoRenameBranchFromWorkUpdate: 'autoRenameBranchFromWork' in sanitizedUpdates
         })
         writeStoredSettings(next)
+        syncMygoWindowMaterial(next)
         return settingsForActiveVisibilityOwner(await syncRuntimeBackedSettings(sanitizedUpdates))
       },
       setActiveRuntimeEnvironmentPreference: async ({ environmentId }) => {
@@ -179,56 +215,10 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           return []
         }
       },
-      previewGhosttyImport: async (
-        source: TerminalConfigImportSource = { kind: 'auto' }
-      ): Promise<TerminalConfigImportPreview> => {
-        const shouldUseDarkColors =
-          typeof window !== 'undefined' &&
-          Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
-        if (source.kind === 'chooseFile') {
-          if (!hasMygo()) {
-            return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
-          }
-          const filePath = await invokeMygo<string | null>('pick.file')
-          if (!filePath) {
-            return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
-          }
-          return callRuntimeResult<TerminalConfigImportPreview>('settings.previewGhosttyImport', {
-            kind: 'chooseFile',
-            filePath,
-            shouldUseDarkColors
-          })
-        }
-        return callRuntimeResult<TerminalConfigImportPreview>('settings.previewGhosttyImport', {
-          kind: 'auto',
-          shouldUseDarkColors
-        })
-      },
-      previewKittyImport: async (
-        source: TerminalConfigImportSource = { kind: 'auto' }
-      ): Promise<TerminalConfigImportPreview> => {
-        const shouldUseDarkColors =
-          typeof window !== 'undefined' &&
-          Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
-        if (source.kind === 'chooseFile') {
-          if (!hasMygo()) {
-            return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
-          }
-          const filePath = await invokeMygo<string | null>('pick.file')
-          if (!filePath) {
-            return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
-          }
-          return callRuntimeResult<TerminalConfigImportPreview>('settings.previewKittyImport', {
-            kind: 'chooseFile',
-            filePath,
-            shouldUseDarkColors
-          })
-        }
-        return callRuntimeResult<TerminalConfigImportPreview>('settings.previewKittyImport', {
-          kind: 'auto',
-          shouldUseDarkColors
-        })
-      },
+      previewGhosttyImport: (source: TerminalConfigImportSource = { kind: 'auto' }) =>
+        previewWebTerminalConfigImport('settings.previewGhosttyImport', source),
+      previewKittyImport: (source: TerminalConfigImportSource = { kind: 'auto' }) =>
+        previewWebTerminalConfigImport('settings.previewKittyImport', source),
       previewWarpThemeImport: async (
         source: WarpThemeImportSource = { kind: 'auto' }
       ): Promise<WarpThemeImportPreview> => {

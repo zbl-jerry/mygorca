@@ -1,9 +1,39 @@
+import {
+  resolveWindowMaterial,
+  type WindowMaterial,
+  type WindowMaterialSettings
+} from '../../../../shared/app-lifecycle/windows/window-material'
+import { getBrowserPlatform } from './web-storage'
+
 type MygoWindow = Window & {
   mygo?: { call: <T>(method: string, op: string, arg: string) => Promise<T> }
+  __MYGO_WINDOW_MATERIAL__?: unknown
 }
 
 export function hasMygo(): boolean {
   return typeof window !== 'undefined' && window === window.top && !!(window as MygoWindow).mygo
+}
+
+export function readMygoWindowMaterial(): WindowMaterial {
+  if (!hasMygo()) {
+    return 'off'
+  }
+  const value = (window as MygoWindow).__MYGO_WINDOW_MATERIAL__
+  return value === 'translucent' || value === 'blur' ? value : 'off'
+}
+
+export function syncMygoWindowMaterial(
+  settings: WindowMaterialSettings & { terminalBackgroundOpacity?: number }
+): void {
+  if (!hasMygo()) {
+    return
+  }
+  const desired = resolveWindowMaterial(
+    settings,
+    { platform: getBrowserPlatform(), osRelease: '' },
+    false
+  )
+  void invokeMygo<void>('window.saveMaterial', desired).catch(() => undefined)
 }
 
 export async function invokeMygo<T>(op: string, arg = ''): Promise<T> {

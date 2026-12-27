@@ -1,4 +1,5 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
+import { hasMygo, invokeMygo } from '../mygo'
 import { sanitizeWebRuntimeWorkspaceSession } from '../workspaces/web-workspace-session'
 import { sessionStorageKeyForHost } from '../workspaces/web-workspace-session-api'
 import { mergeWebUIState, readLocalWebUIState } from '../preferences/web-ui-state'
@@ -26,8 +27,12 @@ export function createWebAppApi(): Partial<PreloadApi> {
         }),
       getFeatureWallAssetBaseUrl: () => Promise.resolve('/'),
       getLocalHostname: () => Promise.resolve(''),
-      setWindowMaterialSuppressed: () => Promise.resolve(),
-      relaunch: () => Promise.resolve(window.location.reload()),
+      setWindowMaterialSuppressed: (suppressed: boolean) =>
+        hasMygo()
+          ? invokeMygo<void>('window.setMaterialSuppressed', suppressed ? 'true' : 'false')
+          : Promise.resolve(),
+      relaunch: () =>
+        hasMygo() ? invokeMygo<void>('app.relaunch') : Promise.resolve(window.location.reload()),
       restart: () => Promise.resolve(window.location.reload()),
       // The browser client has no installed bundle and no companion windows.
       isInstalledBundleReplaced: () => Promise.resolve(false),

@@ -62,19 +62,22 @@ func (g *sessionGrants) grantEditor(editor string) {
 }
 
 type Desktop struct {
-	links     desktopLinks
-	banners   desktopNotifications
-	tray      trayController
-	editors   customEditorRegistry
-	updates   updateTracker
-	grants    sessionGrants
-	lifecycle sync.Mutex
-	revoked   atomic.Bool
-	quitting  atomic.Bool
-	host      *host
-	voice     voiceTrigger
-	win       atomic.Pointer[mygo.Window]
-	approval  atomic.Pointer[approvalPrompt]
+	links          desktopLinks
+	banners        desktopNotifications
+	tray           trayController
+	editors        customEditorRegistry
+	updates        updateTracker
+	grants         sessionGrants
+	lifecycle      sync.Mutex
+	revoked        atomic.Bool
+	quitting       atomic.Bool
+	host           *host
+	voice          voiceTrigger
+	win            atomic.Pointer[mygo.Window]
+	approval       atomic.Pointer[approvalPrompt]
+	root           string
+	keep           *atomic.Bool
+	windowMaterial string
 }
 
 type approvalPrompt struct {
@@ -222,7 +225,7 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 		return nil, denied
 	}
 	switch op {
-	case "clipboard.write", "clipboard.hasImage", "notify", "notify.dismiss", "notify.ack", "notify.settings", "notify.sound", "voice.status", "voice.start", "voice.save", "voice.permission", "tools.status", "login.get", "update.status", "update.check", "update.install", "update.retryRecovery":
+	case "clipboard.write", "clipboard.hasImage", "notify", "notify.dismiss", "notify.ack", "notify.settings", "notify.sound", "voice.status", "voice.start", "voice.save", "voice.permission", "tools.status", "login.get", "update.status", "update.check", "update.install", "update.retryRecovery", "window.saveMaterial", "window.setMaterialSuppressed":
 		if !d.verified(ctx, w) {
 			return nil, denied
 		}
@@ -291,6 +294,12 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 			return nil, denied
 		}
 		return nil, mygo.App.SetOpenAtLogin(arg == "true")
+	case "window.saveMaterial":
+		return nil, saveWindowMaterial(d.root, arg)
+	case "window.setMaterialSuppressed":
+		return nil, d.setWindowMaterialSuppressed(w, arg)
+	case "app.relaunch":
+		return nil, d.relaunchDesktop(ctx, w)
 	case "relay.forward", "relay.stopForward", "cloud.test", "cloud.switch", "account.out", "account.start", "relay.forget", "settings.proxy", "settings.proxyManual", "settings.proxyTest", "claude.edit":
 		value, err = d.confirmChange(ctx, w, op, arg)
 	case "claude.list", "settings.proxyStatus", "relay.suspend", "relay.resume", "relay.forwards", "account.list", "account.status", "account.cancel", "account.refresh", "account.wait", "cloud.settings", "relay.list":
@@ -428,10 +437,19 @@ func (d *Desktop) startDesktop(root, assets string, keep *atomic.Bool) {
 		})
 		return
 	}
+	d.root = root
+	d.keep = keep
 	d.host = h
 	d.updates.init(h.cmd == nil)
 	mygo.App.WhenReady(func() {
-		w := mygo.NewWindow(mygo.WindowOptions{Title: "Mygorca", URL: h.page, Width: 1280, Height: 820, Hidden: startHidden(), Page: mygo.PageOptions{TrustedOrigins: []string{h.origin}}})
+		material := loadWindowMaterial(root, mygo.Theme.Preferences().ReduceTransparency)
+		d.windowMaterial = material
+		opts := mygo.WindowOptions{Title: "Mygorca", URL: h.page, Width: 1280, Height: 820, Hidden: startHidden(), Page: mygo.PageOptions{TrustedOrigins: []string{h.origin}}}
+		applyWindowMaterialOptions(&opts, material)
+		w := mygo.NewWindow(opts)
+		if material == windowMaterialBlur {
+			w.SetActiveAppearance(true)
+		}
 		d.win.Store(w)
 		d.guardPage(w)
 		d.installMenu(w)
