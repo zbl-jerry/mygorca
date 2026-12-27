@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import { hasMygo } from '@/web/preload-api/mygo'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { searchKeywords } from '../search/settings-search-keywords'
@@ -11,7 +12,7 @@ export function isLocalNotificationsPaneVisible(args: {
   pickedHost?: RuntimeClientTarget
   defaultHost: RuntimeClientTarget
 }): boolean {
-  if (args.isWebClient) {
+  if (args.isWebClient && !hasMygo()) {
     return false
   }
   return (args.pickedHost ?? args.defaultHost).kind === 'local'

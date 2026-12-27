@@ -1,13 +1,14 @@
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translate } from '@/i18n/i18n'
+import { selfHosted } from '@/lib/self-hosted'
 import { searchKeywords } from '../search/settings-search-keywords'
 import { getPlanUsageStatusBarToggles } from './appearance-status-bar-plan-usage-search'
 import { getTokenUsageStatusBarToggles } from './appearance-status-bar-token-usage-search'
 import type { StatusBarToggleEntry } from './status-bar-toggle-entry'
 
 export const getStatusBarToggles = createLocalizedCatalog((): readonly StatusBarToggleEntry[] => [
-  ...getTokenUsageStatusBarToggles(),
-  ...getPlanUsageStatusBarToggles(),
+  ...(!selfHosted ? getTokenUsageStatusBarToggles() : []),
+  ...(!selfHosted ? getPlanUsageStatusBarToggles() : []),
   {
     id: 'ssh',
     title: translate('auto.components.settings.appearance.search.20b33a61c8', 'Remote hosts'),

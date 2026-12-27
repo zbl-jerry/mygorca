@@ -1,10 +1,22 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
+import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from '../mygo'
 import { getBrowserPlatform } from '../web-storage'
 
 export function createCliApi(): NonNullable<Partial<PreloadApi>['cli']> {
+  const commandName = selfHosted
+    ? 'mygorca'
+    : getBrowserPlatform() === 'linux'
+      ? 'orca-ide'
+      : 'orca'
+  const detail = selfHosted
+    ? hasMygo()
+      ? "Install the 'mygorca' CLI from the Host → Install 'mygorca' CLI… menu, or manage it on the server."
+      : 'CLI registration is managed on the Mygorca server, not in the web browser.'
+    : 'CLI registration is managed on the Orca server, not in the web browser.'
   const status = {
     platform: getBrowserPlatform(),
-    commandName: getBrowserPlatform() === 'linux' ? 'orca-ide' : 'orca',
+    commandName,
     commandPath: null,
     pathDirectory: null,
     pathConfigured: false,
@@ -14,7 +26,7 @@ export function createCliApi(): NonNullable<Partial<PreloadApi>['cli']> {
     state: 'unsupported',
     currentTarget: null,
     unsupportedReason: 'launch_mode_unavailable',
-    detail: 'CLI registration is managed on the Orca server, not in the web browser.'
+    detail
   } as const
   return {
     getInstallStatus: () => Promise.resolve(status),

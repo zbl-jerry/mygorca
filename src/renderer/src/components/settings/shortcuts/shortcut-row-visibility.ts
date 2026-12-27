@@ -17,6 +17,7 @@ import {
   type ShortcutRowsByGroup
 } from './ShortcutFilterRail'
 import type { Translate } from '../../../i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 
 export function buildShortcutRowVisibility(
   options: {
@@ -28,6 +29,7 @@ export function buildShortcutRowVisibility(
     platform: NodeJS.Platform
     managedBrowserCreationEnabled: boolean
     mobileEmulatorCreationEnabled: boolean
+    pluginsAvailable?: boolean
     agentDashboardEnabled: boolean
     settingsSearchQuery: string
     shortcutQuery: string
@@ -40,14 +42,17 @@ export function buildShortcutRowVisibility(
   visibleShortcutCount: number
   visibleShortcutGroups: ShortcutRowsByGroup[]
 } {
+  const pluginsAvailable = options.pluginsAvailable !== false
   const shortcutGroups = options.groups.map((group) => ({
     title: group.title,
     rows: group.items
       .filter(
         (item) =>
+          (!selfHosted || !item.id.startsWith('browser.')) &&
           (options.managedBrowserCreationEnabled ||
             (item.id !== 'tab.newBrowser' && item.id !== 'tab.newBrowserSplitRight')) &&
           (options.mobileEmulatorCreationEnabled || item.id !== 'tab.newSimulator') &&
+          (pluginsAvailable || item.id !== 'view.plugins') &&
           // Binding an experimental action while disabled would silently do nothing; a saved
           // chord still reserves its keys, so keep that row to let the user clear it.
           (options.agentDashboardEnabled ||

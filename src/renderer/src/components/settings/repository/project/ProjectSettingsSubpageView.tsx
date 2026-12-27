@@ -8,6 +8,7 @@ import type { GlobalSettings } from '../../../../../../shared/settings/global-se
 import type { SourceControlAiSettingsPatch } from '../../../../../../shared/source-control/ai/settings/source-control-ai-settings-types'
 import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
 import { useTranslate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import { Button } from '../../../ui/button'
 import { Label } from '../../../ui/label'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
@@ -221,13 +222,21 @@ export function ProjectSettingsSubpageView(
       break
     case 'agents':
       content = (
-        <SettingsGroup title={t('settings.project.hub.agents', 'Agent trust & browser')}>
+        <SettingsGroup
+          title={
+            selfHosted
+              ? t('settings.project.hub.agentsSelfHosted', 'Agent trust')
+              : t('settings.project.hub.agents', 'Agent trust & browser')
+          }
+        >
           <RepositoryAgentTrustSection repo={repo} updateRepo={updateSelectedRepo} forceVisible />
-          <RepositoryBrowserProfileSection
-            repo={repo}
-            updateRepo={updateSelectedRepo}
-            forceVisible
-          />
+          {!selfHosted ? (
+            <RepositoryBrowserProfileSection
+              repo={repo}
+              updateRepo={updateSelectedRepo}
+              forceVisible
+            />
+          ) : null}
         </SettingsGroup>
       )
       break

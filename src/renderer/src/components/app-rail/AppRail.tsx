@@ -47,6 +47,7 @@ import { useWorkspaceListRegionPresent } from './workspace-list-region-presence'
 import {
   APP_RAIL_DESTINATION_IDS,
   activateRailDestination,
+  isRailDestinationCustomizable,
   selectCurrentRailDestination,
   selectShownRailDestinationsKey,
   setRailDestinationShown,
@@ -276,8 +277,8 @@ export function AppRail({
     }
   }
   const shownDestinationSet = new Set<AppRailDestinationId>(shownDestinations)
-  const customizeRows: AppRailCustomizeRow[] = APP_RAIL_DESTINATION_IDS.filter(
-    (id) => (id !== 'plugins' || !isWebClientLocation()) && (id !== 'skills' || skillsPageAvailable)
+  const customizeRows: AppRailCustomizeRow[] = APP_RAIL_DESTINATION_IDS.filter((id) =>
+    isRailDestinationCustomizable(id, { isWebClient: isWebClientLocation(), skillsPageAvailable })
   ).map((id) => ({
     id,
     label: destinationLabel(id),

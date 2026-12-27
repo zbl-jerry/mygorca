@@ -4,6 +4,7 @@ import { getAppRailSearchEntry } from '../../app-rail/app-rail-search-entry'
 import { getSidebarEntries, getWorkspaceCardLayoutEntry } from './appearance-sidebar-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { selfHosted } from '@/lib/self-hosted'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { searchKeywords } from '../search/settings-search-keywords'
@@ -209,8 +210,7 @@ export function getTilingWindowModeEntry(t: Translate = translate): SettingsSear
 
 /** Search entries for every Status Bar control, including the per-provider toggles. */
 export const getStatusBarEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
-  getUsagePercentageDisplayEntry(),
-  getStatusBarUsageFormatEntry(),
+  ...(!selfHosted ? [getUsagePercentageDisplayEntry(), getStatusBarUsageFormatEntry()] : []),
   ...getStatusBarToggles().map(({ title, description, keywords }) => ({
     title,
     description,

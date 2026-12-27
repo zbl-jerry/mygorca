@@ -2,6 +2,7 @@ import { isFloatingWorkspaceKeybindingActionId } from '../../../../../shared/set
 import { KEYBINDING_DEFINITIONS } from '../../../../../shared/keybindings/definitions'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { translate } from '@/i18n/i18n'
+import { selfHosted } from '@/lib/self-hosted'
 import { searchKeywords } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { localizeKeybindingDefinition } from './keybinding-title-copy'
@@ -49,20 +50,24 @@ export function getShortcutsPaneSearchEntries(options?: {
   includeFloatingWorkspace?: boolean
   /** New profiles have no Workspace board, so its shortcut is neither listed nor found. */
   includeWorkspaceBoard?: boolean
+  includePlugins?: boolean
 }): SettingsSearchEntry[] {
   const includeManagedBrowser = options?.includeManagedBrowser !== false
   const includeMobileEmulator = options?.includeMobileEmulator !== false
   const includeFloatingWorkspace = options?.includeFloatingWorkspace === true
   const includeWorkspaceBoard = options?.includeWorkspaceBoard !== false
+  const includePlugins = options?.includePlugins !== false
   return [
     ...getShortcutDefinitionSearchEntries()
       .filter(
         ({ actionId }) =>
+          (!selfHosted || !actionId.startsWith('browser.')) &&
           (includeManagedBrowser ||
             (actionId !== 'tab.newBrowser' && actionId !== 'tab.newBrowserSplitRight')) &&
           (includeMobileEmulator || actionId !== 'tab.newSimulator') &&
           (includeFloatingWorkspace || !isFloatingWorkspaceKeybindingActionId(actionId)) &&
-          (includeWorkspaceBoard || actionId !== 'workspace.openBoard')
+          (includeWorkspaceBoard || actionId !== 'workspace.openBoard') &&
+          (includePlugins || actionId !== 'view.plugins')
       )
       .map(({ searchEntry }) => searchEntry),
     getTerminalShortcutPolicySearchEntry()

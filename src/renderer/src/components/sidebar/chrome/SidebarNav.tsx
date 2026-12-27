@@ -19,6 +19,7 @@ import { useBotsEnabled } from '@/lib/bot-catalog'
 import { selectAppRailVisible } from '../../app-rail/app-rail-layout'
 import { useCurrentWindowProjectClaim } from '@/lib/workspace/ownership/window-ownership-client'
 import { findProjectWindowRepo } from '@/lib/workspace/creation/project-window-create-target'
+import { selfHosted } from '@/lib/self-hosted'
 import { appStoreActions } from '@/store/actions'
 
 export function shouldShowMobileButton(
@@ -146,11 +147,21 @@ const SidebarNav = React.memo(function SidebarNav({
                   project: projectName
                 })
               : botsEnabled
-                ? t('bots.palette.sidebarSearchLabel', 'Search bots, workspaces, and browser tabs')
-                : t(
-                    'auto.components.sidebar.SidebarNav.0c3395fd32',
-                    'Search worktrees and browser tabs'
-                  )
+                ? selfHosted
+                  ? t('bots.palette.sidebarSearchLabelSelfHosted', 'Search bots and workspaces')
+                  : t(
+                      'bots.palette.sidebarSearchLabel',
+                      'Search bots, workspaces, and browser tabs'
+                    )
+                : selfHosted
+                  ? t(
+                      'auto.components.sidebar.SidebarNav.searchWorkspacesSelfHosted',
+                      'Search workspaces'
+                    )
+                  : t(
+                      'auto.components.sidebar.SidebarNav.0c3395fd32',
+                      'Search worktrees and browser tabs'
+                    )
           }
           className="group flex min-w-0 flex-1 items-center gap-2 rounded-md bg-worktree-sidebar-foreground/5 px-2 py-1.5 text-left text-[13px] font-medium tracking-tight text-worktree-sidebar-foreground/60 transition-colors hover:bg-worktree-sidebar-foreground/8"
         >

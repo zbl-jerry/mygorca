@@ -32,10 +32,11 @@ type AdvancedPaneProps = {
 let http1CompatibilityAtFirstOpen: boolean | undefined
 
 export function AdvancedPane(props: AdvancedPaneProps): React.JSX.Element {
+  const t = useTranslate()
   if (selfHosted && isWebClientLocation()) {
     return (
       <div className="space-y-10">
-        <SettingsGroup title="Host proxy">
+        <SettingsGroup title={t('web.mygo.hostProxyTitle', 'Host proxy')}>
           <AdvancedNetworkSettingsSection {...props} />
         </SettingsGroup>
         <ClaudeProfilesSection />

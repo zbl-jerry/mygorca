@@ -1,8 +1,53 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { getAdvancedNetworkSearchEntries } from './network/advanced-network-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { translate } from '@/i18n/i18n'
+import { selfHosted } from '@/lib/self-hosted'
 import { searchKeywords } from '../search/settings-search-keywords'
+
+const getSelfHostedAdvancedSearchEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+  {
+    title: translate('web.mygo.hostProxyTitle', 'Host proxy'),
+    description: translate(
+      'auto.components.settings.AdvancedPane.networkDescription',
+      'App-level network routing for proxies and corporate environments.'
+    ),
+    keywords: ['proxy', 'host proxy', '代理', '主机代理', 'network', '网络']
+  },
+  {
+    title: translate('web.mygo.claudeProfilesTitle', 'Claude Code profiles'),
+    description: translate(
+      'web.mygo.claudeProfilesDescription',
+      'Configure Claude gateways and credentials for this host.'
+    ),
+    keywords: ['claude', 'profile', 'profiles', 'gateway', '配置', '网关']
+  },
+  {
+    title: translate('web.mygo.updatesTitle', 'Desktop updates & recovery'),
+    description: translate(
+      'web.mygo.updatesDescription',
+      'Signed self-hosted desktop updates with pre-install profile snapshots and post-update verification.'
+    ),
+    keywords: ['update', 'updates', 'recovery', 'snapshot', '更新', '恢复']
+  },
+  {
+    title: translate('web.mygo.externalVoice', 'External voice input'),
+    description: translate(
+      'web.mygo.voiceHint',
+      'Use the shortcut configured in your input method. Fn may require a physical HID key. Other shortcuts may trigger system actions.'
+    ),
+    keywords: ['voice', 'dictation', 'input', 'shortcut', '语音', '外部语音', '听写', '快捷键']
+  },
+  {
+    title: translate('web.mygo.externalTools', 'External automation tools'),
+    description: translate(
+      'web.mygo.toolsHint',
+      'Install separately. Review copied commands before running them on the intended host.'
+    ),
+    keywords: ['ego', 'ego lite', 'cua', 'cua driver', 'automation', '外部工具', '自动化']
+  }
+])
 
 export const getAdvancedSearchEntry = createLocalizedCatalog(
   () =>
@@ -68,6 +113,9 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
 export function getAdvancedPaneSearchEntries(
   options: { includeDeleteAccount?: boolean } = {}
 ): SettingsSearchEntry[] {
+  if (selfHosted && isWebClientLocation()) {
+    return [...getAdvancedNetworkSearchEntries(), ...getSelfHostedAdvancedSearchEntries()]
+  }
   return [
     ...getAdvancedNetworkSearchEntries(),
     getAdvancedSearchEntry().http1Compatibility,

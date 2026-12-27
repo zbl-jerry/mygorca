@@ -19,6 +19,7 @@ import {
 } from '@/components/ui/dialog'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getActiveWebEnvironmentOrNull } from '@/web/runtime/client/web-active-environment-ref'
+import { useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
 import {
   editProfile,
@@ -39,6 +40,7 @@ type Editor = {
   profile?: ClaudeProfile
 }
 export function ClaudeProfilesSection() {
+  const t = useTranslate()
   const hosts = useAppStoreKey('runtimeEnvironments')
   const active = useAppStoreKey('settings', (s) => s?.activeRuntimeEnvironmentId)
   const local = getActiveWebEnvironmentOrNull()?.id
@@ -48,7 +50,10 @@ export function ClaudeProfilesSection() {
     return null
   }
   return (
-    <SettingsGroup title="Claude Code profiles" bodyClassName="space-y-3 py-3">
+    <SettingsGroup
+      title={t('web.mygo.claudeProfilesTitle', 'Claude Code profiles')}
+      bodyClassName="space-y-3 py-3"
+    >
       {hosts.length > 0 && (
         <Select value={host} onValueChange={choose}>
           <SelectTrigger aria-label="Claude execution host">

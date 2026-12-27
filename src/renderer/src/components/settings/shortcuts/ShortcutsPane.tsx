@@ -13,6 +13,7 @@ import { matchesSettingsSearch } from '../search/settings-search'
 import { clearRecordingActionForShortcutMutation } from './shortcut-recording-state'
 import { adjustRecordingIndexAfterRemove, removeBindingAt } from './shortcut-binding-list-mutations'
 import { useTranslate } from '@/i18n/use-translate'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { getClientCreationActionPolicy } from '@/lib/workspace/creation/surface-policy/client-creation-action-policy'
 import { buildShortcutRowVisibility } from './shortcut-row-visibility'
 import { KeybindingFileDiagnostics } from './KeybindingFileDiagnostics'
@@ -78,6 +79,7 @@ export function ShortcutsPane(): React.JSX.Element {
   }
   useShortcutRecorderFocus(recordingActionId !== null)
 
+  const pluginsAvailable = !isWebClientLocation()
   const { groups, conflictByAction } = catalog
   const commonOverrides = keybindingSnapshot?.commonOverrides ?? EMPTY_COMMON_OVERRIDES
   const { filterCounts, shortcutRows, visibleShortcutCount, visibleShortcutGroups } = useMemo(
@@ -92,6 +94,7 @@ export function ShortcutsPane(): React.JSX.Element {
           platform,
           managedBrowserCreationEnabled,
           mobileEmulatorCreationEnabled,
+          pluginsAvailable,
           agentDashboardEnabled,
           settingsSearchQuery: searchQuery,
           shortcutQuery,
@@ -108,6 +111,7 @@ export function ShortcutsPane(): React.JSX.Element {
       managedBrowserCreationEnabled,
       mobileEmulatorCreationEnabled,
       platform,
+      pluginsAvailable,
       searchQuery,
       shortcutFilter,
       shortcutQuery,

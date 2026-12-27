@@ -3,6 +3,7 @@ import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import type { Translate } from '@/i18n/use-translate'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { supportsUnreadIconBadge } from '@/app-shell/platform/unread-icon-badge-support'
+import { selfHosted } from '@/lib/self-hosted'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { searchKeywords } from '../search/settings-search-keywords'
 import { createHiddenWorkspacesSearchEntry } from './hidden-workspaces-search'
@@ -89,17 +90,24 @@ const getLocalNotificationsCatalog = createLocalizedCatalog((): SettingsSearchEn
       ['settings.notifications.perfNotices.search.warning', 'warning']
     ])
   },
-  {
-    title: translate('settings.notifications.perfNotices.hiddenTabs.label', 'Hidden browser tabs'),
-    description: translate(
-      'settings.notifications.perfNotices.hiddenTabs.description',
-      'Suggest Memory Saver when many hidden browser tabs stay loaded.'
-    ),
-    keywords: searchKeywords([
-      ['settings.notifications.perfNotices.search.tabs', 'tabs'],
-      ['settings.notifications.perfNotices.search.memory', 'memory']
-    ])
-  },
+  ...(!selfHosted
+    ? [
+        {
+          title: translate(
+            'settings.notifications.perfNotices.hiddenTabs.label',
+            'Hidden browser tabs'
+          ),
+          description: translate(
+            'settings.notifications.perfNotices.hiddenTabs.description',
+            'Suggest Memory Saver when many hidden browser tabs stay loaded.'
+          ),
+          keywords: searchKeywords([
+            ['settings.notifications.perfNotices.search.tabs', 'tabs'],
+            ['settings.notifications.perfNotices.search.memory', 'memory']
+          ])
+        }
+      ]
+    : []),
   {
     title: translate(
       'settings.notifications.perfNotices.orcaChatHistory.label',

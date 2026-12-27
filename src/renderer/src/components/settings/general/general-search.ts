@@ -7,6 +7,7 @@ import { GENERAL_SETTING_ANCHORS, generalSetting } from './general-setting-ancho
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { getGeneralEditorSearchEntries } from '../editor/general-editor-search'
 import { translate } from '@/i18n/i18n'
+import { selfHosted } from '@/lib/self-hosted'
 import { searchKeywords } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getGeneralProjectRuntimeSearchEntries } from './project-runtime/general-project-runtime-search'
@@ -146,7 +147,7 @@ export const getGeneralNavigationSearchEntries = createLocalizedCatalog(() => [
 export const getGeneralCliSearchEntries = createLocalizedCatalog(() => [
   {
     title: translate('settings.general.cli.otherTerminals', '{{command}} in other terminals', {
-      command: 'orca'
+      command: selfHosted ? 'mygorca' : 'orca'
     }),
     description: translate(
       'auto.components.settings.general.search.ca529079bf',
@@ -154,6 +155,7 @@ export const getGeneralCliSearchEntries = createLocalizedCatalog(() => [
     ),
     keywords: searchKeywords([
       translate('auto.components.settings.general.search.327e3fa70d', 'Orca CLI'),
+      ...(selfHosted ? (['mygorca', 'mygorca cli'] as const) : []),
       ['settings.general.search.keywords.command_line', 'command line'],
       ['auto.components.settings.general.search.924a660a78', 'cli'],
       ['auto.components.settings.general.search.fb4f338a3d', 'path'],

@@ -14,6 +14,7 @@ import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { OrcaHooks } from '../../../../../../shared/workspace-setup/orca-yaml-hook-types'
 import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import { SettingsGroup } from '../../section-layout/SettingsGroup'
 import { SettingsNavigationRow } from '../../form-controls/SettingsNavigationRow'
 
@@ -67,7 +68,9 @@ export function getProjectSubPageTitle(subpage: ProjectSettingsSubpage, t: Trans
     case 'hosts':
       return t('settings.project.hub.hosts', 'Hosts & runtime')
     case 'agents':
-      return t('settings.project.hub.agents', 'Agent trust & browser')
+      return selfHosted
+        ? t('settings.project.hub.agentsSelfHosted', 'Agent trust')
+        : t('settings.project.hub.agents', 'Agent trust & browser')
     case 'mcp':
       return t('settings.project.hub.mcp', 'MCP servers')
     case 'source-control':
@@ -222,11 +225,19 @@ export function ProjectSettingsHub({
         ) : null}
         <SettingsNavigationRow
           icon={<ShieldCheck className="size-4" />}
-          title={t('settings.project.hub.agents', 'Agent trust & browser')}
-          description={t(
-            'settings.project.hub.agentsDesc',
-            'Folder trust policy and shared browser profile'
-          )}
+          title={
+            selfHosted
+              ? t('settings.project.hub.agentsSelfHosted', 'Agent trust')
+              : t('settings.project.hub.agents', 'Agent trust & browser')
+          }
+          description={
+            selfHosted
+              ? t('settings.project.hub.agentsDescSelfHosted', 'Folder trust policy')
+              : t(
+                  'settings.project.hub.agentsDesc',
+                  'Folder trust policy and shared browser profile'
+                )
+          }
           onClick={() => onOpenSubpage('agents')}
         />
         {!isFolder ? (

@@ -8,6 +8,8 @@ import { ShortcutsPane } from '../shortcuts/ShortcutsPane'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { getSettingsHostServerName, type SettingsRenderContext } from './settings-render-context'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { SettingsHostScopeUnavailableNotice } from '../host-scope/SettingsHostScopePicker'
@@ -112,7 +114,7 @@ export function renderNotificationsSettingsSection(
 ): React.JSX.Element | null {
   const { model, navigation, view } = context
   const serverName = getSettingsHostServerName(model, t)
-  return model.showDesktopOnlySettings ? (
+  return model.showDesktopOnlySettings || hasMygo() ? (
     <SettingsSection
       id="notifications"
       title={t('auto.components.settings.Settings.9907545fa3', 'Notifications')}
@@ -180,11 +182,19 @@ export function renderStatsSettingsSection(
   return (
     <SettingsSection
       id="stats"
-      title={t('auto.components.settings.Settings.084f34826d', 'Stats & usage')}
-      description={t(
-        'auto.components.settings.Settings.8acf3f22e0',
-        'Orca stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.'
-      )}
+      title={
+        selfHosted
+          ? t('web.mygo.statsTitle', 'Stats')
+          : t('auto.components.settings.Settings.084f34826d', 'Stats & usage')
+      }
+      description={
+        selfHosted
+          ? t('web.mygo.statsDescription', 'Local agent activity, time worked, and PR statistics.')
+          : t(
+              'auto.components.settings.Settings.8acf3f22e0',
+              'Orca stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.'
+            )
+      }
       searchEntries={navigation.getSectionSearchEntries('stats')}
     >
       {!view.isSectionMounted('stats') ? null : !model.settingsHostScope.available ? (

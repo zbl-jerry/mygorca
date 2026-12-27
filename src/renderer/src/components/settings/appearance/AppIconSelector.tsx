@@ -18,6 +18,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { APP_ICON_URLS } from './app-icon-urls'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasMygo } from '@/web/preload-api/mygo'
 
 const BUILT_IN_APP_ICON_IDS: readonly AppIconId[] = APP_ICON_OPTIONS.map((option) => option.id)
 
@@ -99,8 +100,8 @@ function IconCycleButton({ label, onClick, children }: IconCycleButtonProps): Re
 
 export function AppIconSelector({ value, onChange }: AppIconSelectorProps): React.JSX.Element {
   const t = useTranslate()
-  // Web clients have no local Dock or taskbar to apply an imported file to.
-  const canUseCustomIcon = !isWebClientLocation()
+  // Plain browser clients have no local Dock or taskbar; MyGo desktop bridges custom icons natively.
+  const canUseCustomIcon = !isWebClientLocation() || hasMygo()
   const [customPreviewUrl, setCustomPreviewUrl] = useState<string | null>(null)
 
   useEffect(() => {

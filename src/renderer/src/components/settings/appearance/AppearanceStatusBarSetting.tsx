@@ -1,4 +1,5 @@
 import { useTranslate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import { appStoreActions } from '@/store/actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useAvailableStatusBarToggles } from '../../status-bar/composition/use-available-status-bar-toggles'
@@ -40,8 +41,9 @@ export function AppearanceStatusBarSetting({
     keywords
   })
   const controlMatches =
-    matchesSettingsSearch(searchQuery, percentageEntry) ||
-    matchesSettingsSearch(searchQuery, usageFormatEntry) ||
+    (!selfHosted &&
+      (matchesSettingsSearch(searchQuery, percentageEntry) ||
+        matchesSettingsSearch(searchQuery, usageFormatEntry))) ||
     visibleToggles.some((toggle) =>
       matchesSettingsSearch(searchQuery, {
         title: toggle.title,
@@ -61,52 +63,56 @@ export function AppearanceStatusBarSetting({
       <SettingsRow label={title} description={description} control={null} />
       {showControls ? (
         <SettingsGroupNestedRows>
-          <SearchableSetting
-            id={USAGE_PERCENTAGE_DISPLAY_SETTING_ID}
-            title={percentageEntry.title}
-            description={percentageEntry.description}
-            keywords={percentageEntry.keywords}
-          >
-            <SettingsRow
-              label={percentageEntry.title}
-              description={percentageEntry.description}
-              control={
-                <SettingsSegmentedControl
-                  ariaLabel={percentageEntry.title}
-                  value={usagePercentageDisplay}
-                  onChange={appStoreActions.setUsagePercentageDisplay}
-                  options={[
-                    {
-                      value: 'used',
-                      label: t(
-                        'auto.components.settings.AppearanceWindowSidebarSection.usagePercentageDisplayUsed',
-                        'Used'
-                      )
-                    },
-                    {
-                      value: 'remaining',
-                      label: t(
-                        'auto.components.settings.AppearanceWindowSidebarSection.usagePercentageDisplayRemaining',
-                        'Remaining'
-                      )
-                    }
-                  ]}
+          {!selfHosted ? (
+            <>
+              <SearchableSetting
+                id={USAGE_PERCENTAGE_DISPLAY_SETTING_ID}
+                title={percentageEntry.title}
+                description={percentageEntry.description}
+                keywords={percentageEntry.keywords}
+              >
+                <SettingsRow
+                  label={percentageEntry.title}
+                  description={percentageEntry.description}
+                  control={
+                    <SettingsSegmentedControl
+                      ariaLabel={percentageEntry.title}
+                      value={usagePercentageDisplay}
+                      onChange={appStoreActions.setUsagePercentageDisplay}
+                      options={[
+                        {
+                          value: 'used',
+                          label: t(
+                            'auto.components.settings.AppearanceWindowSidebarSection.usagePercentageDisplayUsed',
+                            'Used'
+                          )
+                        },
+                        {
+                          value: 'remaining',
+                          label: t(
+                            'auto.components.settings.AppearanceWindowSidebarSection.usagePercentageDisplayRemaining',
+                            'Remaining'
+                          )
+                        }
+                      ]}
+                    />
+                  }
                 />
-              }
-            />
-          </SearchableSetting>
+              </SearchableSetting>
 
-          <SearchableSetting
-            title={usageFormatEntry.title}
-            description={usageFormatEntry.description}
-            keywords={usageFormatEntry.keywords}
-            className="space-y-2"
-          >
-            <StatusBarUsageFormatSetting
-              format={usageFormat}
-              onChange={appStoreActions.setStatusBarUsageFormat}
-            />
-          </SearchableSetting>
+              <SearchableSetting
+                title={usageFormatEntry.title}
+                description={usageFormatEntry.description}
+                keywords={usageFormatEntry.keywords}
+                className="space-y-2"
+              >
+                <StatusBarUsageFormatSetting
+                  format={usageFormat}
+                  onChange={appStoreActions.setStatusBarUsageFormat}
+                />
+              </SearchableSetting>
+            </>
+          ) : null}
 
           <AppearanceStatusBarToggles
             toggles={visibleToggles}

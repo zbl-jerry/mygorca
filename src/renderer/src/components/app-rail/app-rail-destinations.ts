@@ -10,6 +10,7 @@ import {
 import { navigateFromRail } from './app-rail-navigation'
 import { shouldShowPluginsRailPage } from './plugins-rail-page-visibility'
 import { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
+import { selfHosted } from '@/lib/self-hosted'
 
 export { APP_RAIL_DESTINATION_IDS, type AppRailDestinationId } from './app-rail-layout'
 
@@ -62,11 +63,27 @@ function isRailDestinationId(value: string): value is AppRailDestinationId {
   return APP_RAIL_DESTINATION_IDS.some((id) => id === value)
 }
 
+export function isRailDestinationCustomizable(
+  id: AppRailDestinationId,
+  options: { isWebClient: boolean; skillsPageAvailable: boolean }
+): boolean {
+  if (id === 'plugins' && options.isWebClient) {
+    return false
+  }
+  if (id === 'skills' && !options.skillsPageAvailable) {
+    return false
+  }
+  return id !== 'artifacts' || !selfHosted
+}
+
 export function isRailDestinationShown(
   s: Pick<AppState, 'settings'> & Partial<Pick<AppState, 'appRailPreview'>>,
   id: AppRailDestinationId
 ): boolean {
   if (id === 'skills' && !s.settings?.skillsPageAvailable) {
+    return false
+  }
+  if (id === 'artifacts' && selfHosted) {
     return false
   }
   return (

@@ -14,6 +14,8 @@ import { getShortcutsPaneSearchEntries } from '@/components/settings/shortcuts/s
 import { getStatsPaneSearchEntries } from '@/components/stats/stats-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from '@/web/preload-api/mygo'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
 import { BarChart3, Bell, Keyboard, MessageSquare, Palette, TextCursorInput } from 'lucide-react'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
@@ -38,6 +40,7 @@ export function buildInterfaceSettingsSections(
   t: Translate = translate
 ): SettingsNavSection[] {
   const showDesktopOnlySettings = !isWebClient
+  const hasNativeDesktopBridge = showDesktopOnlySettings || hasMygo()
   return [
     {
       id: 'appearance',
@@ -49,7 +52,7 @@ export function buildInterfaceSettingsSections(
       icon: Palette,
       searchEntries: [
         ...getAppearancePaneSearchEntries({
-          showDesktopThemeImports: showDesktopOnlySettings,
+          showDesktopThemeImports: hasNativeDesktopBridge,
           showSystemTray: showDesktopOnlySettings && !isMac,
           showMenuBarIcon: showDesktopOnlySettings && isMac,
           showTilingWindowMode: showDesktopOnlySettings && !isMac && !isWindows,
@@ -91,7 +94,7 @@ export function buildInterfaceSettingsSections(
       searchEntries: getInputPaneSearchEntries(),
       group: 'interface'
     },
-    ...(showDesktopOnlySettings
+    ...(hasNativeDesktopBridge
       ? [
           {
             id: 'notifications',
@@ -121,17 +124,22 @@ export function buildInterfaceSettingsSections(
         includeManagedBrowser: managedBrowserCreationEnabled,
         includeMobileEmulator: mobileEmulatorCreationEnabled,
         includeFloatingWorkspace: floatingWorkspaceShortcutsActive,
-        includeWorkspaceBoard: workspaceBoardAvailable
+        includeWorkspaceBoard: workspaceBoardAvailable,
+        includePlugins: !isWebClient
       }),
       group: 'interface'
     },
     {
       id: 'stats',
-      title: t('auto.hooks.useSettingsNavigationMetadata.d72a58b5b9', 'Stats & Usage'),
-      description: t(
-        'auto.hooks.useSettingsNavigationMetadata.b351014180',
-        'Orca stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.'
-      ),
+      title: selfHosted
+        ? t('web.mygo.statsTitle', 'Stats')
+        : t('auto.hooks.useSettingsNavigationMetadata.d72a58b5b9', 'Stats & Usage'),
+      description: selfHosted
+        ? t('web.mygo.statsDescription', 'Local agent activity, time worked, and PR statistics.')
+        : t(
+            'auto.hooks.useSettingsNavigationMetadata.b351014180',
+            'Orca stats plus Claude, Codex, OpenCode, Muse token analytics and Grok subscription usage.'
+          ),
       icon: BarChart3,
       searchEntries: getStatsPaneSearchEntries(),
       group: 'interface'

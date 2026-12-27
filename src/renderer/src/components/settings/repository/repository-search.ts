@@ -5,6 +5,7 @@ import { showsProjectRuntimeSetting } from './runtime/project-runtime-setting-vi
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import { searchKeywords } from '../search/settings-search-keywords'
 import { getRepositoryGitAuthorSearchEntries } from './source-control/repository-git-author-search-entries'
 import { getRepositoryMcpConfigSearchEntries } from './mcp/mcp-config-search'
@@ -157,7 +158,7 @@ function getRepositorySearchParts(
   const { removeProject, sidebarVisibility } = getRepositoryPresenceSearchEntries(repo, t)
   return {
     agentTrust: getRepositoryAgentTrustSearchEntry(),
-    browserProfile: getRepositoryBrowserProfileSearchEntry(t),
+    browserProfile: selfHosted ? undefined : getRepositoryBrowserProfileSearchEntry(t),
     jira,
     displayName,
     icon,
@@ -215,7 +216,7 @@ export function getRepositoryPaneSearchMetadata(
   const worktrees = isFolderRepo(repo) ? undefined : getRepositoryGitWorktreeSearchMetadata(repo, t)
   const identity = [
     parts.agentTrust,
-    parts.browserProfile,
+    ...(parts.browserProfile ? [parts.browserProfile] : []),
     parts.jira,
     parts.displayName,
     parts.icon
