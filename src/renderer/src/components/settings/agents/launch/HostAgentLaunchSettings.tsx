@@ -1,5 +1,5 @@
 import { isMygoRelaySettingsTarget } from '../../host-scope/settings-host-scope'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
   AgentLaunchSettings,
   AgentLaunchSettingsMutation
@@ -30,6 +30,7 @@ type ReadState =
   | { kind: 'loading' | 'unsupported' | 'failed' }
   | {
       kind: 'ready'
+      owner: AgentLaunchSettingsOwner
       settings: AgentLaunchSettings
       autoSupported: boolean
       choicesSupported: boolean
@@ -64,13 +65,21 @@ export function HostAgentLaunchSettings({
     currentRead.current = next
     publishRead(next)
   }, [])
+  const [refreshing, setRefreshing] = useState(false)
+  const [refreshFailed, setRefreshFailed] = useState(false)
   const [saveFailed, setSaveFailed] = useState(false)
   const mutationTail = useRef<Promise<void> | null>(null)
-  const refresh = useCallback(async (): Promise<void> => {
+  const refresh = useCallback(async (): Promise<boolean> => {
     controllerRef.current?.abort()
     const controller = new AbortController()
     controllerRef.current = controller
-    setRead({ kind: 'loading' })
+    const retainCatalog =
+      currentRead.current.kind === 'ready' && currentRead.current.owner === owner
+    setRefreshing(true)
+    setRefreshFailed(false)
+    if (!retainCatalog) {
+      setRead({ kind: 'loading' })
+    }
     try {
       const [
         settings,
@@ -90,6 +99,7 @@ export function HostAgentLaunchSettings({
           settings
             ? {
                 kind: 'ready',
+                owner,
                 settings,
                 autoSupported,
                 choicesSupported,
@@ -98,14 +108,25 @@ export function HostAgentLaunchSettings({
               }
             : { kind: 'unsupported' }
         )
+        return Boolean(settings)
       }
+      return false
     } catch {
       if (!controller.signal.aborted) {
-        setRead({ kind: 'failed' })
+        if (retainCatalog) {
+          setRefreshFailed(true)
+        } else {
+          setRead({ kind: 'failed' })
+        }
+      }
+      return false
+    } finally {
+      if (!controller.signal.aborted) {
+        setRefreshing(false)
       }
     }
   }, [owner, setRead])
-  useEffect(() => {
+  useLayoutEffect(() => {
     void refresh()
     return () => controllerRef.current?.abort()
   }, [refresh])
@@ -114,22 +135,43 @@ export function HostAgentLaunchSettings({
     mutationTail.current = write
     return write
   }
+  const refreshAfterWrites = (detect: () => void): void => {
+    const controller = controllerRef.current
+    if (readOnly || !controller) {
+      return
+    }
+    // A click can blur an editor and queue its save on this same controller.
+    void enqueue(async () => {
+      const latest = currentRead.current
+      if (controller.signal.aborted || latest.kind !== 'ready' || latest.owner !== owner) {
+        return
+      }
+      if (await refresh()) {
+        detect()
+      }
+    })
+  }
   const write = async (
     mutation: AgentLaunchSettingsMutation,
     acknowledged?: (before: AgentLaunchSettings, after: AgentLaunchSettings) => void
   ): Promise<void> => {
     const controller = controllerRef.current
     const latest = currentRead.current
-    if (readOnly || !controller || controller.signal.aborted || latest.kind !== 'ready') {
+    if (
+      readOnly ||
+      !controller ||
+      controller.signal.aborted ||
+      latest.kind !== 'ready' ||
+      latest.owner !== owner
+    ) {
       throw new Error('agent_launch_settings_unavailable')
     }
     setSaveFailed(false)
     try {
       const settings = await mutateHostAgentLaunchSettings(owner, mutation, controller.signal)
-      if (!controller.signal.aborted) {
-        setRead({ ...latest, settings })
-        acknowledged?.(latest.settings, settings)
-      }
+      controller.signal.throwIfAborted()
+      setRead({ ...latest, settings })
+      acknowledged?.(latest.settings, settings)
     } catch {
       if (!controller.signal.aborted) {
         setSaveFailed(true)
@@ -155,7 +197,7 @@ export function HostAgentLaunchSettings({
         notify(before.agentPermission, after.agentPermission, mutation, follow)
       )
     )
-  if (read.kind === 'loading') {
+  if (read.kind === 'loading' || (read.kind === 'ready' && read.owner !== owner)) {
     return <AgentLaunchSettingsLoading />
   }
   if (read.kind !== 'ready') {
@@ -185,7 +227,19 @@ export function HostAgentLaunchSettings({
   }
   return (
     <div className="space-y-3">
-      <fieldset disabled={readOnly} inert={readOnly} className="min-w-0 space-y-10">
+      {refreshFailed && (
+        <p role="alert" className="text-xs text-destructive">
+          {t(
+            'settings.agents.readFailed',
+            'Couldn’t read agent settings. Check the host connection and try again.'
+          )}
+        </p>
+      )}
+      <fieldset
+        disabled={readOnly || refreshing}
+        inert={readOnly || refreshing}
+        className="min-w-0 space-y-10"
+      >
         <AgentLaunchSettingsCatalog
           settings={read.settings}
           mutate={mutate}
@@ -196,7 +250,8 @@ export function HostAgentLaunchSettings({
           choicesSupported={read.choicesSupported}
           nativeChatPermissionsSupported={read.nativeChatPermissionsSupported}
           chatOwnSupported={read.chatOwnSupported}
-          refreshSettings={() => void refresh()}
+          refreshingHost={refreshing}
+          refreshHost={readOnly ? undefined : refreshAfterWrites}
         />
       </fieldset>
       {saveFailed ? (

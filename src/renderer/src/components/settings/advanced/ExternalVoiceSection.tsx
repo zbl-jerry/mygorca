@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { withTimeout } from '../../../../../shared/concurrency/promise-timeout-fallback'
+import { useManualRefreshFeedback } from './use-manual-refresh-feedback'
 import { useExternalVoice } from '@/components/native-chat/composer/editor/use-external-voice'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -101,7 +103,6 @@ export function ExternalVoiceSection() {
   const previousShortcut = useRef('')
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(false)
-  const [permission, setPermission] = useState<boolean>()
   const [revision, refresh] = useState(0)
   useEffect(() => {
     let current = true
@@ -125,22 +126,6 @@ export function ExternalVoiceSection() {
       window.removeEventListener('mygorca-voice-changed', reload)
     }
   }, [revision])
-  useEffect(() => {
-    let current = true
-    setPermission(undefined)
-    if (saved?.enabled) {
-      void invokeMygo<boolean>('voice.permission')
-        .then((value) => {
-          if (current) {
-            setPermission(value)
-          }
-        })
-        .catch(() => {})
-    }
-    return () => {
-      current = false
-    }
-  }, [saved, revision])
   async function save(config: VoiceConfig) {
     setBusy(true)
     setFailure(false)
@@ -279,34 +264,7 @@ export function ExternalVoiceSection() {
               </Button>
             </div>
           )}
-          {saved.enabled && (
-            <>
-              <SettingsRow
-                label={t('web.mygo.accessibility', 'macOS Accessibility')}
-                description={
-                  permission === undefined
-                    ? t('web.mygo.unknown', 'Not verified')
-                    : permission
-                      ? t('web.mygo.allowed', 'Allowed')
-                      : t(
-                          'web.mygo.permissionHint',
-                          'Allow Mygorca in System Settings → Privacy & Security → Accessibility.'
-                        )
-                }
-                control={
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={busy || dirty}
-                    onClick={() => refresh((n) => n + 1)}
-                  >
-                    {t('web.mygo.recheck', 'Check again')}
-                  </Button>
-                }
-              />
-              <VoiceTest disabled={busy || dirty || !permission} />
-            </>
-          )}
+          {saved.enabled && <VoicePermission saved={saved} disabled={busy || dirty} />}
         </>
       )}
       {failure && (
@@ -327,5 +285,71 @@ export function ExternalVoiceSection() {
         />
       )}
     </SettingsGroup>
+  )
+}
+
+function VoicePermission({ saved, disabled }: { saved: VoiceConfig; disabled: boolean }) {
+  const t = useTranslate()
+  const [permission, setPermission] = useState<boolean | null>()
+  const [revision, recheck] = useState(0)
+  const { begin, finish, pending, feedback } = useManualRefreshFeedback()
+  useEffect(() => {
+    let current = true
+    setPermission(undefined)
+    void withTimeout(invokeMygo<boolean>('voice.permission'), 5000, null).then((result) => {
+      if (current) {
+        const next = typeof result === 'boolean' ? result : null
+        setPermission(next)
+        finish(next !== null)
+      }
+    })
+    return () => {
+      current = false
+    }
+  }, [saved, revision, finish])
+
+  return (
+    <>
+      <SettingsRow
+        label={t('web.mygo.accessibility', 'macOS Accessibility')}
+        description={
+          permission === null ? (
+            <span role="alert" className="text-destructive">
+              {t(
+                'web.mygo.permissionError',
+                'Could not check Accessibility permission. Try again.'
+              )}
+            </span>
+          ) : permission === undefined ? (
+            t('web.mygo.unknown', 'Not verified')
+          ) : permission ? (
+            t('web.mygo.allowed', 'Allowed')
+          ) : (
+            t(
+              'web.mygo.permissionHint',
+              'Allow Mygorca in System Settings → Privacy & Security → Accessibility.'
+            )
+          )
+        }
+        control={
+          <div className="flex flex-wrap items-center gap-2">
+            {feedback}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={disabled || pending || permission === undefined}
+              aria-busy={pending}
+              onClick={() => {
+                begin()
+                recheck((n) => n + 1)
+              }}
+            >
+              {t('web.mygo.recheck', 'Check again')}
+            </Button>
+          </div>
+        }
+      />
+      <VoiceTest disabled={disabled || pending || !permission} />
+    </>
   )
 }

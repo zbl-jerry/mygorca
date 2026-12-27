@@ -1,29 +1,28 @@
-import { useCallback, useEffect, useRef } from 'react'
-import { requireGitOwnerTarget } from './worktree-git-owner-target'
-import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import {
+  useBranchCompareRequest,
+  type BranchCompareRequestOptions,
+  type BranchCompareRefreshKind
+} from './use-branch-compare-request'
+import { appStoreActions } from '@/store/actions'
 import {
   installWindowVisibilityInterval,
   isWindowVisible
 } from '@/lib/window-activity/window-visibility-interval'
-import { sourceControlConnectionId, useSourceControlScope } from '../panel/worktree-scope'
 import { wslBranchCompareRefusals } from './wsl-status-refusals'
-import { readSourceControlBranchCompare, type ReviewCompareBase } from './read-branch-compare'
 import { useWslRefusalRecovery } from './use-refresh-on-host-contact'
 import { useAppStore } from '@/store/index'
-import { createLoadingBranchCompareSummary } from '@/store/slices/editor/git/branch-compare-state'
 import type { GitUpstreamStatus } from '../../../../../../shared/git/status/git-status-types'
 import { shouldClearBranchCompareForMissingBase } from '../../../../../../shared/source-control/decisions/source-control-base-ref-resolution'
 import { slowTaskRequiredIdleMs } from '../../../../lib/source-control/refresh/coalesced-poll-runner'
 import { useBranchCompareRefreshTriggers } from './use-branch-compare-refresh-triggers'
 import { runWithFinally } from '@/lib/run-with-finally'
-import { unwrapIpcErrorMessage } from '@/runtime/errors/ipc-error'
 
 // Slow polls idle for their own duration; explicit mutation/base/manual refreshes remain immediate.
 export const BRANCH_REFRESH_INTERVAL_MS = 30_000
 const BRANCH_REFRESH_IDLE_MULTIPLIER = 1
 const BRANCH_REFRESH_MAX_INTERVAL_MS = 5 * 60_000
 
-type BranchCompareRefreshKind = 'immediate' | 'interval'
 type BranchComparePacing = { lastRunEndedAt: number; lastRunDurationMs: number }
 
 function branchCompareAllowedAt(pacing: BranchComparePacing | undefined): number {
@@ -41,30 +40,21 @@ function branchCompareAllowedAt(pacing: BranchComparePacing | undefined): number
   )
 }
 
-export function useSourceControlBranchCompare({
-  activeRepoTarget,
-  activeWorktreeId,
-  worktreePath,
-  compareBaseRef,
-  reviewCompareBase,
-  isFolder,
-  branchName,
-  isBranchVisible,
-  activeGitStatusHead,
-  remoteStatus
-}: {
-  activeRepoTarget: RuntimeClientTarget | null
-  activeWorktreeId: string | null
-  worktreePath: string | null
-  compareBaseRef: string | null
-  reviewCompareBase: ReviewCompareBase | null
-  isFolder: boolean
-  branchName: string
-  isBranchVisible: boolean
-  activeGitStatusHead: string | null
-  remoteStatus: GitUpstreamStatus | undefined
-}) {
-  const scope = useSourceControlScope()
+export function useSourceControlBranchCompare(
+  options: BranchCompareRequestOptions & {
+    isBranchVisible: boolean
+    activeGitStatusHead: string | null
+    remoteStatus: GitUpstreamStatus | undefined
+  }
+) {
+  const {
+    activeWorktreeId,
+    worktreePath,
+    compareBaseRef,
+    isFolder,
+    isBranchVisible,
+    remoteStatus
+  } = options
   const branchCompareInFlightRef = useRef(false)
   const branchCompareRerunRef = useRef<BranchCompareRefreshKind | null>(null)
   const branchCompareRunPromiseRef = useRef<Promise<void> | null>(null)
@@ -76,63 +66,28 @@ export function useSourceControlBranchCompare({
   )
   const branchComparePollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const branchComparePollEnabledRef = useRef(false)
-  // The panel is not remounted per worktree, so each worktree keeps its own pacing.
-  const branchComparePacingByWorktreeRef = useRef(new Map<string, BranchComparePacing>())
+  // Same-id worktrees on different owners have independent polling budgets.
+  const branchComparePacingByOwnerRef = useRef(new Map<string, BranchComparePacing>())
   const scheduleBranchComparePollRef = useRef<() => void>(() => {})
 
-  const runBranchCompare = useCallback(
-    async (kind: BranchCompareRefreshKind) => {
-      if (!activeWorktreeId || !worktreePath || !compareBaseRef || isFolder) {
-        return
-      }
-      const requestKey = `${activeWorktreeId}:${compareBaseRef}:${Date.now()}`
-      const summary = useAppStore.getState().gitBranchCompareSummaryByWorktree[activeWorktreeId]
-      useAppStore
-        .getState()
-        .beginGitBranchCompareRequest(activeWorktreeId, requestKey, compareBaseRef, {
-          preserveExistingSummary: !!summary && summary.baseRef === compareBaseRef
-        })
-      try {
-        const result = await readSourceControlBranchCompare(
-          {
-            // Compare on the repo owner, which may differ from the focused host.
-            target: requireGitOwnerTarget(activeRepoTarget),
-            worktreeId: activeWorktreeId,
-            worktreePath,
-            connectionId: sourceControlConnectionId(scope, activeWorktreeId)
-          },
-          compareBaseRef,
-          reviewCompareBase,
-          kind
-        )
-        useAppStore.getState().setGitBranchCompareResult(activeWorktreeId, requestKey, result)
-      } catch (error) {
-        useAppStore.getState().setGitBranchCompareResult(activeWorktreeId, requestKey, {
-          summary: {
-            ...createLoadingBranchCompareSummary(compareBaseRef),
-            compareRef: branchName,
-            status: 'error',
-            // Without Electron's "Error invoking remote method …: SomeError:" wrapper.
-            errorMessage:
-              error instanceof Error
-                ? (unwrapIpcErrorMessage(error.message) ?? error.message)
-                : 'Branch compare failed'
-          },
-          entries: []
-        })
-      }
-    },
-    [
-      scope,
-      activeRepoTarget,
-      activeWorktreeId,
-      branchName,
-      compareBaseRef,
-      isFolder,
-      reviewCompareBase,
-      worktreePath
-    ]
+  const { ownerKey, isCurrentOwner, runBranchCompare, ...manualActions } = useBranchCompareRequest(
+    options,
+    refreshBranchCompareRef
   )
+  useLayoutEffect(() => {
+    return () => {
+      // Never replay a queued click through the next owner's callbacks.
+      branchCompareRerunRef.current = null
+      branchCompareRecoveryPendingRef.current = false
+    }
+  }, [ownerKey])
+
+  // The next read can queue behind the previous host. Hide its cached rows before paint.
+  useLayoutEffect(() => {
+    if (activeWorktreeId && isBranchVisible && !isFolder) {
+      appStoreActions.clearGitBranchCompare(activeWorktreeId, { preserveForOwner: ownerKey })
+    }
+  }, [activeWorktreeId, isBranchVisible, isFolder, ownerKey])
 
   const clearBranchComparePollTimer = useCallback((): void => {
     if (branchComparePollTimerRef.current !== null) {
@@ -150,9 +105,7 @@ export function useSourceControlBranchCompare({
       return
     }
     const now = Date.now()
-    const allowedAt = branchCompareAllowedAt(
-      branchComparePacingByWorktreeRef.current.get(activeWorktreeId)
-    )
+    const allowedAt = branchCompareAllowedAt(branchComparePacingByOwnerRef.current.get(ownerKey))
     if (now >= allowedAt) {
       void startBranchCompareRef.current('interval')
       return
@@ -163,10 +116,13 @@ export function useSourceControlBranchCompare({
         void startBranchCompareRef.current('interval')
       }
     }, allowedAt - now)
-  }, [activeWorktreeId])
+  }, [activeWorktreeId, ownerKey])
 
   const startBranchCompare = useCallback(
     async (kind: BranchCompareRefreshKind) => {
+      if (!isCurrentOwner()) {
+        return
+      }
       if (kind !== 'interval') {
         clearBranchComparePollTimer()
       }
@@ -180,7 +136,7 @@ export function useSourceControlBranchCompare({
         return branchCompareRunPromiseRef.current ?? undefined
       }
       if (kind === 'interval' && activeWorktreeId) {
-        const pacing = branchComparePacingByWorktreeRef.current.get(activeWorktreeId)
+        const pacing = branchComparePacingByOwnerRef.current.get(ownerKey)
         if (Date.now() < branchCompareAllowedAt(pacing)) {
           scheduleBranchComparePoll()
           return
@@ -196,7 +152,7 @@ export function useSourceControlBranchCompare({
           const endedAt = Date.now()
           if (activeWorktreeId) {
             // Pace the worktree this run compared, even if the panel has moved on since.
-            branchComparePacingByWorktreeRef.current.set(activeWorktreeId, {
+            branchComparePacingByOwnerRef.current.set(ownerKey, {
               lastRunEndedAt: endedAt,
               lastRunDurationMs: endedAt - startedAt
             })
@@ -222,7 +178,14 @@ export function useSourceControlBranchCompare({
         }
       })
     },
-    [activeWorktreeId, clearBranchComparePollTimer, runBranchCompare, scheduleBranchComparePoll]
+    [
+      activeWorktreeId,
+      clearBranchComparePollTimer,
+      isCurrentOwner,
+      ownerKey,
+      runBranchCompare,
+      scheduleBranchComparePoll
+    ]
   )
   const refreshBranchCompare = useCallback(
     () => startBranchCompare('immediate'),
@@ -247,7 +210,7 @@ export function useSourceControlBranchCompare({
     return refreshBranchCompareRef.current()
   }, [activeWorktreeId, compareBaseRef, scheduleBranchComparePoll])
   // Publish before consumer effects, never during render where discarded renders could install callbacks.
-  useEffect(() => {
+  useLayoutEffect(() => {
     refreshBranchCompareRef.current = refreshBranchCompare
     recoverBranchCompareRef.current = recoverBranchCompare
     startBranchCompareRef.current = startBranchCompare
@@ -261,16 +224,7 @@ export function useSourceControlBranchCompare({
     }
   })
 
-  useBranchCompareRefreshTriggers({
-    activeWorktreeId,
-    worktreePath,
-    compareBaseRef,
-    isFolder,
-    isBranchVisible,
-    activeGitStatusHead,
-    remoteStatus,
-    refreshBranchCompareRef
-  })
+  useBranchCompareRefreshTriggers({ ...options, refreshBranchCompareRef })
 
   useEffect(() => {
     if (!activeWorktreeId || !worktreePath || !isBranchVisible || !compareBaseRef || isFolder) {
@@ -296,6 +250,7 @@ export function useSourceControlBranchCompare({
     compareBaseRef,
     isBranchVisible,
     isFolder,
+    ownerKey,
     worktreePath
   ])
 
@@ -311,8 +266,12 @@ export function useSourceControlBranchCompare({
     ) {
       return
     }
-    useAppStore.getState().clearGitBranchCompare(activeWorktreeId)
+    appStoreActions.clearGitBranchCompare(activeWorktreeId)
   }, [activeWorktreeId, compareBaseRef, isFolder, remoteStatus])
 
-  return { refreshBranchCompare, refreshBranchCompareRef }
+  return {
+    refreshBranchCompare,
+    refreshBranchCompareRef,
+    ...manualActions
+  }
 }

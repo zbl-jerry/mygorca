@@ -28,6 +28,9 @@ import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
 import { appStoreActions } from '@/store/actions'
 import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
 import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from '@/web/preload-api/mygo'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { isMygoUpdateBusy, useMygoUpdateState } from '@/app-shell/updates/use-mygo-update-state'
 
 const DOCS_URL = 'https://orca.dev/docs'
 const CHANGELOG_URL = 'https://orca.dev/changelog'
@@ -158,6 +161,9 @@ export function HelpMenuItems({
   const openSettingsPage = appStoreActions.openSettingsPage
   const openSettingsTarget = appStoreActions.openSettingsTarget
   const updateStatus = useAppStoreKey('updateStatus')
+  const web = isWebClientLocation()
+  const [desktop] = useMygoUpdateState(web && selfHosted && hasMygo())
+  const canCheckForUpdates = !web || (desktop?.enabled && !desktop.previousBundlePending)
   const updateCheckModifiersRef = React.useRef(NO_UPDATE_CHECK_MODIFIERS)
   const updateCheckHint = getUpdateCheckHint()
 
@@ -215,20 +221,28 @@ export function HelpMenuItems({
       </DropdownMenuItem>
       <HelpExternalMenuItems showInnerSeparator={dividers === 'default'} />
       <DropdownMenuSeparator />
-      <DropdownMenuItem
-        disabled={updateStatus.state === 'checking' || updateStatus.state === 'downloading'}
-        onPointerDown={handleCheckForUpdatesPointerDown}
-        onSelect={handleCheckForUpdates}
-        title={updateCheckHint}
-      >
-        {updateStatus.state === 'checking' ? (
-          <Loader2 className="size-3.5 animate-spin" />
-        ) : (
-          <RefreshCw className="size-3.5" />
-        )}
-        {t('auto.components.sidebar.SidebarSettingsHelpMenu.29c56f30ee', 'Check for Updates')}
-      </DropdownMenuItem>
-      {innerSeparator}
+      {canCheckForUpdates && (
+        <>
+          <DropdownMenuItem
+            disabled={
+              desktop
+                ? isMygoUpdateBusy(desktop)
+                : updateStatus.state === 'checking' || updateStatus.state === 'downloading'
+            }
+            onPointerDown={handleCheckForUpdatesPointerDown}
+            onSelect={handleCheckForUpdates}
+            title={updateCheckHint}
+          >
+            {(desktop ? desktop.phase === 'checking' : updateStatus.state === 'checking') ? (
+              <Loader2 className="size-3.5 animate-spin" />
+            ) : (
+              <RefreshCw className="size-3.5" />
+            )}
+            {t('auto.components.sidebar.SidebarSettingsHelpMenu.29c56f30ee', 'Check for Updates')}
+          </DropdownMenuItem>
+          {innerSeparator}
+        </>
+      )}
       <DropdownMenuItem onSelect={onRestartOrca} disabled={isRestartingOrca}>
         <RotateCw className="size-3.5" />
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.ad3d3ed7f1', 'Restart Orca')}

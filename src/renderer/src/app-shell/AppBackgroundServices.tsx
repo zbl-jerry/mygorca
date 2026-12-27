@@ -6,6 +6,8 @@ import { TerminalSessionNameSyncGate } from '../lib/agent-session/history/sessio
 import { SavedHostScopeWidenGate } from '../components/sidebar/worktree-list/listing/SavedHostScopeWidenGate'
 import { RemoteHostBrowserControlNoticeHost } from '../components/browser-pane/remote-host-control/RemoteHostBrowserControlNoticeHost'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { hasMygoAwake } from '@/web/preload-api/mygo'
+import { MygoAwakeSync } from './MygoAwakeSync'
 import { ActiveWorkspaceSyncGate } from './ActiveWorkspaceSyncGate'
 import { usePairedMobileDevices } from '../components/mobile/paired-mobile-devices'
 import { useBotsEnabled, useHasListedBot, useHasSyncedConnectorBot } from '../lib/bot-catalog'
@@ -97,6 +99,7 @@ export function AppBackgroundServices(): React.JSX.Element {
           <WorkspacePortScanner />
         </LazyBackgroundService>
       ) : null}
+      {workspaceSessionReady && hasMygoAwake() ? <MygoAwakeSync /> : null}
       <ActiveWorkspaceSyncGate />
       {desktop && window.api?.platform?.get().platform === 'darwin' ? (
         <LazyBackgroundService boundaryId="app.background.macos-tcc-prompt-notice">

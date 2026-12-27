@@ -5,6 +5,7 @@ import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
+import { useManualRefreshFeedback } from '../use-manual-refresh-feedback'
 
 type ProxyErrorCode = 'request' | 'enterManualUrl'
 
@@ -18,7 +19,9 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
   const [statusError, setStatusError] = useState(false)
   const [result, setResult] = useState('')
   const [errorCode, setErrorCode] = useState<ProxyErrorCode | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [acting, setActing] = useState(false)
+  const { begin, finish, pending, feedback } = useManualRefreshFeedback()
+  const busy = acting || pending
   const [target, setTarget] = useState('')
   const address = useRef<HTMLInputElement>(null)
   const bypass = useRef<HTMLInputElement>(null)
@@ -43,7 +46,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
       const nextTarget = native ? selected.id : undefined
       if (nativeTarget.current?.id !== nextTarget) {
         nativeTarget.current = native ? { id: selected.id } : null
-        setBusy(false)
+        setActing(false)
         setLocal(false)
         setResult('')
         setErrorCode(null)
@@ -53,7 +56,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
         method: 'settings.proxyStatus',
         executionHost: selected.id === primary.id ? 'local' : toRuntimeExecutionHostId(selected.id)
       })
-      if (!response.ok || typeof response.result !== 'string') {
+      if (!response.ok || typeof response.result !== 'string' || !response.result.trim()) {
         throw new Error('Unavailable')
       }
       if (current === revision.current) {
@@ -61,6 +64,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
         setLocal(native)
         setStatusError(false)
         setStatus(response.result)
+        finish(true)
       }
     } catch {
       if (current === revision.current) {
@@ -68,9 +72,10 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
         setHostDisplay(null)
         setStatusError(true)
         setStatus('')
+        finish(false)
       }
     }
-  }, [environmentId])
+  }, [environmentId, finish])
   useEffect(() => {
     void refresh()
     window.addEventListener('online', refresh)
@@ -93,7 +98,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
     if (!local || current === null || busy) {
       return
     }
-    setBusy(true)
+    setActing(true)
     setErrorCode(null)
     setResult('')
     try {
@@ -115,7 +120,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
       setErrorCode('request')
     } finally {
       if (current === nativeTarget.current) {
-        setBusy(false)
+        setActing(false)
       }
     }
   }
@@ -160,10 +165,20 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
           {t('web.mygo.proxy.readOnly', 'Read only. Change this host’s proxy on its own desktop.')}
         </p>
       )}
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void refresh()}>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={busy}
+          aria-busy={pending}
+          onClick={() => {
+            begin()
+            void refresh()
+          }}
+        >
           {t('web.mygo.proxy.recheck', 'Recheck proxy')}
         </Button>
+        {feedback}
         {local && (
           <>
             <Button
@@ -261,7 +276,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
               {t('web.mygo.proxy.testConnection', 'Test connection')}
             </Button>
           </div>
-          {busy && (
+          {acting && (
             <p role="status">
               {t('web.mygo.proxy.waiting', 'Waiting for confirmation or host response…')}
             </p>

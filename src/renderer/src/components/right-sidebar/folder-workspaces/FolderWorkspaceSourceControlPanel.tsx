@@ -1,8 +1,9 @@
 import { useRepoSshGate } from '@/lib/workspace/catalog/use-repo-ssh-gate'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { selectSidebarChildrenByParentIdentity } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useLayoutEffect, useMemo, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
+import { toast } from 'sonner'
 import { useAppStore } from '@/store/index'
 import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
 import { activateAndRevealWorktree } from '@/lib/workspace/activation/worktree-activation'
@@ -18,7 +19,7 @@ import { OverlayActivityOwner } from '@/components/ui/use-overlay-focus-scope'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { getWorktreeGitIdentityDisplay } from '../../../../../shared/worktree/row-display/git-identity-display'
-import { isFolderRepo } from '../../../../../shared/repository/repo-kind'
+import { isFolderRepo, isGitRepoKind } from '../../../../../shared/repository/repo-kind'
 import { SourceControlPanel } from '../source-control/panel/panel'
 import {
   SourceControlScopeProvider,
@@ -29,7 +30,10 @@ import { SourceControlHeaderActionsSlot } from '../source-control/panel/header-a
 import { useWorktreeGitStatusObservation } from '../source-control/sync/use-worktree-git-status-observation'
 import { useSectionOnScreen } from '../source-control/panel/section-viewport-presence'
 import { FolderWorkspaceEmptyState } from './folder-workspace-empty-state'
-import { FolderWorkspaceNestedReposSection } from './FolderWorkspaceNestedReposSection'
+import {
+  FolderWorkspaceNestedReposSection,
+  useNestedRepoStatus
+} from './FolderWorkspaceNestedReposSection'
 import {
   FOLDER_WORKTREE_CARD_CLASS,
   FolderWorktreeSectionHeader
@@ -39,11 +43,11 @@ const EMPTY_ENTRIES: readonly unknown[] = []
 type SectionProps = {
   owner: SourceControlScope
   scrollRoot: Element | null
-  refreshers: Set<() => void>
+  registerRefresh: (refresh: () => void) => () => void
 }
 
 const WorktreeSection = memo(
-  function WorktreeSection({ owner, scrollRoot, refreshers }: SectionProps) {
+  function WorktreeSection({ owner, scrollRoot, registerRefresh }: SectionProps) {
     const t = useTranslate()
     useUiLanguageRevision()
     const id = owner.worktreeId
@@ -61,13 +65,12 @@ const WorktreeSection = memo(
     if (expanded === undefined && statusKnown) {
       setExpanded(entries.length > 0)
     }
-    const refreshNow = useWorktreeGitStatusObservation(owner, { enabled: true })
-    useEffect(() => {
-      refreshers.add(refreshNow)
-      return () => {
-        refreshers.delete(refreshNow)
-      }
-    }, [refreshNow, refreshers])
+    const canRefresh = connected && !!id && !!owner.worktree.path && isGitRepoKind(owner.repo)
+    const refreshNow = useWorktreeGitStatusObservation(owner, { enabled: canRefresh })
+    useLayoutEffect(
+      () => (canRefresh ? registerRefresh(refreshNow) : undefined),
+      [canRefresh, refreshNow, registerRefresh]
+    )
     const [sectionRef, onScreen] = useSectionOnScreen(scrollRoot)
     const bodyShown =
       isExpanded && connected && (statusKnown || error !== undefined || isFolderRepo(owner.repo))
@@ -163,7 +166,7 @@ const WorktreeSection = memo(
   },
   (left, right) =>
     left.scrollRoot === right.scrollRoot &&
-    left.refreshers === right.refreshers &&
+    left.registerRefresh === right.registerRefresh &&
     left.owner.worktree === right.owner.worktree &&
     left.owner.repo === right.owner.repo &&
     left.owner.placementWorkspaceId === right.owner.placementWorkspaceId
@@ -214,12 +217,35 @@ export default function FolderWorkspaceSourceControlPanel() {
   )
   const [scrollRoot, setScrollRoot] = useState<HTMLDivElement | null>(null)
   const [refreshers] = useState(() => new Set<() => void>())
-  const [nestedRefreshTick, setNestedRefreshTick] = useState(0)
+  const [hasRefreshers, setHasRefreshers] = useState(false)
+  const registerRefresh = useCallback(
+    (refreshNow: () => void) => {
+      refreshers.add(refreshNow)
+      setHasRefreshers(true)
+      return () => {
+        refreshers.delete(refreshNow)
+        setHasRefreshers(refreshers.size > 0)
+      }
+    },
+    [refreshers]
+  )
+  const nested = useNestedRepoStatus(resolution.folderWorkspace)
   // Each section's scheduler applies the status tier, coalescing, abort and stale-result guards.
   const refresh = () => {
-    setNestedRefreshTick((n) => n + 1)
+    if (nested.canRefresh && !nested.busy) {
+      nested.refresh()
+    }
     for (const refreshNow of refreshers) {
       refreshNow()
+    }
+    if (!nested.canRefresh && refreshers.size) {
+      toast.info(
+        t(
+          'auto.components.right.sidebar.SourceControl.refreshRequested',
+          'Worktree refresh requested'
+        ),
+        { id: 'folder-worktrees-refresh' }
+      )
     }
   }
   return (
@@ -235,33 +261,32 @@ export default function FolderWorkspaceSourceControlPanel() {
             )}
           </div>
         </div>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={refresh}
-              aria-label={t(
-                'auto.components.right.sidebar.SourceControl.refreshAll',
-                'Refresh all'
-              )}
-            >
-              <RefreshCw className="size-3.5" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {t('auto.components.right.sidebar.SourceControl.refreshAll', 'Refresh all')}
-          </TooltipContent>
-        </Tooltip>
+        {hasRefreshers || nested.canRefresh ? (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                disabled={nested.busy}
+                aria-busy={nested.busy}
+                onClick={refresh}
+                aria-label={t(
+                  'auto.components.right.sidebar.SourceControl.refreshAll',
+                  'Refresh all'
+                )}
+              >
+                <RefreshCw className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {t('auto.components.right.sidebar.SourceControl.refreshAll', 'Refresh all')}
+            </TooltipContent>
+          </Tooltip>
+        ) : null}
       </div>
       {owners.length === 0 ? (
         <div className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2">
-          {resolution.folderWorkspace ? (
-            <FolderWorkspaceNestedReposSection
-              folderWorkspace={resolution.folderWorkspace}
-              refreshTick={nestedRefreshTick}
-            />
-          ) : null}
+          <FolderWorkspaceNestedReposSection status={nested} />
           <FolderWorkspaceEmptyState
             folderWorkspace={resolution.folderWorkspace ?? null}
             showRepoActions={resolution.owners.length === 0}
@@ -280,18 +305,13 @@ export default function FolderWorkspaceSourceControlPanel() {
           ref={setScrollRoot}
           className="scrollbar-sleek flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2"
         >
-          {resolution.folderWorkspace ? (
-            <FolderWorkspaceNestedReposSection
-              folderWorkspace={resolution.folderWorkspace}
-              refreshTick={nestedRefreshTick}
-            />
-          ) : null}
+          <FolderWorkspaceNestedReposSection status={nested} />
           {owners.map((owner) => (
             <WorktreeSection
               key={attachedWorktreeOwnerKey(owner)}
               owner={owner}
               scrollRoot={scrollRoot}
-              refreshers={refreshers}
+              registerRefresh={registerRefresh}
             />
           ))}
         </div>

@@ -1,3 +1,5 @@
+import { unwrapIpcErrorMessage } from '@/runtime/errors/ipc-error'
+import { createLoadingBranchCompareSummary } from '@/store/slices/editor/git/branch-compare-state'
 import type { GitBranchCompareResult } from '../../../../../../shared/git/diff/git-diff-compare-types'
 import { getRuntimeGitBranchCompareNotingWslRefusal } from './wsl-status-refusals'
 
@@ -12,7 +14,8 @@ export async function readSourceControlBranchCompare(
   context: Parameters<typeof getRuntimeGitBranchCompareNotingWslRefusal>[0],
   compareBaseRef: string,
   reviewBase: ReviewCompareBase | null,
-  kind: 'immediate' | 'interval'
+  kind: 'immediate' | 'interval',
+  stillCurrent: () => boolean
 ): Promise<GitBranchCompareResult> {
   const read = (baseRef: string) =>
     getRuntimeGitBranchCompareNotingWslRefusal(
@@ -25,7 +28,30 @@ export async function readSourceControlBranchCompare(
     return read(compareBaseRef)
   }
   const result = await read(reviewBase.ref)
+  if (!stillCurrent()) {
+    return result
+  }
   const missing = result.summary.status === 'invalid-base'
   reviewBase.setMissing(missing)
   return missing ? read(reviewBase.standInRef) : result
+}
+
+export function branchCompareFailure(
+  compareBaseRef: string,
+  branchName: string,
+  error: unknown
+): GitBranchCompareResult {
+  return {
+    summary: {
+      ...createLoadingBranchCompareSummary(compareBaseRef),
+      compareRef: branchName,
+      status: 'error',
+      // Without Electron's "Error invoking remote method …: SomeError:" wrapper.
+      errorMessage:
+        error instanceof Error
+          ? (unwrapIpcErrorMessage(error.message) ?? error.message)
+          : 'Branch compare failed'
+    },
+    entries: []
+  }
 }

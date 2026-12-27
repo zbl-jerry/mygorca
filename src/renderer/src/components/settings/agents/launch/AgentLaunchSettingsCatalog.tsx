@@ -9,7 +9,8 @@ import {
 } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
 import { useChatProgramFacts } from '@/lib/agent-session/launch/inventory/host-chat-program-acquisition'
 import { useEffect, useMemo } from 'react'
-import { useAppStore } from '@/store/index'
+import { appStoreActions } from '@/store/actions'
+import { useInstalledAgentRefresh } from './use-installed-agent-refresh'
 import { recomputeOn } from '@/lib/recompute-on'
 import type {
   AgentLaunchSettings,
@@ -83,7 +84,8 @@ export function AgentLaunchSettingsCatalog({
   detectionTarget,
   hostName,
   renderPermissions,
-  refreshSettings,
+  refreshHost,
+  refreshingHost = false,
   autoSupported = true,
   choicesSupported = true,
   nativeChatPermissionsSupported = false,
@@ -95,7 +97,8 @@ export function AgentLaunchSettingsCatalog({
   detectionTarget: AgentDetectionTarget
   hostName: string | null
   renderPermissions: AgentPermissionsRenderer
-  refreshSettings?: () => void
+  refreshHost?: (detect: () => void) => void
+  refreshingHost?: boolean
   autoSupported?: boolean
   choicesSupported?: boolean
   nativeChatPermissionsSupported?: boolean
@@ -109,17 +112,14 @@ export function AgentLaunchSettingsCatalog({
   const t = useTranslate()
   // Changing a command can move its row between the installed and undetected lists.
   const resetUndoSession = useResetUndoSession()
-  const {
-    detectedIds: detected,
-    detectionFailed,
-    isRefreshing,
-    refresh
-  } = useDetectedAgents(detectionTarget, 'all')
+  const detection = useDetectedAgents(detectionTarget, 'all')
+  const { detectedIds: detected, detectionFailed, isRefreshing, refresh } = detection
+  const manual = useInstalledAgentRefresh(detectionTarget, detection)
   const localWorktreeId = detectionTarget.kind === 'local' ? detectionTarget.worktreeId : undefined
   const isLocalTarget = detectionTarget.kind === 'local'
   useEffect(() => {
     if (isLocalTarget) {
-      void useAppStore.getState().refreshDetectedAgentsIfStale(localWorktreeId, true)
+      void appStoreActions.refreshDetectedAgentsIfStale(localWorktreeId, true)
     }
   }, [isLocalTarget, localWorktreeId])
   const detectedIds = useMemo(() => (detected ? new Set(detected) : null), [detected])
@@ -378,16 +378,19 @@ export function AgentLaunchSettingsCatalog({
         detectedAgents={installedAgents}
         undetectedAgents={undetectedAgents}
         detectionPending={detectedIds === null}
-        detectionFailed={detectionFailed}
-        isRefreshing={isRefreshing}
+        detectionFailed={detectionFailed || manual.failed}
+        isRefreshing={isRefreshing || refreshingHost}
         activeServerEnvironmentId={
           detectionTarget.kind === 'runtime' ? detectionTarget.environmentId : null
         }
         activeServerName={hostName}
-        onRefresh={() => {
-          void refresh()
-          refreshSettings?.()
-        }}
+        onRefresh={
+          local
+            ? () => void manual.run()
+            : refreshHost
+              ? () => refreshHost(() => void manual.run())
+              : undefined
+        }
         getRowProps={rowProps}
       />
     </ResetUndoSessionContext>

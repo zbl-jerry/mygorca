@@ -7,6 +7,8 @@ import {
   SelectItem
 } from '@/components/ui/select'
 import { useEffect, useState } from 'react'
+import { withTimeout } from '../../../../../shared/concurrency/promise-timeout-fallback'
+import { useManualRefreshFeedback } from './use-manual-refresh-feedback'
 import { Button } from '@/components/ui/button'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { getActiveWebEnvironmentOrNull } from '@/web/runtime/client/web-active-environment-ref'
@@ -68,10 +70,11 @@ function HostProfiles({ host }: { host: string }) {
   const [profiles, setProfiles] = useState<ClaudeProfile[]>()
   const [editor, setEditor] = useState<Editor>()
   const [errorKey, setErrorKey] = useState<'read' | 'apply' | 'newTokenRequired' | null>(null)
-  const [loading, setLoading] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const { begin, finish, pending, feedback } = useManualRefreshFeedback()
   const [submitting, setSubmitting] = useState(false)
   const [refresh, setRefresh] = useState(0)
-  const busy = loading || submitting
+  const busy = loading || submitting || pending
   const actionLabels: Record<Editor['action'], string> = {
     New: t('web.mygo.claude.newProfile', 'New profile'),
     Edit: t('web.mygo.claude.edit', 'Edit'),
@@ -83,28 +86,23 @@ function HostProfiles({ host }: { host: string }) {
     let active = true
     setLoading(true)
     setErrorKey(null)
-    void readProfiles(host)
-      .then(
-        (items) => {
-          if (active) {
-            setProfiles(items)
-          }
-        },
-        () => {
-          if (active) {
-            setErrorKey('read')
-          }
-        }
-      )
-      .finally(() => {
-        if (active) {
-          setLoading(false)
-        }
-      })
+    void withTimeout(readProfiles(host), 30_000, null).then((items) => {
+      if (!active) {
+        return
+      }
+      const success = Array.isArray(items)
+      if (success) {
+        setProfiles(items)
+      } else {
+        setErrorKey('read')
+      }
+      setLoading(false)
+      finish(success)
+    })
     return () => {
       active = false
     }
-  }, [host, refresh])
+  }, [host, refresh, finish])
   async function apply(command: unknown) {
     if (submitting) {
       return
@@ -147,10 +145,15 @@ function HostProfiles({ host }: { host: string }) {
           variant="outline"
           size="xs"
           disabled={busy}
-          onClick={() => setRefresh((n) => n + 1)}
+          aria-busy={pending}
+          onClick={() => {
+            begin()
+            setRefresh((n) => n + 1)
+          }}
         >
           {t('web.mygo.claude.refresh', 'Refresh')}
         </Button>
+        {feedback}
         {writable && (
           <Button size="xs" disabled={busy} onClick={() => setEditor({ action: 'New' })}>
             {t('web.mygo.claude.newProfile', 'New profile')}

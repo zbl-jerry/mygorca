@@ -56,7 +56,7 @@ export function useDetectedAgents(
   inventory: 'enabled' | 'all' = 'enabled',
   /** A tab group's launch surface keeps what it observed across a released layout's remount. */
   observationGroup?: AgentObservationGroup
-): UseDetectedAgentsResult {
+): UseDetectedAgentsResult & { inventoryKey: string | null } {
   const viewActive = useAppStateViewActive()
   const target = normalizeAgentDetectionTarget(connectionId)
   const observationWorktreeId = observationGroup?.worktreeId
@@ -277,6 +277,7 @@ export function useDetectedAgents(
   ])
 
   return {
+    inventoryKey: localContextKey ?? recordKey,
     detectedIds,
     isLoading,
     detectionFailed,

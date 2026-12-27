@@ -15,7 +15,11 @@ import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { MultiRepoWorkspaceStatusSnapshot } from '../../../../../shared/project/source-control/multi-repo-source-control-types'
 import type { TaskFolderMemberCheckout } from '../../../../../shared/project/task-folder/task-folder-types'
 import { openHeaderCreateComposer } from '@/lib/workspace/creation/header-create-workspace-target'
-import { RepositoryStatusList } from './FolderWorkspaceNestedReposSection'
+import {
+  RepositoryStatusList,
+  hasMultiRepoStatus,
+  readMultiRepoStatus
+} from './FolderWorkspaceNestedReposSection'
 
 export function OriginalFolderOverview({
   repo,
@@ -45,10 +49,14 @@ export function OriginalFolderOverview({
   const [refresh, setRefresh] = useState(0)
   const [read, setRead] = useState<{
     members: typeof members
-    value: MultiRepoWorkspaceStatusSnapshot | string
+    value: MultiRepoWorkspaceStatusSnapshot | string | null
   } | null>(null)
-  const result = read?.members === members ? read.value : null
+  const supported = hasMultiRepoStatus()
+  const result = !supported ? null : read?.members === members ? read.value : undefined
   useEffect(() => {
+    if (!supported) {
+      return
+    }
     let active = true
     const explicitMembers: TaskFolderMemberCheckout[] = members.flatMap((m) =>
       m.path && !parseWslUncPath(m.path)
@@ -64,24 +72,26 @@ export function OriginalFolderOverview({
           ]
         : []
     )
-    void window.api.projects
-      .getMultiRepoStatus({ workspaceRoot: repo.path, explicitMembers, discoverNested: false })
-      .then(
-        (snapshot) => {
-          if (active) {
-            setRead({ members, value: snapshot })
-          }
-        },
-        (error: unknown) => {
-          if (active) {
-            setRead({ members, value: readIpcErrorDetail(error) ?? String(error) })
-          }
+    void readMultiRepoStatus({
+      workspaceRoot: repo.path,
+      explicitMembers,
+      discoverNested: false
+    }).then(
+      (snapshot) => {
+        if (active) {
+          setRead({ members, value: snapshot })
         }
-      )
+      },
+      (error: unknown) => {
+        if (active) {
+          setRead({ members, value: readIpcErrorDetail(error) ?? String(error) })
+        }
+      }
+    )
     return () => {
       active = false
     }
-  }, [repo.path, members, refresh])
+  }, [repo.path, members, refresh, supported])
   const snapshot = typeof result === 'string' ? null : result
   const loaded = new Set(snapshot?.repositories.map((r) => r.memberId))
   return (
@@ -91,18 +101,20 @@ export function OriginalFolderOverview({
           <h3 className="text-[13px] font-semibold">
             {t('sourceControl.multiRepo.projectOverview', 'Original checkouts')}
           </h3>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t('sourceControl.multiRepo.refresh', 'Refresh repositories')}
-            disabled={result === null}
-            onClick={() => {
-              setRead(null)
-              setRefresh((n) => n + 1)
-            }}
-          >
-            <RefreshCw className="size-3.5" />
-          </Button>
+          {result !== null ? (
+            <Button
+              variant="ghost"
+              size="icon-xs"
+              aria-label={t('sourceControl.multiRepo.refresh', 'Refresh repositories')}
+              disabled={result === undefined}
+              onClick={() => {
+                setRead(null)
+                setRefresh((n) => n + 1)
+              }}
+            >
+              <RefreshCw className="size-3.5" />
+            </Button>
+          ) : null}
         </div>
         <p className="text-xs text-muted-foreground">
           {t(
@@ -121,7 +133,11 @@ export function OriginalFolderOverview({
         </Button>
       </div>
       <div className="scrollbar-sleek min-h-0 flex-1 space-y-2 overflow-y-auto p-2">
-        {typeof result === 'string' ? (
+        {result === null ? (
+          <p className="text-xs text-muted-foreground">
+            {t('sourceControl.multiRepo.unavailable', 'Unavailable')}
+          </p>
+        ) : typeof result === 'string' ? (
           <p role="alert" className="wrap-anywhere text-xs text-destructive">
             {result}
           </p>

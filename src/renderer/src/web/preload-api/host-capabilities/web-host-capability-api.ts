@@ -38,13 +38,6 @@ export function createPreflightApi(): NonNullable<Partial<PreloadApi>['preflight
       tokenConfigured: false
     }
   }
-  const fallbackRefreshAgents: RefreshAgentsResult = {
-    agents: [],
-    addedPathSegments: [],
-    shellHydrationOk: false,
-    pathSource: 'sync_seed_only',
-    pathFailureReason: 'spawn_error'
-  }
   type WindowsTerminalCapabilityBridgeResult = {
     wslAvailable: boolean
     wslDistros: string[]
@@ -68,18 +61,9 @@ export function createPreflightApi(): NonNullable<Partial<PreloadApi>['preflight
     },
     // The zcode probe spawns a host CLI; web must not decide the host’s install state.
     zcodeInteractiveCapability: async () => 'unknown' as const,
-    detectAgents: async () => {
-      if (!requireActiveEnvironmentOrNull()) {
-        return []
-      }
-      return callRuntimeResult<string[]>('preflight.detectAgents').catch(() => [])
-    },
+    detectAgents: () => callRuntimeResult<string[]>('preflight.detectAgents'),
     refreshAgents: (args) =>
-      requireActiveEnvironmentOrNull()
-        ? callRuntimeResult('preflight.refreshAgents', args)
-            .then((result) => result as RefreshAgentsResult)
-            .catch(() => fallbackRefreshAgents)
-        : Promise.resolve(fallbackRefreshAgents),
+      callRuntimeResult<RefreshAgentsResult>('preflight.refreshAgents', args),
     detectRemoteAgents: async (args) =>
       requireActiveEnvironmentOrNull()
         ? callRuntimeResult<string[]>('preflight.detectRemoteAgents', args).catch(() => [])

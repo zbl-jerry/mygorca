@@ -56,6 +56,7 @@ func (d *Desktop) guardPage(w *mygo.Window) {
 		if d.win.Load() == w && d.revoked.CompareAndSwap(false, true) {
 			d.approval.Store(nil)
 			d.grants.clear()
+			d.awake.stop()
 			d.voice.release()
 			d.banners.release()
 			d.host.disconnect()
@@ -65,6 +66,7 @@ func (d *Desktop) guardPage(w *mygo.Window) {
 	w.Page().OnWillNavigate(func(e *mygo.NavigateEvent) { e.PreventDefault() })
 	w.Page().OnDidNavigate(func(target string) {
 		d.grants.clear()
+		d.awake.stop()
 		d.voice.release()
 		d.banners.release()
 		if target != clean && sha256.Sum256([]byte(target)) != initial {
@@ -84,6 +86,7 @@ func (d *Desktop) watchHost(w *mygo.Window, root string, keep *atomic.Bool) {
 			mygo.Dialog.Message(mygo.MessageOptions{Parent: w, Message: "Local pairing could not be saved", Detail: "Check storage permissions and free space, then choose Host → Repair Local Pairing."})
 		}
 	})
+	mygo.RunOnMain(d.awake.stop)
 	if h.stopping.Load() {
 		return
 	}

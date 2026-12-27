@@ -1,16 +1,10 @@
+import type { MygoWork } from './mygo-work'
 import { prepareUpdateRecovery } from './mygo-update-recovery'
 import { requestMygoUpdateShutdown } from './host-lifecycle/orcad-lifecycle'
 import { holdOrcadTerminalAdmissionUntilExit } from './host-lifecycle/managed-stop/orcad-stop-terminal-admission'
 import { untilAborted } from './updates/orcad-terminal-restart-safety'
 import { getLocalPtyProvider } from '../providers/pty/registry'
 import type { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
-
-export type MygoWork = {
-  hasStagedMigration: () => boolean
-  automationsBusy: () => boolean
-  agentStates: () => readonly { state: string }[]
-  emulatorsBusy: () => Promise<boolean>
-}
 
 export async function stopForMygoUpdate(
   arg: string,

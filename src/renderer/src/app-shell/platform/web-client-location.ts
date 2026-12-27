@@ -1,4 +1,4 @@
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo, hasMygoAwake } from '@/web/preload-api/mygo'
 
 export function isWebClientLocation(): boolean {
   if (typeof window === 'undefined') {
@@ -15,4 +15,8 @@ export function isWebClientLocation(): boolean {
 /** True for Electron desktop and MyGo's local native shell; false for plain remote web browsers. */
 export function hasLocalDesktopHostCapabilities(isWebClient = isWebClientLocation()): boolean {
   return !isWebClient || hasMygo()
+}
+
+export function supportsComputerAwake(isWebClient = isWebClientLocation()): boolean {
+  return !isWebClient || hasMygoAwake()
 }

@@ -5,6 +5,7 @@ export type ComputerAwakeMode = (typeof COMPUTER_AWAKE_MODES)[number]
 export type ComputerAwakeStatus = {
   mode: ComputerAwakeMode
   active: boolean
+  unavailable?: boolean
 }
 
 export function normalizeComputerAwakeMode(

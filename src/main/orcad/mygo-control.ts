@@ -1,9 +1,10 @@
 import { nativeClaudeMenu, applyDesktopClaudeChange, listDesktopClaude } from './mygo-claude'
+import { readMygoActivity, shouldKeepAwake, type MygoWork } from './mygo-work'
 import { createMygoApproval } from './mygo-approval'
 import { hostProxySnapshot } from '../network/host-proxy-status'
 import { manageMygoProxy } from './mygo-proxy'
 import { verifyUpdateRecovery } from './mygo-update-recovery'
-import { stopForMygoUpdate, type MygoWork } from './mygo-update'
+import { stopForMygoUpdate } from './mygo-update'
 import { setRelayReconciler } from './runtime-relay/session'
 import { manageForward } from './runtime-relay/port-forward'
 import { isSelfHostedEndpoint } from '../../shared/network/cloud-service-url'
@@ -91,14 +92,7 @@ export async function openMygoControl(
         return null
       }
       if (op === 'host.activity' || op === 'host.repair') {
-        const terminals = await getLocalPtyProvider().listProcesses()
-        const activity = {
-          terminals: terminals.length,
-          chats: getStructuredAgentSessionHost()?.chatSessionCount() ?? 0,
-          automations: work.automationsBusy(),
-          requestsInFlight: rpc.readClientActivity().requestsInFlight,
-          agents: work.agentStates().filter((agent) => agent.state === 'working').length
-        }
+        const activity = await readMygoActivity(work, rpc)
         if (op === 'host.repair') {
           if (
             lifetime.signal.aborted ||
@@ -138,6 +132,9 @@ export async function openMygoControl(
             verifiedMygoDeviceId() === device &&
             orcadServedProfileId() === profile
         )
+      }
+      if (op === 'host.shouldKeepAwake') {
+        return shouldKeepAwake(work, arg)
       }
       if (op === 'host.verifyDevice') {
         return true

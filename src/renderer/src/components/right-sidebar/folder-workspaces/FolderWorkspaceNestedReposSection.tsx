@@ -1,59 +1,159 @@
-import { useEffect, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, ChevronRight, GitBranch } from 'lucide-react'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
 import type { MultiRepoWorkspaceStatusSnapshot } from '../../../../../shared/project/source-control/multi-repo-source-control-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { DelayedLoadingStatus } from '@/components/ui/DelayedLoadingStatus'
+import { useStatusAnnouncement } from '@/hooks/use-status-announcement'
+import { translate } from '@/i18n/i18n'
 
-type FolderWorkspaceNestedReposSectionProps = {
-  folderWorkspace: FolderWorkspace
-  refreshTick: number
+// Web's fallback proxy synthesizes callable properties even for absent methods.
+export function hasMultiRepoStatus(): boolean {
+  const projects = window.api?.projects
+  return (
+    !!projects &&
+    'getMultiRepoStatus' in projects &&
+    typeof projects.getMultiRepoStatus === 'function'
+  )
 }
 
-export function FolderWorkspaceNestedReposSection({
-  folderWorkspace,
-  refreshTick
-}: FolderWorkspaceNestedReposSectionProps): React.JSX.Element | null {
+export async function readMultiRepoStatus(
+  args: Parameters<typeof window.api.projects.getMultiRepoStatus>[0]
+): Promise<MultiRepoWorkspaceStatusSnapshot | null> {
+  const snapshot = await window.api.projects.getMultiRepoStatus(args)
+  return Array.isArray(snapshot?.repositories) ? snapshot : null
+}
+
+export function useNestedRepoStatus(folderWorkspace: FolderWorkspace | null) {
+  const folderId = folderWorkspace?.id
+  const folderPath = folderWorkspace?.folderPath
+  const taskFolderMembers = folderWorkspace?.taskFolderMembers
+  const supported =
+    !!folderPath &&
+    !folderWorkspace?.connectionId &&
+    (!folderWorkspace?.executionHostId ||
+      folderWorkspace.executionHostId === LOCAL_EXECUTION_HOST_ID) &&
+    hasMultiRepoStatus()
+  const target = useMemo(
+    () => (supported ? { folderId, folderPath } : null),
+    [supported, folderId, folderPath]
+  )
   const [read, setRead] = useState<{
-    folderPath: string
-    snapshot: MultiRepoWorkspaceStatusSnapshot | null
+    target: NonNullable<typeof target>
+    snapshot?: MultiRepoWorkspaceStatusSnapshot
+    phase: 'busy' | 'ready' | 'failed' | 'unsupported'
   } | null>(null)
+  const refresh = useRef<(() => void) | null>(null)
+  const { announce, clear, statusRegion } = useStatusAnnouncement(
+    2500,
+    'text-xs text-muted-foreground'
+  )
 
-  const isLocalFolder =
-    !folderWorkspace.connectionId &&
-    (!folderWorkspace.executionHostId ||
-      folderWorkspace.executionHostId === LOCAL_EXECUTION_HOST_ID)
-  const { folderPath, taskFolderMembers } = folderWorkspace
-  const snapshot = isLocalFolder && read?.folderPath === folderPath ? read.snapshot : null
-
-  useEffect(() => {
-    if (!isLocalFolder) {
+  useLayoutEffect(() => {
+    clear()
+    if (!target) {
       return
     }
     let active = true
-    const settle = (next: MultiRepoWorkspaceStatusSnapshot | null): void => {
-      if (active) {
-        setRead({ folderPath, snapshot: next })
+    let reading = false
+    const load = async (manual: boolean): Promise<void> => {
+      if (!active || reading) {
+        return
+      }
+      reading = true
+      setRead((last) => ({
+        target,
+        phase: 'busy',
+        snapshot: last?.target === target ? last.snapshot : undefined
+      }))
+      try {
+        const snapshot = await readMultiRepoStatus({
+          workspaceRoot: target.folderPath,
+          explicitMembers: taskFolderMembers,
+          discoverNested: true
+        })
+        if (!active) {
+          return
+        }
+        if (!snapshot) {
+          refresh.current = null
+          setRead({ target, phase: 'unsupported' })
+          return
+        }
+        setRead({ target, phase: 'ready', snapshot })
+        if (manual) {
+          announce(translate('web.mygo.refreshed', 'Refreshed'))
+        }
+      } catch {
+        if (active) {
+          setRead((last) => (last?.target === target ? { ...last, phase: 'failed' } : last))
+        }
+      } finally {
+        reading = false
       }
     }
-    void window.api.projects
-      .getMultiRepoStatus({
-        workspaceRoot: folderPath,
-        explicitMembers: taskFolderMembers,
-        discoverNested: true
-      })
-      .then(settle, () => settle(null))
+    refresh.current = () => {
+      clear()
+      void load(true)
+    }
+    // Skip a superseded mount before starting the uncancellable scan.
+    queueMicrotask(() => void load(false))
     return () => {
       active = false
+      refresh.current = null
     }
-  }, [isLocalFolder, folderPath, taskFolderMembers, refreshTick])
+  }, [target, taskFolderMembers, announce, clear])
 
-  if (!snapshot || snapshot.repositories.length === 0) {
+  const current = read?.target === target ? read : null
+  return {
+    snapshot: current?.snapshot,
+    busy: !!target && (!current || current.phase === 'busy'),
+    failed: current?.phase === 'failed',
+    canRefresh: !!target && current?.phase !== 'unsupported',
+    refresh: () => refresh.current?.(),
+    statusRegion
+  }
+}
+
+export function FolderWorkspaceNestedReposSection({
+  status
+}: {
+  status: ReturnType<typeof useNestedRepoStatus>
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  const { snapshot, busy, failed, canRefresh, refresh, statusRegion } = status
+  if (!canRefresh) {
     return null
   }
-
-  return <RepositoryStatusList snapshot={snapshot} />
+  return (
+    <>
+      {statusRegion}
+      {busy && (
+        <DelayedLoadingStatus
+          label={t('sourceControl.multiRepo.loadingOverview', 'Checking repositories…')}
+        />
+      )}
+      {failed && (
+        <div className="flex items-center gap-2 px-1 text-xs text-destructive" role="alert">
+          <span>
+            {snapshot
+              ? t(
+                  'auto.components.status.bar.tooltip.a9a318b7a3',
+                  'Refresh failed — showing cached data'
+                )
+              : t('auto.components.status.bar.tooltip.e740f92596', 'Refresh failed')}
+          </span>
+          <Button variant="link" size="sm" onClick={refresh}>
+            {t('common.retry', 'Retry')}
+          </Button>
+        </div>
+      )}
+      {snapshot && snapshot.repositories.length > 0 && <RepositoryStatusList snapshot={snapshot} />}
+    </>
+  )
 }
 
 export function RepositoryStatusList({

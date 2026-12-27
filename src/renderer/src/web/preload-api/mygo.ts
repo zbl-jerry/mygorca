@@ -8,10 +8,15 @@ import { getBrowserPlatform } from './web-storage'
 type MygoWindow = Window & {
   mygo?: { call: <T>(method: string, op: string, arg: string) => Promise<T> }
   __MYGO_WINDOW_MATERIAL__?: unknown
+  __MYGO_AWAKE__?: boolean
 }
 
 export function hasMygo(): boolean {
   return typeof window !== 'undefined' && window === window.top && !!(window as MygoWindow).mygo
+}
+
+export function hasMygoAwake(): boolean {
+  return hasMygo() && (window as MygoWindow).__MYGO_AWAKE__ === true
 }
 
 export function readMygoWindowMaterial(): WindowMaterial {

@@ -21,6 +21,7 @@ import { OrchestrationSetupCard } from '../setup/agent-capabilities/Orchestratio
 import { BrowserUseSkillSetupCard } from '../setup/agent-capabilities/BrowserUseSkillSetupCard'
 import { UsageAccountsCard } from '../agents-orchestration/UsageAccountsCard'
 import { AiCommitPrSettingsCard } from '../commit-pr-settings/AiCommitPrSettingsCard'
+import { supportsComputerAwake } from '@/app-shell/platform/web-client-location'
 import { KeepAwakeCard } from './KeepAwakeCard'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -124,7 +125,7 @@ export function FeatureWallBody(props: {
       <LinearRow compact />
       <GitHubRow compact />
     </div>
-  ) : isAgentsStatuses && props.settings ? (
+  ) : isAgentsStatuses && props.settings && supportsComputerAwake() ? (
     <KeepAwakeCard settings={props.settings} updateSettings={props.updateSettings} />
   ) : isAgentsUsage ? (
     <UsageAccountsCard onAccountStateChange={onUsageAccountStateChange} />

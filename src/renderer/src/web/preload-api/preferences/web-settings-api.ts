@@ -15,6 +15,7 @@ import {
   applyPRBotAuthorOverride,
   normalizePRBotAuthorOverrides
 } from '../../../../../shared/source-control/review-comments/pr-bot-author-overrides'
+import { createWebAgentAwakeApi } from './web-agent-awake-api'
 import { mergeSettings, stripRetiredWebChatSettings } from './web-preference-normalization'
 import { takeMygoHostUpdates } from './web-mygo-host-settings'
 import { reconcileWebTerminalConfigImportPreview } from './web-terminal-import-preview'
@@ -286,19 +287,6 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         return () => settingsListeners.delete(listener)
       }
     },
-    agentAwake: {
-      getStatus: async () => {
-        const settings = getStoredSettings()
-        return {
-          mode: normalizeComputerAwakeMode(
-            settings.computerAwakeMode,
-            settings.keepComputerAwakeWhileAgentsRun
-          ),
-          active: false
-        }
-      },
-      needsScreenOn: async () => false,
-      onChanged: () => noopUnsubscribe
-    }
+    agentAwake: createWebAgentAwakeApi()
   }
 }

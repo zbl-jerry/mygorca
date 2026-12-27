@@ -65,6 +65,7 @@ export function useSourceControlReviewContext(panelState: SourceControlPanelStat
   })
   const { compareBaseRef, effectiveBaseRef, reviewCompareBase } = baseRefs
   const branchCompare = useSourceControlBranchCompare({
+    activeConnectionId: panelState.activeConnectionId,
     activeRepoTarget,
     activeWorktreeId,
     worktreePath,

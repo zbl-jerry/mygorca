@@ -11,7 +11,6 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
 import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../../shared/orca-profiles/orca-cloud-team-policy'
 import { translate } from '@/i18n/i18n'
@@ -28,7 +27,7 @@ import {
 } from '../../../../shared/app-lifecycle/computer-awake-mode'
 import { KeepScreenOnMenuItem } from './KeepScreenOnMenuItem'
 import { STATUS_BAR_CONTEXT_MENU_EXEMPT_PROPS } from './composition/status-bar-context-menu-policy'
-import { appStoreActions } from '@/store/actions'
+import { saveAwakeSettings } from '../settings/agents/behavior/save-awake-settings'
 
 const INACTIVE_STATUS: ComputerAwakeStatus = {
   mode: 'off',
@@ -68,45 +67,51 @@ function tooltipLabel(mode: ComputerAwakeMode, active: boolean, t: Translate = t
 export function CaffeinateStatusSegment(): React.JSX.Element | null {
   const t = useTranslate()
   const blocked = useOrcaTeamFeatureBlocked(ORCA_CLOUD_TEAM_POLICY_FLAGS.keepAwake)
-  const configuredMode = useAppStoreKey('settings', (settings) =>
+  const mode = useAppStoreKey('settings', (settings) =>
     normalizeComputerAwakeMode(
       settings?.computerAwakeMode,
       settings?.keepComputerAwakeWhileAgentsRun
     )
   )
-  const updateSettings = appStoreActions.updateSettings
   const [serviceStatus, setServiceStatus] = useState<ComputerAwakeStatus>(INACTIVE_STATUS)
 
   useEffect(() => {
     let mounted = true
+    let receivedChange = false
     const unsubscribe = window.api.agentAwake.onChanged((status) => {
       if (mounted) {
+        receivedChange = true
         setServiceStatus(status)
       }
     })
     void window.api.agentAwake
       .getStatus()
       .then((status) => {
-        if (mounted) {
+        if (mounted && !receivedChange) {
           setServiceStatus(status)
         }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (mounted && !receivedChange) {
+          setServiceStatus({ ...INACTIVE_STATUS, unavailable: true })
+        }
+      })
     return () => {
       mounted = false
       unsubscribe()
     }
   }, [])
 
-  if (isPairedWebClientWindow() || blocked) {
+  if (blocked) {
     return null
   }
 
-  const mode = serviceStatus.mode === configuredMode ? serviceStatus.mode : configuredMode
-  const active =
-    serviceStatus.mode === configuredMode ? serviceStatus.active : configuredMode === 'on'
+  const active = serviceStatus.mode === mode && serviceStatus.active
   const title = getAgentAwakeTitle(t)
-  const statusText = `${getAgentAwakeModeLabel(mode, t)} · ${activityLabel(active, t)}`
+  const activity = serviceStatus.unavailable
+    ? t('settings.keepAwake.unavailable', 'Status unavailable')
+    : activityLabel(active, t)
+  const statusText = `${getAgentAwakeModeLabel(mode, t)} · ${activity}`
   const ariaLabel = t(
     'auto.components.status.bar.CaffeinateStatusSegment.ariaLabel',
     '{{title}}, {{status}}',
@@ -114,7 +119,7 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
   )
 
   const setMode = (nextMode: string): void => {
-    void updateSettings(computerAwakeSettingsForMode(normalizeComputerAwakeMode(nextMode)))
+    saveAwakeSettings(computerAwakeSettingsForMode(normalizeComputerAwakeMode(nextMode)))
   }
 
   return (
@@ -134,7 +139,9 @@ export function CaffeinateStatusSegment(): React.JSX.Element | null {
           </DropdownMenuTrigger>
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={6}>
-          {tooltipLabel(mode, active, t)}
+          {serviceStatus.unavailable || (mode === 'on' && !active)
+            ? ariaLabel
+            : tooltipLabel(mode, active, t)}
         </TooltipContent>
       </Tooltip>
       <DropdownMenuContent

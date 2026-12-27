@@ -322,7 +322,7 @@ export async function activateBackendRuntime(
 
   const work = {
     automationsBusy: () => orcadSchedulersKeepHostBusy(runtime, profileStore),
-    agentStates: () => agentHookServer.getStatusSnapshot(),
+    agentStates: agentHookServer.getStatusSnapshot.bind(agentHookServer),
     hasStagedMigration: () => profileStore.hasStagedOrcadMigrationCatalog(),
     emulatorsBusy: async () =>
       (await runtime.getEmulatorBridge()?.hasLiveManagedSessions()) ?? false

@@ -155,13 +155,24 @@ export abstract class AgentHookServerListeners extends AgentHookServerAgentIdent
     return this.subscribers.paneClears.subscribe(listener)
   }
 
-  getStatusSnapshot(options?: { excludeEndedProviderSessions?: boolean }): AgentStatusIpcPayload[] {
+  getStatusSnapshot(options?: {
+    excludeEndedProviderSessions?: boolean
+    observedOnly?: boolean
+  }): AgentStatusIpcPayload[] {
     const entries = options?.excludeEndedProviderSessions
       ? this.combinedStatusEntries().filter(
           (entry) => !(entry.providerSessionOnly && entry.agentPresence?.ended)
         )
       : this.combinedStatusEntries()
-    return entries.map(toAgentStatusIpcPayload)
+    // A continuation can rebind a replayed pane without observing a live turn.
+    const visible = options?.observedOnly
+      ? entries.filter(
+          (row) =>
+            !row.isReplay &&
+            (row.structuredHost || this.runtimeObservedStatusPaneKeys.has(row.paneKey))
+        )
+      : entries
+    return visible.map(toAgentStatusIpcPayload)
   }
 
   /** Include metadata-only provider identities. */

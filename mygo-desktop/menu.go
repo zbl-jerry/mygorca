@@ -110,26 +110,63 @@ func (d *Desktop) installMenu(w *mygo.Window) {
 
 var updateVersion = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$`)
 
-func installMygorcaCli(w *mygo.Window) error {
+func mygorcaCliPaths() (source, target string, err error) {
 	cfgDir, err := os.UserConfigDir()
-	if err != nil || cfgDir == "" {
-		return errors.New("Could not resolve Mygorca data directory")
-	}
-	source := filepath.Join(cfgDir, "Mygorca", "cli", "bin", "mygorca")
-	info, err := os.Stat(source)
-	if err != nil || info.IsDir() || info.Mode()&0111 == 0 {
-		return errors.New("Mygorca CLI launcher is not ready yet. Wait for the host to finish starting.")
+	if err != nil || !filepath.IsAbs(cfgDir) {
+		return "", "", errors.New("Could not resolve Mygorca data directory")
 	}
 	home, err := os.UserHomeDir()
-	if err != nil || home == "" {
-		return errors.New("Could not resolve home directory")
+	if err != nil || !filepath.IsAbs(home) {
+		return "", "", errors.New("Could not resolve home directory")
 	}
-	binDir := filepath.Join(home, ".local", "bin")
-	target := filepath.Join(binDir, "mygorca")
+	return filepath.Join(cfgDir, "Mygorca", "cli", "bin", "mygorca"), filepath.Join(home, ".local", "bin", "mygorca"), nil
+}
+
+func mygorcaCliLauncherReady(source string) bool {
+	info, err := os.Lstat(source)
+	return err == nil && info.Mode().IsRegular() && info.Mode()&0111 != 0
+}
+
+func mygorcaCliStatus() string {
+	source, target, err := mygorcaCliPaths()
+	if err != nil {
+		return "unavailable"
+	}
+	info, err := os.Lstat(target)
+	if os.IsNotExist(err) {
+		return "not_installed"
+	}
+	if err != nil {
+		return "unavailable"
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		return "conflict"
+	}
+	link, err := os.Readlink(target)
+	if err != nil {
+		return "unavailable"
+	}
+	if link != source {
+		return "conflict"
+	}
+	if !mygorcaCliLauncherReady(source) {
+		return "unavailable"
+	}
+	return "installed"
+}
+
+func installMygorcaCli(w *mygo.Window) error {
+	source, target, err := mygorcaCliPaths()
+	if err != nil {
+		return err
+	}
+	if !mygorcaCliLauncherReady(source) {
+		return errors.New("Mygorca CLI launcher is not ready yet. Wait for the host to finish starting.")
+	}
 	if !confirm(w, "Install 'mygorca' CLI?", "Create symlink:\n"+target+" → "+source+"\n\nExisting 'orca' commands are left untouched.") {
 		return nil
 	}
-	if err := os.MkdirAll(binDir, 0755); err != nil {
+	if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
 		return err
 	}
 	tmp := target + ".tmp-" + strconv.FormatInt(time.Now().UnixNano(), 10)

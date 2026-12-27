@@ -70,9 +70,9 @@ export function McpServersPane({
   const confirm = useConfirmationDialog()
   const target = useStableMcpTarget(given)
   const mountedRef = useMountedRef()
-  const { list, discovered, problems, error, refreshing, checkingProblems, refresh } =
-    useMcpServers(target, true)
-  const agents = useMcpServerAgents(target)
+  const servers = useMcpServers(target, true)
+  const { list, discovered, problems, error, refreshing, checkingProblems } = servers
+  const { agents } = useMcpServerAgents(target)
   const workspaces = useMcpHostWorkspaces(target, list?.projectBoundBotHomeKeys)
   const [adding, setAdding] = useState(false)
   const [signingIn, setSigningIn] = useState<McpSignInServer | null>(null)
@@ -80,24 +80,32 @@ export function McpServersPane({
   const [copyProgress, setCopyProgress] = useState<CopyProgress | null>(null)
   const copyingRef = useRef(false)
 
+  const refresh = async () => {
+    if (await servers.refresh()) {
+      toast.success(t('web.mygo.refreshed', 'Refreshed'))
+    }
+  }
+
+  const errorBanner = error ? (
+    <div
+      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3"
+      role="alert"
+    >
+      <p className="min-w-0 flex-1 text-sm text-destructive">{error}</p>
+      <Button variant="outline" size="sm" disabled={refreshing} onClick={refresh}>
+        <RefreshCw className={refreshing ? 'animate-spin' : undefined} />
+        {t('settings.mcpServers.retry', 'Retry')}
+      </Button>
+    </div>
+  ) : null
   if (!list) {
     return (
-      <div className="space-y-3 px-1" role="status">
-        {error ? (
-          <>
-            <p className="text-sm text-destructive">{error}</p>
-            <Button variant="outline" size="sm" onClick={refresh}>
-              <RefreshCw />
-              {t('settings.mcpServers.retry', 'Retry')}
-            </Button>
-          </>
-        ) : (
-          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-            <Loader2 className="size-4 animate-spin" />
-            <span>{t('settings.mcpServers.loading', 'Reading MCP servers…')}</span>
-          </div>
-        )}
-      </div>
+      errorBanner ?? (
+        <div role="status" className="flex items-center gap-2 px-1 text-sm text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" />
+          <span>{t('settings.mcpServers.loading', 'Reading MCP servers…')}</span>
+        </div>
+      )
     )
   }
 
@@ -328,18 +336,7 @@ export function McpServersPane({
 
   return (
     <>
-      {error ? (
-        <div
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3"
-          role="alert"
-        >
-          <p className="min-w-0 flex-1 text-sm text-destructive">{error}</p>
-          <Button variant="outline" size="sm" onClick={refresh}>
-            <RefreshCw />
-            {t('settings.mcpServers.retry', 'Retry')}
-          </Button>
-        </div>
-      ) : null}
+      {errorBanner}
       {copyProgress ? (
         <div
           className="flex items-center gap-2 rounded-xl border border-border bg-card/50 px-4 py-3 text-sm text-muted-foreground"

@@ -69,7 +69,7 @@ export function SourceControlPanelContent({
     openHistoryCommitDiff,
     openConflictReview,
     refreshActiveGitStatus,
-    refreshBranchCompare,
+    refreshBranchCompareManually,
     repositoryHuge,
     requestDiscardAllInArea,
     requestDiscardEntry,
@@ -266,8 +266,9 @@ export function SourceControlPanelContent({
       branchSummary ? (
         <CompareUnavailable
           summary={branchSummary}
+          isRefreshing={model.isRefreshingBranchCompare}
           onChangeBaseRef={() => setBaseRefDialogOpen(true)}
-          onRetry={() => void refreshBranchCompare()}
+          onRetry={refreshBranchCompareManually}
         />
       ) : null}
 

@@ -1870,7 +1870,9 @@
         "signedIn": "已登录",
         "commandFailed": "在 {{host}} 上找不到命令",
         "unreachable": "无法连接到 {{host}}",
-        "ready": "连接已验证",
+        "noProblems": "未发现连接问题",
+        "unconfirmed": "无法确认连接，请重试。",
+        "noCheckAgent": "请先为已安装的 Claude Code 或 Codex 启用此服务器，再检查连接。",
         "notChecked": "尚未检查",
         "startFailed": "无法在 {{host}} 上启动"
       },
@@ -2077,6 +2079,9 @@
       }
     },
     "keepAwake": {
+      "failed": "防休眠暂不可用，请检查本机桌面端连接。",
+      "saveFailed": "无法保存防休眠设置，请重试。",
+      "unavailable": "状态暂不可用",
       "teamDisabled": "你的团队已关闭“保持电脑唤醒”。"
     },
     "keepScreenOn": {
@@ -16058,6 +16063,7 @@
             "revealInFileExplorer": "在文件资源管理器中显示"
           },
           "FileExplorerToolbar": {
+            "folderRefreshed": "文件夹已刷新",
             "d238264654": "显示 Git 忽略的文件",
             "compactFolders": "紧凑显示文件夹",
             "78f133232c": "显示点文件",
@@ -16421,6 +16427,7 @@
             "keepFile": "保留文件",
             "keepDeletion": "保留删除",
             "refreshAll": "全部刷新",
+            "refreshRequested": "已请求刷新关联工作树",
             "statusReadFailed": "Git 无法读取此工作区，显示的更改可能不是最新的",
             "rebaseResolveConflictsFirst": "请先解决冲突",
             "rebaseContinue": "继续",
@@ -16465,6 +16472,7 @@
             "scopeCommitFiles": "文件",
             "gitGraphButton": "图谱",
             "compareLoadingAgainst": "正在与 {{base}} 比较",
+            "compareRefreshed": "分支比较已刷新",
             "operationResolve": "解决",
             "operationResolveLabel": "用 AI 解决冲突",
             "operationMoreActions": "更多操作",
@@ -36395,6 +36403,8 @@
       "checkUpdates": "检查更新",
       "installUpdate": "安装 {{version}}",
       "updateOffline": "此构建未启用签名更新源。",
+      "updateDesktopOnly": "请在桌面应用中检查更新。",
+      "updatePaused": "更新已暂停。请在高级设置中重试更新后校验。",
       "updateChecking": "正在检查签名更新源…",
       "updateDownloadingProgress": "正在下载更新：{{progress}}",
       "updateDownloading": "正在下载并校验更新…",
@@ -36422,6 +36432,7 @@
       "cancel": "取消",
       "save": "保存快捷键",
       "accessibility": "macOS 辅助功能",
+      "permissionError": "无法检查辅助功能权限，请重试。",
       "unknown": "未验证",
       "allowed": "已允许",
       "permissionHint": "请在系统设置 → 隐私与安全性 → 辅助功能中允许 Mygorca。",
@@ -36454,6 +36465,11 @@
       "thisMac": "本机 Mac",
       "shortcutsStorageDescription": "可视化自定义快捷键，保存在此设备的本地存储中。",
       "cliInstallHintMygo": "可通过顶部菜单「Host → Install 'mygorca' CLI…」安装，或在服务器上管理 CLI 注册。",
+      "cliInstalled": "本机已安装到 ~/.local/bin/{{command}}。请确保终端的 PATH 包含 ~/.local/bin。",
+      "cliNotInstalled": "本机的 ~/.local/bin 中未找到 {{command}}。可通过「Host → Install '{{command}}' CLI…」安装。",
+      "cliConflict": "本机的 ~/.local/bin/{{command}} 已被其他文件或链接占用，请先检查该路径。",
+      "cliUnavailable": "暂时无法确认本机 CLI 的安装状态，请稍后重试。",
+      "refreshed": "已刷新",
       "cliInstallHintWeb": "CLI 注册由 Mygorca 服务器管理，而非浏览器。",
       "proxy": {
         "httpProxy": "HTTP 代理",

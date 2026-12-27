@@ -29,6 +29,7 @@ import {
 } from './behavior/claude-subagent-navigation-copy'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { translateLocalExecutionHostLabel } from '../../../runtime/hosts/display/execution-host-label'
+import { saveAwakeSettings } from './behavior/save-awake-settings'
 import { AgentAwakeSetting } from './behavior/AgentAwakeSetting'
 import { KeepScreenOnSetting } from './behavior/KeepScreenOnSetting'
 import { AgentCacheTimerSection } from './behavior/AgentCacheTimerSection'
@@ -52,7 +53,10 @@ import {
   SettingsSwitchRow
 } from '../form-controls/SettingsFormControls'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
-import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
+import {
+  hasLocalDesktopHostCapabilities,
+  supportsComputerAwake
+} from '@/app-shell/platform/web-client-location'
 import { AgentLaunchSettingsSection } from './launch/AgentLaunchSettingsSection'
 import {
   AgentPermissionsSetting,
@@ -159,10 +163,10 @@ export function AgentsPane({
           <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
         ) : null}
         <AgentGeneratedTabTitlesSetting settings={settings} updateSettings={updateSettings} />
-        {!isPairedWebClientWindow() ? (
+        {!mygoRelay && supportsComputerAwake() ? (
           <>
-            <AgentAwakeSetting settings={settings} updateSettings={updateSettings} />
-            <KeepScreenOnSetting settings={settings} updateSettings={updateSettings} />
+            <AgentAwakeSetting settings={settings} updateSettings={saveAwakeSettings} />
+            <KeepScreenOnSetting settings={settings} updateSettings={saveAwakeSettings} />
           </>
         ) : null}
       </SettingsGroup>

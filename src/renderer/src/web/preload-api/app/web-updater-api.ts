@@ -5,7 +5,7 @@ import { selfHosted } from '@/lib/self-hosted'
 import { hasMygo, invokeMygo } from '../mygo'
 import { noopUnsubscribe } from '../web-storage'
 
-type MygoDesktopUpdateState = {
+export type MygoDesktopUpdateState = {
   currentVersion: string
   upstreamTag: string
   enabled: boolean
@@ -25,7 +25,7 @@ export function mapMygoUpdateState(
   state: MygoDesktopUpdateState,
   userInitiated: boolean
 ): UpdateStatus {
-  if (!state.enabled) {
+  if (!state.enabled || state.previousBundlePending) {
     return { state: 'idle' }
   }
   switch (state.phase) {

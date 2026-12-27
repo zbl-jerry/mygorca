@@ -28,25 +28,35 @@ export function createGitBranchCompareActions(
     gitBranchCompareRequestKeyByWorktree: {},
     gitBranchCompareRequestStatusHeadByWorktree: {},
     beginGitBranchCompareRequest: (worktreeId, requestKey, baseRef, options) =>
-      set((s) => ({
-        gitBranchCompareRequestKeyByWorktree: {
-          ...s.gitBranchCompareRequestKeyByWorktree,
-          [worktreeId]: requestKey
-        },
-        gitBranchCompareRequestStatusHeadByWorktree: {
-          ...s.gitBranchCompareRequestStatusHeadByWorktree,
-          [worktreeId]: getKnownGitHead(s.gitStatusHeadByWorktree[worktreeId]) ?? null
-        },
-        ...(options?.preserveExistingSummary
-          ? {}
-          : {
-              gitBranchCompareSummaryByWorktree: {
+      set((s) => {
+        const sameOwner =
+          options &&
+          s.gitBranchCompareRequestKeyByWorktree[worktreeId]?.startsWith(options.preserveForOwner)
+        const preserve =
+          sameOwner && s.gitBranchCompareSummaryByWorktree[worktreeId]?.baseRef === baseRef
+        return {
+          gitBranchCompareRequestKeyByWorktree: {
+            ...s.gitBranchCompareRequestKeyByWorktree,
+            [worktreeId]: requestKey
+          },
+          gitBranchCompareRequestStatusHeadByWorktree: {
+            ...s.gitBranchCompareRequestStatusHeadByWorktree,
+            [worktreeId]: getKnownGitHead(s.gitStatusHeadByWorktree[worktreeId]) ?? null
+          },
+          gitBranchCompareSummaryByWorktree: preserve
+            ? s.gitBranchCompareSummaryByWorktree
+            : {
                 ...s.gitBranchCompareSummaryByWorktree,
                 [worktreeId]: createLoadingBranchCompareSummary(baseRef)
-              }
-            })
-      })),
-    setGitBranchCompareResult: (worktreeId, requestKey, result) =>
+              },
+          gitBranchChangesByWorktree:
+            options && !sameOwner
+              ? omitWorktreeRecordKeys(s.gitBranchChangesByWorktree, [worktreeId])
+              : s.gitBranchChangesByWorktree
+        }
+      }),
+    setGitBranchCompareResult: (worktreeId, requestKey, result) => {
+      let accepted = false
       set((s) => {
         if (s.gitBranchCompareRequestKeyByWorktree[worktreeId] !== requestKey) {
           return s
@@ -62,6 +72,7 @@ export function createGitBranchCompareActions(
         ) {
           return s
         }
+        accepted = true
         const prevEntries = s.gitBranchChangesByWorktree[worktreeId]
         const prevSummary = s.gitBranchCompareSummaryByWorktree[worktreeId]
         const entriesUnchanged =
@@ -117,10 +128,18 @@ export function createGitBranchCompareActions(
               }
             : {})
         }
-      }),
+      })
+      return accepted
+    },
     // Why: when the compare base resolves to "no base", drop any stale summary so the committed-changes section and "vs" row disappear instead of lingering.
-    clearGitBranchCompare: (worktreeId) =>
+    clearGitBranchCompare: (worktreeId, options) =>
       set((s) => {
+        if (
+          options &&
+          s.gitBranchCompareRequestKeyByWorktree[worktreeId]?.startsWith(options.preserveForOwner)
+        ) {
+          return s
+        }
         if (
           s.gitBranchCompareSummaryByWorktree[worktreeId] === undefined &&
           s.gitBranchChangesByWorktree[worktreeId] === undefined &&

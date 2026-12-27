@@ -1,7 +1,10 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import type { FolderWorkspace } from '../../../../../shared/folder-workspaces/folder-workspace-types'
 import type { MultiRepoWorkspaceStatusSnapshot } from '../../../../../shared/project/source-control/multi-repo-source-control-types'
-import { FolderWorkspaceNestedReposSection } from './FolderWorkspaceNestedReposSection'
+import {
+  FolderWorkspaceNestedReposSection,
+  useNestedRepoStatus
+} from './FolderWorkspaceNestedReposSection'
 
 const WORKSPACE_ROOT = '/home/dev/workspaces/acme_platform'
 const REPO_NAME = 'billing_reconciliation_worker'
@@ -56,15 +59,18 @@ async function waitForElement<T extends Element>(find: () => T | null | undefine
   throw new Error('Fixture element did not render')
 }
 
+function NestedReposFixture() {
+  const status = useNestedRepoStatus(folderWorkspace)
+  return <FolderWorkspaceNestedReposSection status={status} />
+}
+
 export const longGitError = defineFixture({
   width: 320,
   setup: () => {
     // Why whole namespace: the web bridge has no `projects` API, so assigning one method does not stick.
     Object.assign(window.api, { projects: { getMultiRepoStatus: async () => snapshot } })
   },
-  render: () => (
-    <FolderWorkspaceNestedReposSection folderWorkspace={folderWorkspace} refreshTick={0} />
-  ),
+  render: () => <NestedReposFixture />,
   interact: async (frame) => {
     const header = await waitForElement(() =>
       Array.from(frame.querySelectorAll('button')).find((button) =>

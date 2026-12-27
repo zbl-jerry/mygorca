@@ -72,7 +72,7 @@ export function buildSettingsNavigationMetadata(
   t: Translate = translate
 ): SettingsNavSection[] {
   const terminalPaneSearchEntries = getTerminalPaneSearchEntries(
-    { isWindows, isLocalWindowsHost, isWindowsTerminalHost, isMac },
+    { isWindows, isLocalWindowsHost, isWindowsTerminalHost, isMac, isWebClient },
     t
   )
   const runtimeEnvironmentsSearchEntry = isWebClient

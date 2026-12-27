@@ -74,6 +74,7 @@ export function getTerminalAppearanceSearchEntries(
 export function getTerminalPaneSearchEntries(
   platform: {
     isWindows: boolean
+    isWebClient: boolean
     isLocalWindowsHost?: boolean
     isWindowsTerminalHost?: boolean
     isMac: boolean
@@ -86,7 +87,9 @@ export function getTerminalPaneSearchEntries(
   return [
     ...getTerminalRenderingSearchEntries(),
     ...getTerminalPaneInteractionSearchEntries(),
-    ...(platform.isWindows ? getTerminalWindowsAdministratorSearchEntry() : []),
+    ...(!platform.isWebClient && platform.isWindows
+      ? getTerminalWindowsAdministratorSearchEntry()
+      : []),
     ...(!isLocalWindowsHost
       ? [
           {
@@ -121,7 +124,7 @@ export function getTerminalPaneSearchEntries(
         ]
       : []),
     ...getTerminalRightClickToPasteSearchEntry(),
-    ...getManageSessionsSearchEntries(),
+    ...(platform.isWebClient ? [] : getManageSessionsSearchEntries()),
     ...getTerminalAdvancedSearchEntries(),
     ...(platform.isMac
       ? [...getTerminalMacOptionSearchEntries(), ...getTerminalMacYenSearchEntries()]

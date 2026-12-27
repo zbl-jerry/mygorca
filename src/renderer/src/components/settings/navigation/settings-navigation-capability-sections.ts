@@ -1,4 +1,7 @@
-import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
+import {
+  hasLocalDesktopHostCapabilities,
+  supportsComputerAwake
+} from '@/app-shell/platform/web-client-location'
 import { LinearIcon } from '@/components/icons/LinearIcon'
 import { getAccountsPaneSearchEntries } from '@/components/settings/accounts/accounts-search'
 import { getAgentsPaneSearchEntries } from '@/components/settings/agents/agents-search'
@@ -55,7 +58,7 @@ export function buildCapabilitySettingsSections(
       ),
       icon: Bot,
       searchEntries: getAgentsPaneSearchEntries({
-        includeAgentAwake: !isWebClient,
+        includeAgentAwake: !mygoRelay && supportsComputerAwake(isWebClient),
         includeAgentChatChoice: hasDesktopHostCapabilities,
         includeAgentRuntime: isLocalWindowsHost,
         includeAgentWorkspaceTrust: !isWebClient,

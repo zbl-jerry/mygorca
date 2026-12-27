@@ -15,6 +15,8 @@ import { Label } from '../../../ui/label'
 import { Switch } from '../../../ui/switch'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../../ui/tooltip'
 import { AgentSkillSetupPanel } from '../../../skills/setup/AgentSkillSetupPanel'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { WebCliSection } from './WebCliSection'
 import { CliRegistrationDialog } from './CliRegistrationDialog'
 import {
   getSelectedAgentRuntime,
@@ -67,7 +69,11 @@ function getFallbackCommandName(platform: string): string {
   return platform === 'linux' ? 'orca-ide' : 'orca'
 }
 
-export function CliSection({
+export function CliSection(props: CliSectionProps): React.JSX.Element {
+  return isWebClientLocation() ? <WebCliSection /> : <DesktopCliSection {...props} />
+}
+
+function DesktopCliSection({
   currentPlatform,
   settings,
   wslSupportedPlatform = false,

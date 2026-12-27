@@ -1,3 +1,4 @@
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import type { OrcaCloudTeamPolicy } from '../../../../../shared/orca-profiles/orca-cloud-team-policy'
@@ -16,6 +17,9 @@ export function isUpdateDelaySettingVisible(
       >
     | undefined
 ): boolean {
+  if (isWebClientLocation()) {
+    return false
+  }
   // Without async appVersion, keep searchable when minimumVersion could override disableUpdates.
   const definitelyDisabledByTeam =
     teamPolicy?.disableUpdates === true && teamPolicy.minimumVersion === undefined

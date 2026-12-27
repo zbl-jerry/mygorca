@@ -34,7 +34,7 @@ import {
 import { getScreenSubmitModifierLabel } from '@/lib/keyboard/screen-submit-shortcut'
 import { useFeatureWallTourKeyboardShortcut } from './tour/use-feature-wall-tour-keyboard-shortcut'
 import { useFeatureWallTourRailKeydown } from './tour/use-feature-wall-tour-rail-keydown'
-import { appStoreActions } from '@/store/actions'
+import { saveAwakeSettings } from '../settings/agents/behavior/save-awake-settings'
 
 type FeatureWallTourSurfaceProps = {
   isOpen: boolean
@@ -77,7 +77,6 @@ export function FeatureWallTourSurface({
         )
       : footerTextOverride
   const settings = useAppStoreKey('settings')
-  const updateSettings = appStoreActions.updateSettings
   const activeSkillRuntime = useActiveProjectSkillRuntime()
   const assetBaseUrl = useFeatureWallAssetBaseUrl(isOpen)
   const prefersReducedMotion = usePrefersReducedMotion()
@@ -409,7 +408,7 @@ export function FeatureWallTourSurface({
       orchestrationSkill={orchestrationSkill}
       browserUseSkill={browserUseSkill}
       settings={settings}
-      updateSettings={updateSettings}
+      updateSettings={saveAwakeSettings}
       footerText={footerText}
       continueButton={continueButton}
       leadingFooterContent={leadingFooterContent}

@@ -36,7 +36,11 @@ export type LocalAgentInventoryLifecycle = {
 }
 
 export type LocalDetectedAgentState = {
-  readLocalAgentInventory: (worktreeId?: string | null) => {
+  readLocalAgentInventory: (
+    worktreeId?: string | null,
+    includeDisabled?: boolean
+  ) => {
+    contextKey: string
     ids: TuiAgent[] | null
     state: 'pending' | 'successful' | 'failed'
   }

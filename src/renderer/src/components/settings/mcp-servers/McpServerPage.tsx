@@ -17,7 +17,6 @@ import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirm
 import { useTranslate } from '@/i18n/use-translate'
 import { BotToolLogo } from '@/components/bots/apps/BotToolLogo'
 import { botToolErrorMessage } from '@/components/bots/tools/bot-tools-client'
-import type { BotToolProblem } from '../../../../../shared/bot-tools'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   removeMcpServer,
@@ -26,17 +25,18 @@ import {
 } from '@/runtime/mcp-servers/mcp-servers-client'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useMcpServers, useStableMcpTarget } from './use-mcp-servers'
+import { useInstalledAgentRefresh } from '../agents/launch/use-installed-agent-refresh'
+import { isMygoRelaySettingsTarget } from '../host-scope/settings-host-scope'
 import { useMcpHostPlatform, useMcpServerAgents } from './mcp-server-agents'
 import { useMcpHostWorkspaces, useMcpHostWorkspacesCatalog } from './use-mcp-host-workspaces'
 import {
   mcpServerKeyMissing,
   mcpServerLine,
   mcpServerNeedsSignIn,
-  mcpServerStatus,
   mcpServerTitle,
   mcpServerUnreadable
 } from './mcp-server-words'
-import { McpKeyMissingRow, McpStatusLine } from './McpServerRows'
+import { ConnectionCheckRow, McpKeyMissingRow, McpStatusLine } from './McpServerRows'
 import { McpServerLaunchGroup } from './McpServerLaunchGroup'
 import { McpServerAgentsGroup } from './McpServerAgentsGroup'
 import { McpServerWorkspacesGroup } from './McpServerWorkspacesGroup'
@@ -132,53 +132,6 @@ function SignInRow({
   )
 }
 
-function ConnectionCheckRow({
-  server,
-  hostName,
-  problem,
-  checked,
-  checking,
-  onCheck
-}: {
-  server: McpServerView
-  hostName: string
-  problem: BotToolProblem | undefined
-  checked: boolean
-  checking: boolean
-  onCheck: () => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const status = mcpServerStatus(server, problem, hostName, t)
-  return (
-    <SettingsGroup>
-      <div data-settings-row="" className="flex min-h-12 items-center gap-3 py-2">
-        <span className="min-w-0 flex-1 text-sm">
-          {checking ? (
-            <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
-              <Loader2 className="size-3.5 animate-spin" />
-              {t('settings.mcpServers.checkingConnection', 'Checking connection…')}
-            </span>
-          ) : status ? (
-            <McpStatusLine line={null} status={status} />
-          ) : checked ? (
-            <span className="text-xs text-muted-foreground">
-              {t('settings.mcpServers.status.ready', 'Connection verified')}
-            </span>
-          ) : (
-            <span className="text-xs text-muted-foreground">
-              {t('settings.mcpServers.status.notChecked', 'Not checked yet')}
-            </span>
-          )}
-        </span>
-        <Button variant="outline" size="sm" disabled={checking} onClick={onCheck}>
-          <RefreshCw className={checking ? 'animate-spin' : undefined} />
-          {t('settings.mcpServers.checkConnection', 'Check connection')}
-        </Button>
-      </div>
-    </SettingsGroup>
-  )
-}
-
 export function McpServerPage({
   target: given,
   hostName,
@@ -200,8 +153,10 @@ export function McpServerPage({
   const t = useTranslate()
   const confirm = useConfirmationDialog()
   const target = useStableMcpTarget(given)
-  const { list, problems, error, checkingProblems, reload, checkProblems } = useMcpServers(target)
-  const agents = useMcpServerAgents(target)
+  const servers = useMcpServers(target)
+  const { list, error, reload } = servers
+  const { agents, detection, inventory } = useMcpServerAgents(target)
+  const detectionRefresh = useInstalledAgentRefresh(detection, inventory)
   const workspaces = useMcpHostWorkspaces(target, list?.projectBoundBotHomeKeys)
   const workspacesCatalog = useMcpHostWorkspacesCatalog(target)
   const retryPage = (): void => {
@@ -210,7 +165,6 @@ export function McpServerPage({
   }
   const platform = useMcpHostPlatform(target)
   const [signingIn, setSigningIn] = useState<McpSignInServer | null>(null)
-  const [checkedConnection, setCheckedConnection] = useState(false)
   const [headerPromptCount, setHeaderPromptCount] = useState(0)
   const [removing, setRemoving] = useState(false)
   const mounted = useMountedRef()
@@ -339,21 +293,28 @@ export function McpServerPage({
           server={server}
           onSignIn={() => setSigningIn({ id: server.id, name: server.name, detail: server.detail })}
         />
+      ) : inventory.detectionFailed || detectionRefresh.failed ? (
+        <div className="flex items-center gap-3 text-xs text-destructive" role="alert">
+          <span className="flex-1">
+            {t(
+              'auto.components.settings.AgentsPane.remoteDetectionFailed',
+              'Couldn’t detect installed agents. Check the host connection and try again.'
+            )}
+          </span>
+          {!isMygoRelaySettingsTarget(target) && (
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={inventory.isRefreshing || inventory.isLoading}
+              onClick={() => void detectionRefresh.run()}
+            >
+              <RefreshCw className={inventory.isRefreshing ? 'animate-spin' : undefined} />
+              {t('auto.components.settings.AgentsPane.retryDetection', 'Retry')}
+            </Button>
+          )}
+        </div>
       ) : (
-        <ConnectionCheckRow
-          server={server}
-          hostName={hostName}
-          problem={problems[server.id]}
-          checked={checkedConnection}
-          checking={checkingProblems}
-          onCheck={() => {
-            void checkProblems([server.id]).then((result) => {
-              if (result !== null) {
-                setCheckedConnection(true)
-              }
-            })
-          }}
-        />
+        <ConnectionCheckRow server={server} hostName={hostName} servers={servers} agents={agents} />
       )}
       <McpServerLaunchGroup
         target={target}

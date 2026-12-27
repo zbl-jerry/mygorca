@@ -1,26 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
 import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
+import type { MygoDesktopUpdateState as DesktopUpdateState } from '@/web/preload-api/app/web-updater-api'
+import { isMygoUpdateBusy, useMygoUpdateState } from '@/app-shell/updates/use-mygo-update-state'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-
-type DesktopUpdateState = {
-  currentVersion: string
-  upstreamTag: string
-  enabled: boolean
-  phase: 'idle' | 'checking' | 'available' | 'up-to-date' | 'downloading' | 'installing' | 'error'
-  availableVersion?: string
-  notes?: string
-  downloaded?: number
-  total?: number
-  checkedAt?: string
-  lastError?: string
-  previousBundlePending: boolean
-  recoveryError?: string
-  adoptedHost: boolean
-}
 
 function formatProgress(downloaded?: number, total?: number): string {
   if (!downloaded || downloaded <= 0) {
@@ -36,41 +22,33 @@ function formatProgress(downloaded?: number, total?: number): string {
 
 export function DesktopUpdateSection() {
   const t = useTranslate()
-  const [state, setState] = useState<DesktopUpdateState | null>(null)
+  const useDesktopUpdater = selfHosted && hasMygo()
+  const [state, setState, retryStatus] = useMygoUpdateState(useDesktopUpdater)
   const [busy, setBusy] = useState<'check' | 'install' | 'recovery' | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (!selfHosted || !hasMygo()) {
-      return
-    }
-    let active = true
-    void invokeMygo<DesktopUpdateState>('update.status')
-      .then((next) => {
-        if (active) {
-          setState(next)
-        }
-      })
-      .catch(() => {
-        if (active) {
-          setState(null)
-        }
-      })
-    const onUpdateState = (event: Event) => {
-      const detail = (event as CustomEvent<DesktopUpdateState>).detail
-      if (detail && typeof detail === 'object') {
-        setState(detail)
-      }
-    }
-    window.addEventListener('mygorca-update-state', onUpdateState)
-    return () => {
-      active = false
-      window.removeEventListener('mygorca-update-state', onUpdateState)
-    }
-  }, [])
-
-  if (!selfHosted || !hasMygo() || !state) {
+  if (!useDesktopUpdater) {
     return null
+  }
+  if (!state) {
+    return (
+      <SettingsGroup title={t('web.mygo.updatesTitle', 'Desktop updates & recovery')}>
+        <SettingsRow
+          label={
+            state === null
+              ? t('web.mygo.unavailable', 'Check unavailable')
+              : t('web.mygo.checking', 'Checking…')
+          }
+          control={
+            state === null ? (
+              <Button size="sm" variant="outline" onClick={retryStatus}>
+                {t('common.retry', 'Retry')}
+              </Button>
+            ) : null
+          }
+        />
+      </SettingsGroup>
+    )
   }
 
   const runCheck = async () => {
@@ -114,6 +92,9 @@ export function DesktopUpdateSection() {
 
   const progressText = formatProgress(state.downloaded, state.total)
   const statusLine = (() => {
+    if (state.previousBundlePending) {
+      return t('web.mygo.recoveryPending', 'Post-update verification pending')
+    }
     if (!state.enabled) {
       return t('web.mygo.updateOffline', 'Signed update feed is disabled for this build.')
     }
@@ -174,16 +155,11 @@ export function DesktopUpdateSection() {
         }
         control={
           <div className="flex items-center gap-2">
-            {state.enabled && (
+            {state.enabled && !state.previousBundlePending && (
               <Button
                 size="sm"
                 variant="outline"
-                disabled={
-                  busy !== null ||
-                  state.phase === 'checking' ||
-                  state.phase === 'downloading' ||
-                  state.phase === 'installing'
-                }
+                disabled={busy !== null || isMygoUpdateBusy(state)}
                 onClick={() => void runCheck()}
               >
                 {busy === 'check' || state.phase === 'checking'
@@ -191,19 +167,20 @@ export function DesktopUpdateSection() {
                   : t('web.mygo.checkUpdates', 'Check for updates')}
               </Button>
             )}
-            {state.enabled && state.availableVersion && !state.previousBundlePending && (
-              <Button
-                size="sm"
-                disabled={
-                  busy !== null || state.phase === 'downloading' || state.phase === 'installing'
-                }
-                onClick={() => void runInstall()}
-              >
-                {t('web.mygo.installUpdate', 'Install {{version}}', {
-                  version: state.availableVersion
-                })}
-              </Button>
-            )}
+            {state.enabled &&
+              state.phase !== 'error' &&
+              state.availableVersion &&
+              !state.previousBundlePending && (
+                <Button
+                  size="sm"
+                  disabled={busy !== null || isMygoUpdateBusy(state)}
+                  onClick={() => void runInstall()}
+                >
+                  {t('web.mygo.installUpdate', 'Install {{version}}', {
+                    version: state.availableVersion
+                  })}
+                </Button>
+              )}
           </div>
         }
       />

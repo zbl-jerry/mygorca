@@ -1,4 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { translate } from '@/i18n/i18n'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { ArrowLeft, Link, RefreshCw } from 'lucide-react'
 import { FileTypeIcon, FolderIcon } from '@/components/icons/FileTypeIcon'
 import { getTerminalFileContext } from '@/components/terminal-pane/host-files/terminal-file-path-mapping'
@@ -40,13 +43,21 @@ async function readLinkedFolder(folder: LinkedExplorerFolder): Promise<DirEntry[
   )
 }
 
+function folderFailureMessage(failure: 'missing' | 'unreadable'): string {
+  return failure === 'missing'
+    ? translate('auto.lib.folderWorkspacePathStatus.title.missing', 'Folder not found')
+    : translate('settings.appearance.warpThemes.couldNotReadFolder', 'Could not read folder.')
+}
+
 function HeaderButton({
   label,
+  busy,
   onClick,
   ref,
   children
 }: {
   label: string
+  busy?: boolean
   onClick: () => void
   ref?: React.Ref<HTMLButtonElement>
   children: React.ReactNode
@@ -60,6 +71,8 @@ function HeaderButton({
           variant="ghost-muted"
           size="icon-xs"
           aria-label={label}
+          disabled={busy}
+          aria-busy={busy}
           onClick={onClick}
         >
           {children}
@@ -83,27 +96,50 @@ export default function LinkedFolderList({
   const t = useTranslate()
   const backRef = useRef<HTMLButtonElement>(null)
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null)
+  const [refresh, setRefresh] = useState<{ folder: LinkedExplorerFolder } | null>(null)
+  const [showSpinner, setShowSpinner] = useState(false)
   const [listing, setListing] = useState<{
     folder: LinkedExplorerFolder
+    refresh: typeof refresh
     entries: DirEntry[]
     failure: 'missing' | 'unreadable' | null
   } | null>(null)
   useEffect(() => {
     let current = true
+    const manual = refresh?.folder === folder
+    const timer = manual ? setTimeout(() => setShowSpinner(true), 200) : undefined
+    const finish = (entries: DirEntry[], failure: 'missing' | 'unreadable' | null): void => {
+      if (!current) {
+        return
+      }
+      clearTimeout(timer)
+      setShowSpinner(false)
+      setListing({ folder, refresh, entries, failure })
+      if (!manual) {
+        return
+      }
+      if (failure) {
+        toast.error(folderFailureMessage(failure), { id: 'linked-folder-refresh' })
+      } else {
+        toast.success(
+          translate(
+            'auto.components.right.sidebar.FileExplorerToolbar.folderRefreshed',
+            'Folder refreshed'
+          ),
+          { id: 'linked-folder-refresh' }
+        )
+      }
+    }
     readLinkedFolder(folder).then(
-      (entries) => current && setListing({ folder, entries, failure: null }),
-      (error) =>
-        current &&
-        setListing({
-          folder,
-          entries: [],
-          failure: MISSING_FOLDER.test(String(error)) ? 'missing' : 'unreadable'
-        })
+      (entries) => finish(entries, null),
+      (error) => finish([], MISSING_FOLDER.test(String(error)) ? 'missing' : 'unreadable')
     )
     return () => {
       current = false
+      clearTimeout(timer)
     }
-  }, [folder])
+  }, [folder, refresh])
+  const refreshing = refresh?.folder === folder && listing?.refresh !== refresh
 
   // Refresh keeps the current rows until the new read lands; another host's rows never stay.
   const loaded =
@@ -158,13 +194,22 @@ export default function LinkedFolderList({
             : t('bots.files.tab', 'Files')}
         </span>
         <HeaderButton
-          label={t(
-            'auto.components.right.sidebar.FileExplorerToolbar.d95e30fe28',
-            'Refresh Explorer'
-          )}
-          onClick={() => appStoreActions.showLinkedFolderInExplorer(folder)}
+          busy={refreshing}
+          label={
+            refreshing
+              ? t('auto.components.right.sidebar.ChecksPanel.71026ca2cb', 'Refreshing…')
+              : t(
+                  'auto.components.right.sidebar.FileExplorerToolbar.d95e30fe28',
+                  'Refresh Explorer'
+                )
+          }
+          onClick={() => setRefresh({ folder })}
         >
-          <RefreshCw className="size-3" />
+          {refreshing && showSpinner ? (
+            <LoadingSpinner className="size-3" />
+          ) : (
+            <RefreshCw className="size-3" />
+          )}
         </HeaderButton>
       </div>
       <ScrollArea className="min-h-0 flex-1" viewportRef={setScroller} viewportClassName="h-full">
@@ -174,13 +219,7 @@ export default function LinkedFolderList({
             error={null}
             isEmpty
             scopedToFolder
-            emptyMessage={
-              loaded?.failure === 'missing'
-                ? t('auto.lib.folderWorkspacePathStatus.title.missing', 'Folder not found')
-                : loaded?.failure === 'unreadable'
-                  ? t('settings.appearance.warpThemes.couldNotReadFolder', 'Could not read folder.')
-                  : undefined
-            }
+            emptyMessage={loaded?.failure ? folderFailureMessage(loaded.failure) : undefined}
           />
         ) : (
           <div className="px-1.5 py-2">

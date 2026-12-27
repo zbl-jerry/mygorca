@@ -1,6 +1,7 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
 import { useAppStore } from '../../../store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
@@ -13,6 +14,11 @@ import { ReleaseChannelSection } from './ReleaseChannelSection'
 import { UpdateDelaySetting } from './UpdateDelaySetting'
 import { AutomaticUpdatesSetting } from './AutomaticUpdatesSetting'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from '@/web/preload-api/mygo'
+import { isMygoUpdateBusy, useMygoUpdateState } from '@/app-shell/updates/use-mygo-update-state'
+import { mapMygoUpdateState } from '@/web/preload-api/app/web-updater-api'
+import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { useNow } from '@/lib/window-activity/use-now'
 import {
   getOrcaCloudTeamCapabilities,
@@ -30,7 +36,15 @@ export function GeneralUpdateSettingsSection({
   headerAction
 }: { headerAction?: React.ReactNode } = {}): React.JSX.Element {
   const t = useTranslate()
-  const updateStatus = useAppStoreKey('updateStatus')
+  const web = isWebClientLocation()
+  const mygo = web && selfHosted && hasMygo()
+  const [desktop, , retryStatus] = useMygoUpdateState(mygo)
+  const reportedStatus = useAppStoreKey('updateStatus')
+  // A rejected bridge call may report an error without a native state event.
+  const updateStatus =
+    desktop && (reportedStatus.state !== 'error' || isMygoUpdateBusy(desktop))
+      ? mapMygoUpdateState(desktop, true)
+      : reportedStatus
   // Why: searching the card's name (or its old About name) means the whole card, not rows that also match.
   const searchQuery = useAppStoreKey('settingsSearchQuery')
   const showAllRows = matchesSettingsSearch(searchQuery, getGeneralUpdatesTitleSearchEntries())
@@ -50,7 +64,32 @@ export function GeneralUpdateSettingsSection({
     setRetainedVersion(nextRetainedVersion)
   }
 
-  const [appVersion, setAppVersion] = useState<string | null>(null)
+  const [electronVersion, setElectronVersion] = useState<string | null>(null)
+  const appVersion = web ? (desktop?.currentVersion ?? 'web') : electronVersion
+  const checkNotice = (() => {
+    if (!web) {
+      return null
+    }
+    if (!mygo) {
+      return t('web.mygo.updateDesktopOnly', 'Check for app updates in the desktop app.')
+    }
+    if (desktop === undefined) {
+      return t('web.mygo.checking', 'Checking…')
+    }
+    if (!desktop) {
+      return t('web.mygo.unavailable', 'Check unavailable')
+    }
+    if (desktop.previousBundlePending) {
+      return t(
+        'web.mygo.updatePaused',
+        'Updates are paused. Retry post-update verification in Advanced settings.'
+      )
+    }
+    if (!desktop.enabled) {
+      return t('web.mygo.updateOffline', 'Signed update feed is disabled for this build.')
+    }
+    return null
+  })()
   const installTarget = useAppStoreKey('retainedUpdateTarget')
   const appIcon = useAppStoreKey('settings', (settings) => settings?.appIcon)
   const automaticUpdateMode = useAppStoreKey('settings', (settings) =>
@@ -65,6 +104,7 @@ export function GeneralUpdateSettingsSection({
   // The delay only matters when something will check: hidden when the team turns updates off, or
   // when the user turned checks off and the team neither sets a delay nor forces updates.
   const showUpdateDelay =
+    !web &&
     !updatesDisabledByTeam &&
     (automaticUpdateMode !== 'off' ||
       teamDelayDays !== undefined ||
@@ -85,16 +125,19 @@ export function GeneralUpdateSettingsSection({
   const [channelSwitcherRevealed, setChannelSwitcherRevealed] = useState(false)
 
   useEffect(() => {
+    if (web) {
+      return
+    }
     let cancelled = false
     void window.api.updater.getVersion().then((version) => {
       if (!cancelled) {
-        setAppVersion(version)
+        setElectronVersion(version)
       }
     })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [web])
 
   const handleRestartToUpdate = (): void => {
     appStoreActions.setUpdateStartedInSettings(true)
@@ -152,7 +195,7 @@ export function GeneralUpdateSettingsSection({
       onHeaderClick={(event) => {
         // Only the title reveals channels; an Option-click on the header's Star must stay a star.
         const onAction = event.target instanceof Element && event.target.closest('button')
-        if (event.altKey && !onAction) {
+        if (!web && event.altKey && !onAction) {
           setChannelSwitcherRevealed((revealed) => !revealed)
         }
       }}
@@ -169,18 +212,32 @@ export function GeneralUpdateSettingsSection({
         keywords={getCheckForUpdatesSearchEntry().keywords}
         forceVisible={showAllRows}
       >
-        <UpdateStatusRow
-          model={model}
-          status={updateStatus}
-          appVersion={appVersion}
-          iconUrl={getBuiltInAppIconUrl(appIcon)}
-          onDownload={handleDownload}
-          onRestart={handleRestartToUpdate}
-        />
+        {checkNotice ? (
+          <SettingsRow
+            label={t('settings.general.about.version', 'Orca {{version}}', {
+              version: appVersion ?? '…'
+            })}
+            description={checkNotice}
+            control={
+              desktop === null ? (
+                <Button size="sm" variant="outline" onClick={retryStatus}>
+                  {t('common.retry', 'Retry')}
+                </Button>
+              ) : null
+            }
+          />
+        ) : (
+          <UpdateStatusRow
+            model={model}
+            status={updateStatus}
+            appVersion={appVersion}
+            iconUrl={getBuiltInAppIconUrl(appIcon)}
+            onDownload={handleDownload}
+            onRestart={handleRestartToUpdate}
+          />
+        )}
       </SearchableSetting>
-      {isWebClientLocation() ? null : (
-        <AutomaticUpdatesSetting appVersion={appVersion} forceVisible={showAllRows} />
-      )}
+      {web ? null : <AutomaticUpdatesSetting appVersion={appVersion} forceVisible={showAllRows} />}
       {showUpdateDelay ? <UpdateDelaySetting forceVisible={showAllRows} /> : null}
       {channelSwitcherRevealed ? <ReleaseChannelSection /> : null}
       <GeneralRemoteServerUpdates forceVisible={showAllRows} />

@@ -1,27 +1,47 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
+import { withTimeout } from '../../../../../shared/concurrency/promise-timeout-fallback'
 import { translate } from '@/i18n/i18n'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo } from '../mygo'
+import { hasMygo, invokeMygo } from '../mygo'
 import { getBrowserPlatform } from '../web-storage'
+
+export type MygoCliRegistration = 'installed' | 'not_installed' | 'conflict' | 'unavailable'
+
+async function checkMygoCliRegistration(): Promise<MygoCliRegistration> {
+  const result = await withTimeout(invokeMygo<unknown>('cli.status'), 5000, 'unavailable')
+  return result === 'installed' || result === 'not_installed' || result === 'conflict'
+    ? result
+    : 'unavailable'
+}
+
+export function getWebCliInfo() {
+  const canCheckLocalCli = selfHosted && hasMygo()
+  const commandName = selfHosted
+    ? 'mygorca'
+    : getBrowserPlatform() === 'linux'
+      ? 'orca-ide'
+      : 'orca'
+  const detail = selfHosted
+    ? canCheckLocalCli
+      ? translate(
+          'web.mygo.cliInstallHintMygo',
+          "Install the 'mygorca' CLI from the Host → Install 'mygorca' CLI… menu, or manage it on the server."
+        )
+      : translate(
+          'web.mygo.cliInstallHintWeb',
+          'CLI registration is managed on the Mygorca server, not in the web browser.'
+        )
+    : 'CLI registration is managed on the Orca server, not in the web browser.'
+  return {
+    commandName,
+    detail,
+    checkRegistration: canCheckLocalCli ? checkMygoCliRegistration : null
+  }
+}
 
 export function createCliApi(): NonNullable<Partial<PreloadApi>['cli']> {
   const getStatus = () => {
-    const commandName = selfHosted
-      ? 'mygorca'
-      : getBrowserPlatform() === 'linux'
-        ? 'orca-ide'
-        : 'orca'
-    const detail = selfHosted
-      ? hasMygo()
-        ? translate(
-            'web.mygo.cliInstallHintMygo',
-            "Install the 'mygorca' CLI from the Host → Install 'mygorca' CLI… menu, or manage it on the server."
-          )
-        : translate(
-            'web.mygo.cliInstallHintWeb',
-            'CLI registration is managed on the Mygorca server, not in the web browser.'
-          )
-      : 'CLI registration is managed on the Orca server, not in the web browser.'
+    const { commandName, detail } = getWebCliInfo()
     return {
       platform: getBrowserPlatform(),
       commandName,

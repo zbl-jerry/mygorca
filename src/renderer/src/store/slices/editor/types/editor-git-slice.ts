@@ -110,14 +110,15 @@ export type EditorGitSlice = {
     worktreeId: string,
     requestKey: string,
     baseRef: string,
-    options?: { preserveExistingSummary?: boolean }
+    options?: { preserveForOwner: string }
   ) => void
+  /** Accepted includes unchanged results; superseded requests and stale HEADs return false. */
   setGitBranchCompareResult: (
     worktreeId: string,
     requestKey: string,
     result: { summary: GitBranchCompareSummary; entries: GitBranchChangeEntry[] }
-  ) => void
-  clearGitBranchCompare: (worktreeId: string) => void
+  ) => boolean
+  clearGitBranchCompare: (worktreeId: string, options?: { preserveForOwner: string }) => void
 
   fileSearchStateByWorktree: Record<string, FileSearchWorktreeState>
   updateFileSearchState: (worktreeId: string, updates: Partial<FileSearchWorktreeState>) => void

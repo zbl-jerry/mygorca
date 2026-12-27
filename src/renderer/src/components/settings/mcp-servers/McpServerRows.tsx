@@ -1,6 +1,6 @@
 // The MCP servers page's rows: a server (opens its page), Add a server, and a server found in an agent.
 import React from 'react'
-import { ChevronRight, Copy, Ellipsis, FileText, Plus } from 'lucide-react'
+import { ChevronRight, Copy, Ellipsis, FileText, Loader2, Plus, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -17,7 +17,10 @@ import {
   type DiscoveredMcpServer
 } from '../../../../../shared/mcp-servers/mcp-servers'
 import type { McpRowStatus } from './mcp-server-words'
-import { mcpAgentLabel, mcpServerTitle } from './mcp-server-words'
+import type { McpServerView } from '@/runtime/mcp-servers/mcp-servers-client'
+import type { McpServersState } from './use-mcp-servers'
+import type { useMcpServerAgents } from './mcp-server-agents'
+import { mcpAgentLabel, mcpServerStatus, mcpServerTitle } from './mcp-server-words'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 // The settings shell pads every row 9px; 42px inside makes the 60px row of a tool list.
@@ -290,5 +293,81 @@ export function McpDiscoveredRow({
         ) : null}
       </div>
     </div>
+  )
+}
+
+export function ConnectionCheckRow({
+  server,
+  hostName,
+  servers,
+  agents
+}: {
+  server: McpServerView
+  hostName: string
+  servers: McpServersState
+  agents: ReturnType<typeof useMcpServerAgents>['agents']
+}): React.JSX.Element {
+  const t = useTranslate()
+  const agent = (['claude', 'codex'] as const).find(
+    (id) => !server.agentsOff.includes(id) && agents?.includes(id)
+  )
+  const checking = servers.checkingProblems
+  const checked = servers.checkedServerId === server.id
+  const problem = checked ? servers.problems[server.id] : undefined
+  const checkError =
+    checked &&
+    (servers.checkError ??
+      (problem?.kind === 'unconfirmed'
+        ? t(
+            'settings.mcpServers.status.unconfirmed',
+            'Could not confirm the connection. Try again.'
+          )
+        : null))
+  const status = mcpServerStatus(server, problem, hostName, t)
+  return (
+    <SettingsGroup>
+      <div data-settings-row="" className="flex min-h-12 items-center gap-3 py-2">
+        <span className="min-w-0 flex-1 text-sm" aria-live="polite">
+          {!agent ? (
+            <span className="text-xs text-muted-foreground">
+              {agents
+                ? t(
+                    'settings.mcpServers.status.noCheckAgent',
+                    'To check the connection, enable this server for an installed Claude Code or Codex agent.'
+                  )
+                : t('settings.mcpServers.loading', 'Reading MCP servers…')}
+            </span>
+          ) : checking ? (
+            <span className="inline-flex items-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="size-3.5 animate-spin" />
+              {t('settings.mcpServers.checkingConnection', 'Checking connection…')}
+            </span>
+          ) : checkError ? (
+            <span role="alert" className="text-xs break-words text-destructive">
+              {checkError}
+            </span>
+          ) : status ? (
+            <McpStatusLine line={null} status={status} />
+          ) : (
+            <span className="text-xs text-muted-foreground">
+              {checked
+                ? t('settings.mcpServers.status.noProblems', 'No connection problems reported')
+                : t('settings.mcpServers.status.notChecked', 'Not checked yet')}
+            </span>
+          )}
+        </span>
+        {agent && (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={checking || servers.readingList || !!servers.error}
+            onClick={() => void servers.checkProblems({ id: server.id, agent })}
+          >
+            <RefreshCw className={checking ? 'animate-spin' : undefined} />
+            {t('settings.mcpServers.checkConnection', 'Check connection')}
+          </Button>
+        )}
+      </div>
+    </SettingsGroup>
   )
 }

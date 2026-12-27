@@ -1,3 +1,4 @@
+import { supportsComputerAwake } from '@/app-shell/platform/web-client-location'
 import { selfHosted } from '@/lib/self-hosted'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { withShortcutHint } from '@/lib/keyboard/with-shortcut-hint'
@@ -130,7 +131,11 @@ export function StatusBarSurface({
       }}
     >
       {!isPairedWebClientWindow() ? <PluginStatusBarItems alignment="left" /> : null}
-      {!selfHosted && <StatusBarUsageArea controller={controller} />}
+      {selfHosted ? (
+        <div aria-hidden="true" className="min-w-0 flex-1" />
+      ) : (
+        <StatusBarUsageArea controller={controller} />
+      )}
 
       {/* Why: attention segments shrink only after usage reaches its minimum, then scroll instead of
           compressing; the row's padding keeps edge badges and focus rings inside the scroll box. */}
@@ -139,12 +144,8 @@ export function StatusBarSurface({
         className="-mx-1 flex min-w-0 items-center self-stretch overflow-x-auto scrollbar-none"
       >
         <div className="flex w-max items-center gap-3 px-1">
-          {!isPairedWebClientWindow() ? (
-            <>
-              <PluginStatusBarItems alignment="right" />
-              <CaffeinateStatusSegment />
-            </>
-          ) : null}
+          {!isPairedWebClientWindow() ? <PluginStatusBarItems alignment="right" /> : null}
+          {supportsComputerAwake() ? <CaffeinateStatusSegment /> : null}
           {showGitBlame ? <GitBlameStatusSegment /> : null}
           {petEnabled ? <PetStatusSegment.WithFallback fallback={null} /> : null}
           {showResourceUsage ? <ResourceUsageStatusSegment.WithFallback fallback={null} /> : null}

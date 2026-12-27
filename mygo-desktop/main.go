@@ -73,6 +73,7 @@ type Desktop struct {
 	quitting       atomic.Bool
 	host           *host
 	voice          voiceTrigger
+	awake          desktopAwake
 	win            atomic.Pointer[mygo.Window]
 	approval       atomic.Pointer[approvalPrompt]
 	root           string
@@ -225,7 +226,7 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 		return nil, denied
 	}
 	switch op {
-	case "clipboard.write", "clipboard.hasImage", "notify", "notify.dismiss", "notify.ack", "notify.settings", "notify.sound", "voice.status", "voice.start", "voice.save", "voice.permission", "tools.status", "login.get", "update.status", "update.check", "update.install", "update.retryRecovery", "window.saveMaterial", "window.setMaterialSuppressed":
+	case "clipboard.write", "clipboard.hasImage", "notify", "notify.dismiss", "notify.ack", "notify.settings", "notify.sound", "voice.status", "voice.start", "voice.save", "voice.permission", "tools.status", "cli.status", "awake.status", "login.get", "update.status", "update.check", "update.install", "update.retryRecovery", "window.saveMaterial", "window.setMaterialSuppressed":
 		if !d.verified(ctx, w) {
 			return nil, denied
 		}
@@ -272,6 +273,20 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 		return nil, mygo.Clipboard.WriteImage(data)
 	case "tools.status":
 		return externalToolsStatus(arg)
+	case "awake.set":
+		return nil, d.setAwake(ctx, w, arg)
+	case "awake.status":
+		if arg != "" {
+			return nil, denied
+		}
+		var status awakeStatus
+		mygo.RunOnMain(func() { status = d.awake.status() })
+		return status, nil
+	case "cli.status":
+		if arg != "" {
+			return nil, denied
+		}
+		return mygorcaCliStatus(), nil
 	case "update.status":
 		return d.updates.snapshot(), nil
 	case "update.check":
@@ -446,6 +461,7 @@ func (d *Desktop) startDesktop(root, assets string, keep *atomic.Bool) {
 		d.windowMaterial = material
 		opts := mygo.WindowOptions{Title: "Mygorca", URL: h.page, Width: 1280, Height: 820, Hidden: startHidden(), Page: mygo.PageOptions{TrustedOrigins: []string{h.origin}}}
 		applyWindowMaterialOptions(&opts, material)
+		opts.Page.PreloadScript += "window.__MYGO_AWAKE__=true;"
 		w := mygo.NewWindow(opts)
 		if material == windowMaterialBlur {
 			w.SetActiveAppearance(true)
@@ -455,6 +471,7 @@ func (d *Desktop) startDesktop(root, assets string, keep *atomic.Bool) {
 		d.installMenu(w)
 		d.installTray(w)
 		w.OnClosed(func() {
+			d.awake.stop()
 			if d.win.CompareAndSwap(w, nil) {
 				d.grants.clear()
 				d.banners.release()
@@ -480,6 +497,7 @@ func (d *Desktop) startDesktop(root, assets string, keep *atomic.Bool) {
 		})
 		mygo.App.OnBeforeQuit(func(e *mygo.QuitEvent) {
 			if e.SessionEnding {
+				d.awake.stop()
 				d.quitting.Store(true)
 				d.win.Store(nil)
 				keep.Store(false)
@@ -487,6 +505,7 @@ func (d *Desktop) startDesktop(root, assets string, keep *atomic.Bool) {
 				return
 			}
 			if d.win.Load() == nil {
+				d.awake.stop()
 				d.quitting.Store(true)
 				return
 			}

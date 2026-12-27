@@ -15,7 +15,7 @@ import { isMacUserAgent, isWindowsUserAgent } from '@/app-shell/platform/user-ag
 const DELIVERED_MCP_AGENTS: readonly TuiAgent[] = MCP_SERVER_AGENTS
 
 /** The host's installed agents a server can be on for; null until the host has listed them. */
-export function useMcpServerAgents(target: RuntimeClientTarget): TuiAgent[] | null {
+export function useMcpServerAgents(target: RuntimeClientTarget) {
   const environmentId = target.kind === 'environment' ? target.environmentId : null
   const detection = useMemo(
     () =>
@@ -24,14 +24,16 @@ export function useMcpServerAgents(target: RuntimeClientTarget): TuiAgent[] | nu
         : { kind: 'runtime' as const, environmentId },
     [environmentId]
   )
-  const { detectedIds } = useDetectedAgents(detection, 'all')
-  return useMemo(() => {
+  const inventory = useDetectedAgents(detection, 'all')
+  const { detectedIds } = inventory
+  const agents = useMemo(() => {
     if (!detectedIds) {
       return null
     }
     const normalized = new Set(detectedIds.map(normalizeMcpAgentId))
     return DELIVERED_MCP_AGENTS.filter((agent) => normalized.has(agent))
   }, [detectedIds])
+  return { agents, detection, inventory }
 }
 
 export function isMcpFileAgent(agent: string): agent is McpFileAgent {

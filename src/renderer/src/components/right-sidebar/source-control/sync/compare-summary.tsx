@@ -1,6 +1,7 @@
 import React from 'react'
 import { RefreshCw, Settings2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
 import { useTranslate } from '@/i18n/use-translate'
 import type { GitBranchCompareSummary } from '../../../../../../shared/git/diff/git-diff-compare-types'
 
@@ -53,10 +54,12 @@ export function shouldRefreshBranchCompareForRemoteStatus(
 
 export function CompareUnavailable({
   summary,
+  isRefreshing,
   onChangeBaseRef,
   onRetry
 }: {
   summary: GitBranchCompareSummary
+  isRefreshing: boolean
   onChangeBaseRef: () => void
   onRetry: () => void
 }): React.JSX.Element {
@@ -96,8 +99,20 @@ export function CompareUnavailable({
             {t('auto.components.right.sidebar.SourceControl.476b77745b', 'Change Base Ref')}
           </Button>
         )}
-        <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={onRetry}>
-          <RefreshCw className="size-3.5" />
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-7 text-xs"
+          disabled={isRefreshing}
+          aria-busy={isRefreshing}
+          onClick={onRetry}
+        >
+          {isRefreshing ? (
+            <LoadingSpinner className="size-3.5" />
+          ) : (
+            <RefreshCw className="size-3.5" />
+          )}
           {t('auto.components.right.sidebar.SourceControl.286dbda4d6', 'Retry')}
         </Button>
       </div>
