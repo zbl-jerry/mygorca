@@ -48,6 +48,7 @@ import type { UseTerminalConfigImportReturn } from '../configuration/useTerminal
 import { WarpThemeImportModal } from '../themes/WarpThemeImportModal'
 import type { UseWarpThemeImportReturn } from '../themes/useWarpThemeImport'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasMygo } from '@/web/preload-api/mygo'
 import ghosttyIcon from '../../../../../../../resources/ghostty.svg'
 import { useTranslate } from '@/i18n/use-translate'
 
@@ -96,7 +97,7 @@ export function TerminalAppearanceSection({
   const searchQuery = useAppStoreKey('settingsSearchQuery')
   const isSearching = normalizeSettingsSearchQuery(searchQuery).length > 0
   const [previewFontFamily, setPreviewFontFamily] = useState<string | null>(null)
-  const showDesktopThemeImports = !isWebClientLocation()
+  const showDesktopThemeImports = !isWebClientLocation() || hasMygo()
   const darkThemeSearchEntries = getTerminalDarkThemeSearchEntries()
   const lightThemeSearchEntries = getTerminalLightThemeSearchEntries()
   const terminalTypographyEntries = getTerminalTypographySearchEntries()

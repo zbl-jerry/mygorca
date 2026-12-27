@@ -1,4 +1,5 @@
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { getGeneralConfirmationSearchEntries } from './general-confirmations-search'
 import { getSettingsFileSearchEntry } from './settings-file-search'
 import { getGeneralSubPageTitle } from './general-sub-pages'
@@ -192,7 +193,8 @@ type GeneralUpdateSearchOptions = {
 export function getGeneralUpdateSearchEntries(
   options: GeneralUpdateSearchOptions = {}
 ): SettingsSearchEntry[] {
-  const includeAutomaticUpdates = options.includeAutomaticUpdates ?? !isWebClientLocation()
+  const includeAutomaticUpdates =
+    options.includeAutomaticUpdates ?? (!isWebClientLocation() || hasMygo())
   const includeUpdateDelay = options.includeUpdateDelay ?? true
   const includeRemoteServerUpdates = options.includeRemoteServerUpdates === true
   return [
@@ -214,7 +216,7 @@ export function getGeneralPaneSearchEntries(
 ): SettingsSearchEntry[] {
   return [
     ...getGeneralWorkspaceSearchEntries(),
-    ...(isWebClientLocation() || options.includeDefaultWorktreeHost === false
+    ...((isWebClientLocation() && !hasMygo()) || options.includeDefaultWorktreeHost === false
       ? []
       : [getDefaultWorktreeHostSearchEntry()]),
     ...getGeneralNavigationSearchEntries(),

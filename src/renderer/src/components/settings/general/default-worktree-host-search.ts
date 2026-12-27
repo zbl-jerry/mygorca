@@ -9,6 +9,7 @@ import {
 } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasMygo, isMygoLocalRuntimeEnvironment } from '@/web/preload-api/mygo'
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import type { SettingsSearchEntry } from '../search/settings-search'
@@ -16,12 +17,12 @@ import { searchKeywords } from '../search/settings-search-keywords'
 import { GENERAL_SETTING_ANCHORS } from './general-setting-anchors'
 
 export function hasDefaultWorktreeHostChoice(input: {
-  runtimeEnvironments: readonly Pick<PublicKnownRuntimeEnvironment, 'source'>[]
+  runtimeEnvironments: readonly Pick<PublicKnownRuntimeEnvironment, 'source' | 'endpoints'>[]
   sshTargetLabels: ReadonlyMap<string, string>
   defaultWorktreeHostId?: GlobalSettings['defaultWorktreeHostId']
 }): boolean {
   // Paired web sessions only target their single connected host; desktop local/SSH hosts are not routable there.
-  if (isWebClientLocation()) {
+  if (isWebClientLocation() && !hasMygo()) {
     return false
   }
   if (normalizeDefaultWorktreeHostId(input.defaultWorktreeHostId) !== null) {
@@ -34,7 +35,8 @@ export function hasDefaultWorktreeHostChoice(input: {
     }
   }
   return input.runtimeEnvironments.some(
-    (environment) => !isEphemeralVmRuntimeEnvironment(environment)
+    (environment) =>
+      !isMygoLocalRuntimeEnvironment(environment) && !isEphemeralVmRuntimeEnvironment(environment)
   )
 }
 

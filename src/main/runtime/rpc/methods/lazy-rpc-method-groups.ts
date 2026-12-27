@@ -243,10 +243,10 @@ const SESSION_GROUPS = [
     ['window.'],
     async () => (await import('./window-ownership/window-ownership')).WINDOW_OWNERSHIP_METHODS
   ),
-  group(
-    ['ui.', 'settings.'],
-    async () => (await import('./client-state/client-ui')).CLIENT_UI_METHODS
-  )
+  group(['ui.', 'settings.'], async () => [
+    ...(await import('./client-state/client-ui')).CLIENT_UI_METHODS,
+    ...(await import('./client-state/terminal-import-methods')).terminalImportMethods
+  ])
 ] as const satisfies readonly LazyRpcMethodGroup[]
 
 // Each list is its own declaration: one type of every method is too long to emit.

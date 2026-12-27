@@ -437,7 +437,9 @@ import {
 import {
   NativeChatSessionOptionsMutation,
   PRBotAuthorOverrideUpdate,
-  SettingsUpdate
+  SettingsUpdate,
+  TerminalConfigImportPreviewParam,
+  WarpThemeImportPreviewParam
 } from './client-ui/client-settings-params'
 import { UiMutateOrcaHookTrust } from './client-ui/client-ui-hook-trust-params'
 import { UiSetWorkspaceNotificationMuted } from './client-ui/client-ui-notification-mute-params'
@@ -2520,8 +2522,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'settings.get': null,
   'settings.getAgentLaunch': null,
   'settings.getTerminalQuickCommands': null,
+  'settings.listFonts': null,
   'settings.mutateAgentLaunch': AgentLaunchSettingsMutation,
   'settings.mutateNativeChatSessionOptions': NativeChatSessionOptionsMutation,
+  'settings.previewGhosttyImport': TerminalConfigImportPreviewParam,
+  'settings.previewKittyImport': TerminalConfigImportPreviewParam,
+  'settings.previewWarpThemeImport': WarpThemeImportPreviewParam,
   'settings.proxyStatus': null,
   'settings.update': SettingsUpdate,
   'settings.updatePRBotAuthorOverride': PRBotAuthorOverrideUpdate,

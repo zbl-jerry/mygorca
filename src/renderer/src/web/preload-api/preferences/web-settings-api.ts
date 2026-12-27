@@ -22,6 +22,16 @@ import {
   type WebSettingsApi
 } from './web-preferences-store'
 
+import type {
+  TerminalConfigImportPreview,
+  TerminalConfigImportSource
+} from '../../../../../shared/terminal/appearance/terminal-config-import-preview'
+import type {
+  WarpThemeImportPreview,
+  WarpThemeImportSource
+} from '../../../../../shared/terminal-themes/terminal-custom-themes'
+import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
+import { hasMygo, invokeMygo } from '../mygo'
 import {
   requireActiveEnvironmentOrNull,
   resolveEnvironment,
@@ -134,7 +144,100 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         return settingsForActiveVisibilityOwner(next)
       },
       updatePRBotAuthorOverride: (args) => updateRuntimePRBotAuthorOverride(args),
-      listFonts: () => Promise.resolve([]),
+      listFonts: async () => {
+        if (!requireActiveEnvironmentOrNull()) {
+          return []
+        }
+        try {
+          const result = await callRuntimeResult<{ fonts?: string[] }>('settings.listFonts', null)
+          return Array.isArray(result?.fonts) ? result.fonts : []
+        } catch {
+          return []
+        }
+      },
+      previewGhosttyImport: async (
+        source: TerminalConfigImportSource = { kind: 'auto' }
+      ): Promise<TerminalConfigImportPreview> => {
+        const shouldUseDarkColors =
+          typeof window !== 'undefined' &&
+          Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+        if (source.kind === 'chooseFile') {
+          if (!hasMygo()) {
+            return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
+          }
+          const filePath = await invokeMygo<string | null>('pick.file')
+          if (!filePath) {
+            return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
+          }
+          return callRuntimeResult<TerminalConfigImportPreview>('settings.previewGhosttyImport', {
+            kind: 'chooseFile',
+            filePath,
+            shouldUseDarkColors
+          })
+        }
+        return callRuntimeResult<TerminalConfigImportPreview>('settings.previewGhosttyImport', {
+          kind: 'auto',
+          shouldUseDarkColors
+        })
+      },
+      previewKittyImport: async (
+        source: TerminalConfigImportSource = { kind: 'auto' }
+      ): Promise<TerminalConfigImportPreview> => {
+        const shouldUseDarkColors =
+          typeof window !== 'undefined' &&
+          Boolean(window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+        if (source.kind === 'chooseFile') {
+          if (!hasMygo()) {
+            return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
+          }
+          const filePath = await invokeMygo<string | null>('pick.file')
+          if (!filePath) {
+            return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
+          }
+          return callRuntimeResult<TerminalConfigImportPreview>('settings.previewKittyImport', {
+            kind: 'chooseFile',
+            filePath,
+            shouldUseDarkColors
+          })
+        }
+        return callRuntimeResult<TerminalConfigImportPreview>('settings.previewKittyImport', {
+          kind: 'auto',
+          shouldUseDarkColors
+        })
+      },
+      previewWarpThemeImport: async (
+        source: WarpThemeImportSource = { kind: 'auto' }
+      ): Promise<WarpThemeImportPreview> => {
+        if (source.kind === 'chooseFile') {
+          if (!hasMygo()) {
+            return { found: false, canceled: true, themes: [], skippedFiles: [] }
+          }
+          const filePath = await invokeMygo<string | null>('pick.file')
+          if (!filePath) {
+            return { found: false, canceled: true, themes: [], skippedFiles: [] }
+          }
+          return callRuntimeResult<WarpThemeImportPreview>('settings.previewWarpThemeImport', {
+            kind: 'chooseFile',
+            filePath
+          })
+        }
+        if (source.kind === 'chooseFolder') {
+          if (!hasMygo()) {
+            return { found: false, canceled: true, themes: [], skippedFiles: [] }
+          }
+          const folderPath = await invokeMygo<string | null>('pick.directory')
+          if (!folderPath) {
+            return { found: false, canceled: true, themes: [], skippedFiles: [] }
+          }
+          return callRuntimeResult<WarpThemeImportPreview>('settings.previewWarpThemeImport', {
+            kind: 'chooseFolder',
+            folderPath
+          })
+        }
+        return callRuntimeResult<WarpThemeImportPreview>('settings.previewWarpThemeImport', {
+          kind: 'auto'
+        })
+      },
       onChanged: (listener) => {
         settingsListeners.add(listener)
         return () => settingsListeners.delete(listener)

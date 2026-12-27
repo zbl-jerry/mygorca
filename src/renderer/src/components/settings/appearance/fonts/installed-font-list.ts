@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { isWindowsDesktopClient } from '@/lib/files/os-open/windows-path-access'
 import { createListenerSet } from '../../../../../../shared/collections/listener-set'
 
@@ -9,7 +10,7 @@ const listeners = createListenerSet()
 
 export function setInstalledFontsUnavailable(unavailable: boolean): void {
   // Browsers never expose installed fonts to the web client, so there is no failure to report.
-  const next = unavailable && !isWebClientLocation()
+  const next = unavailable && (!isWebClientLocation() || hasMygo())
   if (installedFontsUnavailable === next) {
     return
   }

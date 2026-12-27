@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
+import path from 'node:path'
 import type { WebContents } from 'electron'
 import type { Store } from '../persistence/loading-store/store'
 import { translateMain } from '../i18n/main-i18n'
@@ -9,7 +11,7 @@ import {
   makeCustomTerminalThemeSelection
 } from '../../shared/terminal-themes/terminal-custom-themes'
 import { parseWarpThemeYamlWithTimeout } from './parser-runner'
-import { sanitizeReadError } from './theme-file-scanner'
+import { isYamlFile, sanitizeReadError } from './theme-file-scanner'
 import {
   createPreviewOperationBudget,
   pushPreviewBudgetSkippedFile,
@@ -19,11 +21,17 @@ import {
 import { validateImportSource } from '../configuration-import/import-source-validation'
 import { filesFromAutoDirectories } from './auto-discovered-theme-files'
 import { filesFromDirectory, type ThemeSourceSelection } from './theme-source-selection'
-import {
-  chooseManualWarpThemeFiles,
-  chooseManualWarpThemeFolderPath,
-  manualWarpThemeContentDiscriminator
-} from './manual-warp-theme-files'
+
+function contentHashDiscriminator(label: string, content: string): string {
+  return `${label}-${createHash('sha256').update(content).digest('hex').slice(0, 12)}`
+}
+
+export type WarpThemeImportHostOptions = WarpThemePreviewOptions & {
+  filePath?: string
+  folderPath?: string
+  chooseFiles?: () => Promise<ThemeSourceSelection>
+  chooseFolder?: () => Promise<string | null>
+}
 
 const MAX_THEME_FILE_BYTES = 1_000_000
 const WARP_THEME_IMPORT_SOURCE_KINDS = ['auto', 'chooseFile', 'chooseFolder'] as const
@@ -35,8 +43,8 @@ type ThemeSourceResolution = {
 
 async function resolveThemeSource(
   source: WarpThemeImportSource,
-  webContents?: WebContents,
-  options: WarpThemePreviewOptions = {}
+  _webContents?: WebContents,
+  options: WarpThemeImportHostOptions = {}
 ): Promise<ThemeSourceResolution> {
   switch (source.kind) {
     case 'auto': {
@@ -44,11 +52,30 @@ async function resolveThemeSource(
       return { selection: await filesFromAutoDirectories(budget), budget }
     }
     case 'chooseFile': {
-      const selection = await chooseManualWarpThemeFiles(webContents)
+      const filePath = options.filePath?.trim()
+      if (filePath) {
+        const label = path.basename(filePath)
+        const files = isYamlFile(filePath)
+          ? [{ path: filePath, label, contentHashDiscriminator: true }]
+          : []
+        return {
+          selection: {
+            canceled: false,
+            sourceLabel: label,
+            files,
+            skippedFiles: []
+          },
+          budget: createPreviewOperationBudget(options)
+        }
+      }
+      const selection = options.chooseFiles
+        ? await options.chooseFiles()
+        : { canceled: true as const }
       return { selection, budget: createPreviewOperationBudget(options) }
     }
     case 'chooseFolder': {
-      const folderPath = await chooseManualWarpThemeFolderPath(webContents)
+      const folderPath =
+        options.folderPath?.trim() || (options.chooseFolder ? await options.chooseFolder() : null)
       const budget = createPreviewOperationBudget(options)
       return {
         selection: folderPath
@@ -61,10 +88,10 @@ async function resolveThemeSource(
 }
 
 export async function previewWarpThemeImport(
-  _store: Store,
+  _store: Pick<Store, 'getSettings'> | null,
   source: unknown = { kind: 'auto' },
-  webContents?: WebContents,
-  options: WarpThemePreviewOptions = {}
+  _webContents?: WebContents,
+  options: WarpThemeImportHostOptions = {}
 ): Promise<WarpThemeImportPreview> {
   const validatedSource = validateImportSource(source, WARP_THEME_IMPORT_SOURCE_KINDS)
   if (!validatedSource) {
@@ -79,7 +106,7 @@ export async function previewWarpThemeImport(
     }
   }
 
-  const { selection, budget } = await resolveThemeSource(validatedSource, webContents, options)
+  const { selection, budget } = await resolveThemeSource(validatedSource, _webContents, options)
   if (selection.canceled) {
     return { found: false, canceled: true, themes: [], skippedFiles: [] }
   }
@@ -149,7 +176,7 @@ export async function previewWarpThemeImport(
         idDiscriminator:
           file.idDiscriminator ||
           (file.contentHashDiscriminator
-            ? manualWarpThemeContentDiscriminator(file.label, content)
+            ? contentHashDiscriminator(file.label, content)
             : file.label || file.sourceLabel || selection.sourceLabel),
         importedAt,
         sourceLabel: file.sourceLabel ?? selection.sourceLabel

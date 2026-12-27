@@ -23,6 +23,7 @@ import {
 } from '../../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasMygo, isMygoLocalRuntimeEnvironment } from '@/web/preload-api/mygo'
 import { HostRowIcon } from '@/components/host-picker/host-row-icon'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { recomputeOn } from '@/lib/recompute-on'
@@ -86,6 +87,10 @@ function useDefaultWorktreeHostOptions(
 ): DefaultWorktreeHostOption[] {
   const sshTargetLabels = useAppStoreKey('sshTargetLabels')
   const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
+  const visibleRuntimeEnvironments = useMemo(
+    () => runtimeEnvironments.filter((environment) => !isMygoLocalRuntimeEnvironment(environment)),
+    [runtimeEnvironments]
+  )
   const relayManagedSshTargetKey = useAppStore(selectRelayManagedSshTargetKey)
   const relayedWslHosts = useSyncExternalStore(
     subscribeRelayedWslHosts,
@@ -114,7 +119,7 @@ function useDefaultWorktreeHostOptions(
           hostSource: 'configured-only',
           sshTargetLabels,
           sshConnectionStates: relayStates,
-          runtimeEnvironments,
+          runtimeEnvironments: visibleRuntimeEnvironments,
           runtimeStatusByEnvironmentId: EMPTY_RUNTIME_STATUS,
           hostLabelOverrides: getHostDisplayLabelOverrides({ hostSettingOverrides })
         })
@@ -147,7 +152,7 @@ function useDefaultWorktreeHostOptions(
       hostSettingOverrides,
       relayManagedSshTargetKey,
       relayedWslHosts,
-      runtimeEnvironments,
+      visibleRuntimeEnvironments,
       sshTargetLabels,
       t
     ]
@@ -164,7 +169,7 @@ export function DefaultWorktreeHostSetting({
   const t = useTranslate()
   const hostOptions = useDefaultWorktreeHostOptions(settings.hostSettingOverrides, t)
   const savedHostId = normalizeDefaultWorktreeHostId(settings.defaultWorktreeHostId)
-  if (isWebClientLocation() || (hostOptions.length <= 1 && savedHostId === null)) {
+  if ((!hasMygo() && isWebClientLocation()) || (hostOptions.length <= 1 && savedHostId === null)) {
     return null
   }
 

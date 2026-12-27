@@ -8,6 +8,7 @@ import { readConfigFile } from '../terminal-config-import/config-file-reader'
 import {
   previewTerminalConfigImport,
   type TerminalConfigImporter,
+  type TerminalConfigImportOptions,
   type TerminalConfigMapping
 } from '../terminal-config-import/preview'
 import { findGhosttyConfigPaths } from './discovery'
@@ -113,9 +114,10 @@ const GHOSTTY_IMPORTER: TerminalConfigImporter<GhosttyConfig> = {
 }
 
 export function previewGhosttyImport(
-  store: Store,
+  store: Pick<Store, 'getSettings'>,
   source?: unknown,
-  webContents?: WebContents
+  webContents?: WebContents,
+  options?: TerminalConfigImportOptions
 ): Promise<TerminalConfigImportPreview> {
-  return previewTerminalConfigImport(GHOSTTY_IMPORTER, store, source, webContents)
+  return previewTerminalConfigImport(GHOSTTY_IMPORTER, store, source, webContents, options)
 }

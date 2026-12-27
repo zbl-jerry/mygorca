@@ -5,7 +5,8 @@ import type { Store } from '../persistence/loading-store/store'
 import { translateMain } from '../i18n/main-i18n'
 import {
   previewTerminalConfigImport,
-  type TerminalConfigImporter
+  type TerminalConfigImporter,
+  type TerminalConfigImportOptions
 } from '../terminal-config-import/preview'
 import { findKittyConfigPaths } from './discovery'
 import { mapKittyToOrca } from './mapper'
@@ -21,9 +22,10 @@ const KITTY_IMPORTER: TerminalConfigImporter<KittyConfig> = {
 }
 
 export function previewKittyImport(
-  store: Store,
+  store: Pick<Store, 'getSettings'>,
   source?: unknown,
-  webContents?: WebContents
+  webContents?: WebContents,
+  options?: TerminalConfigImportOptions
 ): Promise<TerminalConfigImportPreview> {
-  return previewTerminalConfigImport(KITTY_IMPORTER, store, source, webContents)
+  return previewTerminalConfigImport(KITTY_IMPORTER, store, source, webContents, options)
 }

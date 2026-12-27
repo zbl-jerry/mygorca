@@ -20,6 +20,7 @@ import { getTerminalWindowsPowershellImplementationSearchEntry } from './platfor
 import { TerminalMacKeyboardSection } from './platform/TerminalMacKeyboardSection'
 import { TerminalShellHistorySetting } from './TerminalShellHistorySetting'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { useTranslate } from '@/i18n/use-translate'
 import { useResetUndo } from '@/lib/notifications/reset-undo'
 import { openAppHttpLinkFromAnchor } from '@/lib/browser/navigation/app-http-link-open'
@@ -268,7 +269,7 @@ export function TerminalAdvancedSection({
         />
       </SearchableSetting>
 
-      {hostScope && !isWebClientLocation() ? (
+      {hostScope && (!isWebClientLocation() || hasMygo()) ? (
         <TerminalShellHistorySetting
           key={hostScope.target.kind === 'environment' ? hostScope.target.environmentId : 'local'}
           hostScope={hostScope}

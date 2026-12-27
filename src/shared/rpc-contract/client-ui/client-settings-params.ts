@@ -177,3 +177,25 @@ export const SettingsUpdate = lazyZodSchema(() =>
     .strict()
     .default({})
 )
+
+export const TerminalConfigImportPreviewParam = lazyZodSchema(() =>
+  z
+    .object({
+      kind: z.enum(['auto', 'chooseFile']).default('auto'),
+      filePath: z.string().trim().min(1).max(4096).optional(),
+      shouldUseDarkColors: z.boolean().optional()
+    })
+    .strict()
+    .default({ kind: 'auto' })
+)
+
+export const WarpThemeImportPreviewParam = lazyZodSchema(() =>
+  z
+    .object({
+      kind: z.enum(['auto', 'chooseFile', 'chooseFolder']).default('auto'),
+      filePath: z.string().trim().min(1).max(4096).optional(),
+      folderPath: z.string().trim().min(1).max(4096).optional()
+    })
+    .strict()
+    .default({ kind: 'auto' })
+)
