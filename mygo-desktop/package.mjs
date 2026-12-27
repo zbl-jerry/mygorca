@@ -95,6 +95,7 @@ try {
   for (const file of [
     'go.mod',
     'go.sum',
+    'awake.go',
     'clipboard_darwin.go',
     'clipboard_other.go',
     'desktop_bridge.go',
