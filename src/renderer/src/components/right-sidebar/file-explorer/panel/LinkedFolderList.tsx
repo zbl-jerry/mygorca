@@ -107,13 +107,10 @@ export default function LinkedFolderList({
   useEffect(() => {
     let current = true
     const manual = refresh?.folder === folder
-    const timer = manual ? setTimeout(() => setShowSpinner(true), 200) : undefined
     const finish = (entries: DirEntry[], failure: 'missing' | 'unreadable' | null): void => {
       if (!current) {
         return
       }
-      clearTimeout(timer)
-      setShowSpinner(false)
       setListing({ folder, refresh, entries, failure })
       if (!manual) {
         return
@@ -136,10 +133,18 @@ export default function LinkedFolderList({
     )
     return () => {
       current = false
-      clearTimeout(timer)
     }
   }, [folder, refresh])
   const refreshing = refresh?.folder === folder && listing?.refresh !== refresh
+
+  useEffect(() => {
+    if (!refreshing) {
+      setShowSpinner(false)
+      return
+    }
+    const timer = setTimeout(() => setShowSpinner(true), 200)
+    return () => clearTimeout(timer)
+  }, [refreshing])
 
   // Refresh keeps the current rows until the new read lands; another host's rows never stay.
   const loaded =

@@ -1,6 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { toast } from 'sonner'
-import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 import { subscribeAppStoreEntry } from '@/store/use-app-store-keys'
 import { appStoreActions } from '@/store/actions'
 import { requireGitOwnerTarget } from './worktree-git-owner-target'
@@ -12,6 +12,10 @@ import {
 } from './read-branch-compare'
 
 let nextCompareRequest = 0
+function newCompareRequestKey(ownerKey: string): string {
+  return `${ownerKey}${++nextCompareRequest}`
+}
+
 export type BranchCompareRefreshKind = 'immediate' | 'interval'
 export type BranchCompareRequestOptions = {
   activeConnectionId: string | null
@@ -35,6 +39,7 @@ function useManualBranchCompare(
   refresh: RefObject<() => Promise<void>>,
   isCurrentOwner: () => boolean
 ) {
+  const t = useTranslate()
   const id = useId()
   const [isRefreshingBranchCompare, setIsRefreshingBranchCompare] = useState(false)
   const manualRefreshRef = useRef<ManualRefresh | null>(null)
@@ -51,7 +56,7 @@ function useManualBranchCompare(
     let unsubscribe: (() => void) | undefined
     const timer = setTimeout(() => {
       toast.loading(
-        translate(
+        t(
           'auto.components.right.sidebar.SourceControl.compareLoadingAgainst',
           'Comparing against {{base}}',
           { base }
@@ -71,7 +76,7 @@ function useManualBranchCompare(
         toast.dismiss(id)
       } else if (outcome === 'success') {
         toast.success(
-          translate(
+          t(
             'auto.components.right.sidebar.SourceControl.compareRefreshed',
             'Branch compare refreshed'
           ),
@@ -79,10 +84,7 @@ function useManualBranchCompare(
         )
       } else {
         toast.error(
-          translate(
-            'auto.components.right.sidebar.SourceControl.97d8b03cdf',
-            'Branch compare failed'
-          ),
+          t('auto.components.right.sidebar.SourceControl.97d8b03cdf', 'Branch compare failed'),
           { id }
         )
       }
@@ -150,7 +152,7 @@ export function useBranchCompareRequest(
       const manual = kind === 'immediate' ? manualRefreshRef.current : null
       const owner = ownerRef.current
       const stillCurrent = () => ownerRef.current === owner
-      const requestKey = `${ownerKey}${++nextCompareRequest}`
+      const requestKey = newCompareRequestKey(ownerKey)
       appStoreActions.beginGitBranchCompareRequest(activeWorktreeId, requestKey, compareBaseRef, {
         preserveForOwner: ownerKey
       })

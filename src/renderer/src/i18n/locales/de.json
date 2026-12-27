@@ -2996,7 +2996,6 @@
         "signedIn": "Angemeldet",
         "commandFailed": "Befehl auf {{host}} nicht gefunden",
         "unreachable": "{{host}} nicht erreichbar",
-        "ready": "Verbindung bestätigt",
         "notChecked": "Noch nicht geprüft",
         "startFailed": "Start auf {{host}} fehlgeschlagen"
       },

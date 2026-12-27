@@ -1927,7 +1927,6 @@
         "signedIn": "Sesión iniciada",
         "commandFailed": "No se encontró el comando en {{host}}",
         "unreachable": "No se puede conectar con {{host}}",
-        "ready": "Conexión verificada",
         "notChecked": "Aún no se ha comprobado",
         "startFailed": "No se pudo iniciar en {{host}}"
       },

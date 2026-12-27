@@ -1863,7 +1863,6 @@
         "signedIn": "로그인됨",
         "commandFailed": "{{host}}에서 명령을 찾을 수 없음",
         "unreachable": "{{host}}에 연결할 수 없음",
-        "ready": "연결 확인됨",
         "notChecked": "아직 확인하지 않음",
         "startFailed": "{{host}}에서 시작할 수 없음"
       },

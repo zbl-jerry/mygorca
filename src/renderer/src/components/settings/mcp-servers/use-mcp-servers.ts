@@ -5,6 +5,7 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import type { BotToolProblem } from '../../../../../shared/bot-tools'
 import type { DiscoveredMcpServer } from '../../../../../shared/mcp-servers/mcp-servers'
 import { onMcpServersChanged } from '@/lib/mcp-servers-changed-window-event'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { subscribeRuntimeHostContactRegained } from '@/runtime/hosts/connections/runtime-host-contact-regained'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import {
@@ -214,17 +215,20 @@ export function useMcpServers(target: RuntimeClientTarget, withChecks = false): 
     setRefreshing(true)
     const list = reload()
     const read = generation.current
-    try {
-      // A changed server must be pruned before applying its new check, never afterwards.
-      if (!(await list) || !mountedRef.current || read !== generation.current) {
-        return false
+    return runWithFinally(
+      async () => {
+        // A changed server must be pruned before applying its new check, never afterwards.
+        if (!(await list) || !mountedRef.current || read !== generation.current) {
+          return false
+        }
+        return !withChecks || (await checkProblems('refresh')) !== null
+      },
+      () => {
+        if (mountedRef.current && refreshGeneration.current === current) {
+          setRefreshing(false)
+        }
       }
-      return !withChecks || (await checkProblems('refresh')) !== null
-    } finally {
-      if (mountedRef.current && refreshGeneration.current === current) {
-        setRefreshing(false)
-      }
-    }
+    )
   }, [checkProblems, reload, withChecks])
 
   useEffect(() => {

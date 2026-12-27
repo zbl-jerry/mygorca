@@ -81,19 +81,18 @@ export function useNestedRepoStatus(folderWorkspace: FolderWorkspace | null) {
         if (!snapshot) {
           refresh.current = null
           setRead({ target, phase: 'unsupported' })
-          return
-        }
-        setRead({ target, phase: 'ready', snapshot })
-        if (manual) {
-          announce(translate('web.mygo.refreshed', 'Refreshed'))
+        } else {
+          setRead({ target, phase: 'ready', snapshot })
+          if (manual) {
+            announce(translate('web.mygo.refreshed', 'Refreshed'))
+          }
         }
       } catch {
         if (active) {
           setRead((last) => (last?.target === target ? { ...last, phase: 'failed' } : last))
         }
-      } finally {
-        reading = false
       }
+      reading = false
     }
     refresh.current = () => {
       clear()

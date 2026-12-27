@@ -2797,7 +2797,6 @@
         "signedIn": "已登入",
         "commandFailed": "在 {{host}} 上找不到指令",
         "unreachable": "無法連線至 {{host}}",
-        "ready": "連線已驗證",
         "notChecked": "尚未檢查",
         "startFailed": "無法在 {{host}} 上啟動"
       },

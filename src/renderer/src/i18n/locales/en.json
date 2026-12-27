@@ -2854,7 +2854,10 @@
       "importProfileFailed": "Couldn't create {{profile}}. Try again."
     },
     "keepAwake": {
-      "teamDisabled": "Keep computer awake is turned off by your team."
+      "teamDisabled": "Keep computer awake is turned off by your team.",
+      "failed": "Keep awake is unavailable. Check the local desktop connection.",
+      "saveFailed": "Could not save the keep-awake settings. Try again.",
+      "unavailable": "Status unavailable"
     },
     "keepScreenOn": {
       "title": "Keep the screen on",
@@ -3007,9 +3010,11 @@
         "signedIn": "Signed in",
         "commandFailed": "Command not found on {{host}}",
         "unreachable": "Can’t reach {{host}}",
-        "ready": "Connection verified",
         "notChecked": "Not checked yet",
-        "startFailed": "Couldn’t start on {{host}}"
+        "startFailed": "Couldn’t start on {{host}}",
+        "unconfirmed": "Could not confirm the connection. Try again.",
+        "noCheckAgent": "To check the connection, enable this server for an installed Claude Code or Codex agent.",
+        "noProblems": "No connection problems reported"
       },
       "signIn": "Sign in",
       "signInActions": "Sign-in actions",
@@ -17225,7 +17230,8 @@
             "31b4c3195d": "More Explorer Actions",
             "d95e30fe28": "Refresh Explorer",
             "6026b16950": "Collapse All",
-            "openInApp": "Open in {{app}}"
+            "openInApp": "Open in {{app}}",
+            "folderRefreshed": "Folder refreshed"
           },
           "FileExplorerTreeStatus": {
             "ce03835e1f": "No files in this workspace",
@@ -17643,7 +17649,9 @@
             "operationRunUnknown": "Can't tell which run is paused, so Abort is off here. Refresh Source Control, or abort it in a terminal.",
             "generateCommitFailed": "Failed to generate commit message",
             "loadCommitsFailed": "Failed to load commits",
-            "pullAutostashConflict": "Pulled. Your uncommitted changes didn't reapply cleanly; they're saved in the stash."
+            "pullAutostashConflict": "Pulled. Your uncommitted changes didn't reapply cleanly; they're saved in the stash.",
+            "refreshRequested": "Worktree refresh requested",
+            "compareRefreshed": "Branch compare refreshed"
           },
           "SourceControlAgentActionDialog": {
             "8e856842d1": "Could not start the selected agent.",
@@ -36486,6 +36494,17 @@
   "web": {
     "runtime": {
       "pairServerFirst": "Pair this web client with an Orca server first."
+    },
+    "mygo": {
+      "refreshed": "Refreshed",
+      "unavailable": "Check unavailable",
+      "permissionError": "Could not check Accessibility permission. Try again.",
+      "cliInstalled": "Installed at ~/.local/bin/{{command}} on this Mac. Make sure ~/.local/bin is on your shell PATH.",
+      "cliNotInstalled": "No {{command}} in ~/.local/bin on this Mac. Choose Host → Install '{{command}}' CLI… to install it.",
+      "cliConflict": "Another file or link occupies ~/.local/bin/{{command}} on this Mac. Check it before installing.",
+      "cliUnavailable": "Could not verify the CLI installation on this Mac. Try again later.",
+      "updateDesktopOnly": "Check for app updates in the desktop app.",
+      "updatePaused": "Updates are paused. Retry post-update verification in Advanced settings."
     }
   },
   "pullRequestTab": {

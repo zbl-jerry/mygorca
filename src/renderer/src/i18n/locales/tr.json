@@ -2959,7 +2959,6 @@
         "signedIn": "Oturum açıldı",
         "commandFailed": "Komut {{host}} üzerinde bulunamadı",
         "unreachable": "{{host}} adresine ulaşılamıyor",
-        "ready": "Bağlantı doğrulandı",
         "notChecked": "Henüz kontrol edilmedi",
         "startFailed": "{{host}} üzerinde başlatılamadı"
       },

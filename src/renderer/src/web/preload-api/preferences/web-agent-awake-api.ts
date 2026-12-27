@@ -4,9 +4,9 @@ import {
   type ComputerAwakeStatus
 } from '../../../../../shared/app-lifecycle/computer-awake-mode'
 import { withTimeout } from '../../../../../shared/concurrency/promise-timeout-fallback'
+import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { hasMygoAwake, invokeMygo } from '../mygo'
-import { noopUnsubscribe } from '../web-storage'
-import { getStoredSettings } from './web-preferences-store'
+import { noopUnsubscribe, readJson, SETTINGS_STORAGE_KEY } from '../web-storage'
 
 async function getStatus(): Promise<ComputerAwakeStatus> {
   const native = hasMygoAwake()
@@ -20,15 +20,17 @@ async function getStatus(): Promise<ComputerAwakeStatus> {
         return status
       }
     }
+    return { mode: 'off', active: false, unavailable: true }
   }
-  const settings = native ? undefined : getStoredSettings()
+  const settings = readJson<Partial<GlobalSettings>>(SETTINGS_STORAGE_KEY, {
+    keepComputerAwakeWhileAgentsRun: false
+  })
   return {
     mode: normalizeComputerAwakeMode(
-      settings?.computerAwakeMode,
-      settings?.keepComputerAwakeWhileAgentsRun
+      settings.computerAwakeMode,
+      settings.keepComputerAwakeWhileAgentsRun
     ),
-    active: false,
-    ...(native ? { unavailable: true } : {})
+    active: false
   }
 }
 

@@ -80,6 +80,7 @@ export function HostAgentLaunchSettings({
     if (!retainCatalog) {
       setRead({ kind: 'loading' })
     }
+    let refreshed = false
     try {
       const [
         settings,
@@ -108,9 +109,8 @@ export function HostAgentLaunchSettings({
               }
             : { kind: 'unsupported' }
         )
-        return Boolean(settings)
+        refreshed = Boolean(settings)
       }
-      return false
     } catch {
       if (!controller.signal.aborted) {
         if (retainCatalog) {
@@ -119,12 +119,11 @@ export function HostAgentLaunchSettings({
           setRead({ kind: 'failed' })
         }
       }
-      return false
-    } finally {
-      if (!controller.signal.aborted) {
-        setRefreshing(false)
-      }
     }
+    if (!controller.signal.aborted) {
+      setRefreshing(false)
+    }
+    return refreshed
   }, [owner, setRead])
   useLayoutEffect(() => {
     void refresh()

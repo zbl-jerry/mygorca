@@ -1882,7 +1882,6 @@
         "signedIn": "サインイン済み",
         "commandFailed": "{{host}} でコマンドが見つかりません",
         "unreachable": "{{host}} に接続できません",
-        "ready": "接続を確認済み",
         "notChecked": "未確認",
         "startFailed": "{{host}} で起動できませんでした"
       },

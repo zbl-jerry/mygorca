@@ -4021,7 +4021,6 @@
         "signedIn": "Conectado",
         "commandFailed": "Comando não encontrado em {{host}}",
         "unreachable": "Não é possível alcançar {{host}}",
-        "ready": "Conexão verificada",
         "notChecked": "Ainda não verificada",
         "startFailed": "Não foi possível iniciar em {{host}}"
       },

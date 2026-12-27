@@ -2583,7 +2583,6 @@
         "signedIn": "Connecté",
         "commandFailed": "Commande introuvable sur {{host}}",
         "unreachable": "Impossible de joindre {{host}}",
-        "ready": "Connexion vérifiée",
         "notChecked": "Pas encore vérifiée",
         "startFailed": "Impossible de démarrer sur {{host}}"
       },
