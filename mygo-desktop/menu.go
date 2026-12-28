@@ -251,7 +251,10 @@ func (d *Desktop) checkUpdate(w *mygo.Window) error {
 		st.LastError = ""
 	})
 	go d.refreshTrayMenu(w)
-	if !confirm(w, "Install Mygorca "+up.Version+" and restart?", d.host.activity()+"\nMygorca will stop the local host, save a private profile snapshot, then download and verify the update.") {
+	if d.host.cmd == nil {
+		return errAdoptedHostUpdate
+	}
+	if !confirm(w, "Install Mygorca "+up.Version+" and restart?", d.host.activity()+"\nMygorca will stop all terminals on this host and shut down the host, save a private profile snapshot, then download and verify the update.") {
 		return errUpdateCancelled
 	}
 	if !d.authorized(w) {

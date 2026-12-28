@@ -1,12 +1,23 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { registerLazyRateLimitHandlers } from '../lazy-rate-limits-handlers'
+import { registerLazyClaudeAccountHandlers } from '../accounts/lazy-claude-accounts-handlers'
+import type { ClaudeAccountService } from '../../claude-accounts/service'
+import type { CodexAccountService } from '../../codex-accounts/service'
+import type { Store } from '../../persistence/loading-store/store'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
 
-const DIAGNOSTICS_CHANNELS = [
+const LOCAL_DIAGNOSTICS_CHANNELS = [
   'diagnostics:getStatus',
   'diagnostics:collectBundle',
-  'diagnostics:uploadBundle',
   'diagnostics:openBundlePreview',
-  'diagnostics:discardBundlePreview',
+  'diagnostics:discardBundlePreview'
+] as const
+
+const DIAGNOSTICS_CHANNELS = [
+  ...LOCAL_DIAGNOSTICS_CHANNELS,
+  'diagnostics:uploadBundle',
   'diagnostics:deleteBundle'
 ] as const
 
@@ -55,8 +66,47 @@ const CURSOR_ACCOUNT_CHANNELS = ['cursorAccounts:getStatus'] as const
 
 const COPILOT_ACCOUNT_CHANNELS = ['copilotAccounts:getStatus'] as const
 
-export function registerLazyAccountAndDiagnosticIpcHandlers(rateLimits: RateLimitService): void {
-  registerLazyIpcHandleGroup(DIAGNOSTICS_CHANNELS, async (ipc) => {
+type ProviderIpcServices = {
+  codexAccounts: CodexAccountService
+  claudeAccounts: ClaudeAccountService
+  rateLimits: RateLimitService
+}
+
+export function providerIpcServices(
+  codexAccounts: CodexAccountService | null,
+  claudeAccounts: ClaudeAccountService | null,
+  rateLimits: RateLimitService | null
+): ProviderIpcServices | null {
+  if (isSelfHostedBuild()) {
+    return null
+  }
+  if (!codexAccounts || !claudeAccounts || !rateLimits) {
+    throw new Error('Account services must be initialized before core handlers')
+  }
+  return { codexAccounts, claudeAccounts, rateLimits }
+}
+
+export function registerLazyAccountAndDiagnosticIpcHandlers(
+  providers: ProviderIpcServices | null,
+  store: Store,
+  runtime: OrcaRuntimeService
+): void {
+  if (providers) {
+    registerLazyClaudeAccountHandlers(providers.claudeAccounts, (change, held) =>
+      runtime.moveRunningClaudePanes(change, held)
+    )
+  }
+  registerDiagnosticHandlers()
+  if (providers) {
+    const { rateLimits, codexAccounts } = providers
+    registerCredentialHandlers(rateLimits)
+    registerLazyRateLimitHandlers(rateLimits, codexAccounts, () => store.getSettings())
+  }
+}
+
+function registerDiagnosticHandlers(): void {
+  const channels = isSelfHostedBuild() ? LOCAL_DIAGNOSTICS_CHANNELS : DIAGNOSTICS_CHANNELS
+  registerLazyIpcHandleGroup(channels, async (ipc) => {
     const { registerDiagnosticsHandlers } = await import('../diagnostics')
     registerDiagnosticsHandlers(ipc)
   })
@@ -72,11 +122,15 @@ export function registerLazyAccountAndDiagnosticIpcHandlers(rateLimits: RateLimi
     registerDeveloperPermissionHandlers(ipc)
   })
 
-  registerLazyIpcHandleGroup(COMPUTER_USE_PERMISSION_CHANNELS, async (ipc) => {
-    const { registerComputerUsePermissionHandlers } = await import('../computer-use-permissions')
-    registerComputerUsePermissionHandlers(ipc)
-  })
+  if (!isSelfHostedBuild()) {
+    registerLazyIpcHandleGroup(COMPUTER_USE_PERMISSION_CHANNELS, async (ipc) => {
+      const { registerComputerUsePermissionHandlers } = await import('../computer-use-permissions')
+      registerComputerUsePermissionHandlers(ipc)
+    })
+  }
+}
 
+function registerCredentialHandlers(rateLimits: RateLimitService): void {
   registerLazyIpcHandleGroup(OPENCODE_GO_CREDENTIALS_CHANNELS, async (ipc) => {
     const { registerOpenCodeGoCredentialsHandlers } =
       await import('../accounts/opencode-go-credentials')

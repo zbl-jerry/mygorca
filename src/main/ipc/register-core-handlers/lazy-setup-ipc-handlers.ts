@@ -79,7 +79,7 @@ export function registerLazyCliHandlers(): void {
 
 export function registerLazySetupIpcHandlers(
   store: Store,
-  codexAccounts: CodexAccountService,
+  codexAccounts: CodexAccountService | null,
   keybindings?: KeybindingService
 ): void {
   registerLazyCliHandlers()
@@ -91,10 +91,12 @@ export function registerLazySetupIpcHandlers(
     const { registerOnboardingHandlers } = await import('../onboarding')
     registerOnboardingHandlers(store, ipc)
   })
-  registerLazyIpcHandleGroup(CODEX_CONFIG_SYNC_IPC_CHANNELS, async (ipc) => {
-    const { registerCodexConfigSyncHandlers } = await import('../accounts/codex-config-sync')
-    registerCodexConfigSyncHandlers(codexAccounts.runtimeHomeService, ipc)
-  })
+  if (codexAccounts) {
+    registerLazyIpcHandleGroup(CODEX_CONFIG_SYNC_IPC_CHANNELS, async (ipc) => {
+      const { registerCodexConfigSyncHandlers } = await import('../accounts/codex-config-sync')
+      registerCodexConfigSyncHandlers(codexAccounts.runtimeHomeService, ipc)
+    })
+  }
   registerLazyIpcHandleGroup(LOCALHOST_WORKTREE_LABELS_IPC_CHANNELS, async (ipc) => {
     const { registerLocalhostWorktreeLabelHandlers } =
       await import('../ports/localhost-worktree-labels')

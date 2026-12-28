@@ -197,7 +197,16 @@ jobs:
         with:
           node-version: '24'
           cache: pnpm
-          cache-dependency-path: mobile/pnpm-lock.yaml
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            mobile/pnpm-lock.yaml
+      - name: Install root dependencies and pinned Bun
+        working-directory: .
+        run: |
+          pnpm install --frozen-lockfile --ignore-scripts
+          pnpm rebuild bun
+          test "$(node_modules/.bin/bun --version)" = "$(node -p 'require("./package.json").devDependencies.bun')"
+          pnpm run build:packages
       - run: pnpm install --frozen-lockfile
       - name: Typecheck mobile
         run: pnpm run typecheck

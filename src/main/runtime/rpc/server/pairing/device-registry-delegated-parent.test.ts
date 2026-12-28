@@ -28,6 +28,18 @@ function removeOnDisk(deviceId: string): void {
   vi.advanceTimersByTime(1000)
 }
 
+it('refuses a runtime Relay key fork rather than persisting a mismatched binding', () => {
+  const registry = new DeviceRegistry(dir)
+  const deviceId = '2c78c2e1-6785-492c-9ab0-ecc7c7e36696'
+  registry.addDevice('Relay browser', 'runtime', 'relay', [], {
+    deviceId,
+    runtimeRelayBinding: { relayDeviceId: deviceId, relayHostId: 'host', ownerIdentityKey: 'owner' }
+  })
+  expect(() =>
+    registry.forkDeviceKey(deviceId, Buffer.alloc(32).toString('base64'), 'tab')
+  ).toThrow('runtime_relay_device')
+})
+
 describe('delegated phone auth follows its parent desktop', () => {
   it.each(['mobile', 'runtime'] as const)(
     'refuses a %s fork and its delegated phones after the bearer parent disappears on disk',

@@ -46,6 +46,19 @@ const DESKTOP_BOOKKEEPING_METHODS: ReadonlySet<string> = new Set([
   DECLARE_ORCA_ACCOUNT_METHOD,
   'notifications.reportDesktopPresence'
 ])
+// MyGo inventories PTYs and kernels separately; only passive streams can outlive a task.
+const MYGO_PASSIVE_STREAMS: ReadonlySet<string> = new Set([
+  'files.watch',
+  'layout.subscribe',
+  'notebook.subscribeFrames',
+  'notifications.subscribe',
+  'orcaAccount.subscribe',
+  'orchestration.workerApprovalsSubscribe',
+  'orchestration.workerDockSubscribe',
+  'runtime.clientEvents.subscribe',
+  'terminal.multiplex',
+  'terminal.subscribe'
+])
 // Exempt messages are small; a bigger one is treated as use rather than parsed twice.
 const EXEMPT_MESSAGE_MAX_CHARS = 16 * 1024
 
@@ -92,12 +105,8 @@ export function isIdleExemptControlMessage(
   if (typeof method !== 'string') {
     return false
   }
-  // MyGo keeps both views subscribed for the window lifetime. Never trust client idle hints for updates.
   if (mygo) {
-    return (
-      (method === 'layout.subscribe' || method === 'runtime.clientEvents.subscribe') &&
-      isStreamingMethod(method)
-    )
+    return MYGO_PASSIVE_STREAMS.has(method) && isStreamingMethod(method)
   }
   // The desktop tagged it background traffic (a poll); a user's own requests carry no tag.
   return (

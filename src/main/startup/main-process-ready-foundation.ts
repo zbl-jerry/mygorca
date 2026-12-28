@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { app, session } from 'electron'
 import { configureMacMenuDeadKeyGuard } from '../menu/macos-menu-dead-key'
 import * as activation from '../window/activation/foreground-activation-policy'
@@ -235,12 +236,14 @@ export async function initializeReadyFoundation(): Promise<void> {
     }
   })
   // Wait for profile-sidecar location, then defer potentially blocking OS-keyring probes past first paint (STA-5765).
-  scheduleSecretProtectionGapReport({
-    dataFile: profile.dataFile,
-    force: process.env.ORCA_ALWAYS_REPORT_SECRET_PROTECTION === '1',
-    deferUntilFirstWindow: !state.isServeMode,
-    skipInDevelopment: !app.isPackaged
-  })
+  if (!isSelfHostedBuild()) {
+    scheduleSecretProtectionGapReport({
+      dataFile: profile.dataFile,
+      force: process.env.ORCA_ALWAYS_REPORT_SECRET_PROTECTION === '1',
+      deferUntilFirstWindow: !state.isServeMode,
+      skipInDevelopment: !app.isPackaged
+    })
+  }
   // Bind the profile host-key sidecar before connects or accepted trust records silently vanish each launch.
   initSshHostKeyStoreFile(profile.dataFile)
   initOrcadHeldFenceTokenFile(profile.dataFile)

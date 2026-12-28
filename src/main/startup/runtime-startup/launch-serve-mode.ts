@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { placeUnshownLiveTerminalsBestEffort } from '../../runtime/terminal/adoption/unshown-live-terminal-placement'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { registerHeadlessPtyRuntime } from '../../ipc/pty/register-headless-runtime'
@@ -38,9 +39,10 @@ export async function launchServeMode(
   runtimeRpc: OrcaRuntimeRpcServer,
   serveOptions: ServeOptions
 ): Promise<void> {
+  const managed = !isSelfHostedBuild()
   // Headless serve has no first paint to prioritize; apply persisted proxy before relay/CLI/RPC fetchers.
   setAgentBrowserUseEnabledResolver(
-    () => state.store?.getSettings().agentBrowserUseEnabled !== false
+    () => managed && state.store?.getSettings().agentBrowserUseEnabled !== false
   )
   setGiteaApiBaseUrlResolver(() => state.store?.getSettings().giteaApiBaseUrl)
   await state.initialProxyApplicationReady
@@ -56,11 +58,11 @@ export async function launchServeMode(
   await state.localPtyProviderStartupReady
   await registerHeadlessPtyRuntime(
     runtime,
-    prepareCodexRuntimeHomeForLaunch,
+    managed ? prepareCodexRuntimeHomeForLaunch : undefined,
     () => state.store!.getSettings(),
-    (target) => state.core.claudeRuntimeAuth!.prepareForClaudeLaunch(target),
+    managed ? (target) => state.core.claudeRuntimeAuth!.prepareForClaudeLaunch(target) : undefined,
     state.store!,
-    prepareCodexSessionResumeForLaunch,
+    managed ? prepareCodexSessionResumeForLaunch : undefined,
     { onCodexHomePtySpawned: handleCodexHomePtySpawned, onPtyExit: handlePtyExit }
   )
   await runtime.refreshRestoredOrchestrationAuthority()
@@ -72,7 +74,7 @@ export async function launchServeMode(
   await placeUnshownLiveTerminalsBestEffort(runtime)
 
   // Headless hosts need display-backed offscreen WebContents; advertise browser capability only when usable.
-  if (state.headlessBrowserDisplayAvailable && !e2eHeadlessServeWithoutBrowser()) {
+  if (managed && state.headlessBrowserDisplayAvailable && !e2eHeadlessServeWithoutBrowser()) {
     const { OffscreenBrowserBackend, browserManager, memorySaverIdleMs } = await loadBrowserHub()
     runtime.setOffscreenBrowserBackend(
       new OffscreenBrowserBackend(browserManager, {
@@ -112,9 +114,14 @@ export async function launchServeMode(
   startLazyFolderRepoGitUpgradeWatch(state.store!, null)
   // Arm history-removal GC without a window so interrupted serve deletions do not leak until desktop launch.
   void scheduleAllPendingHistoryTreeRemovals()
-  emitServeBrowserIdentityActionLine(getBrowserIdentityModeStatus())
+  if (managed) {
+    emitServeBrowserIdentityActionLine(getBrowserIdentityModeStatus())
+  }
   await printServeReady(serveOptions)
   chatJournalHostServing()
+  if (!managed) {
+    return
+  }
   const store = state.store!
   setupHeadlessServeAutoUpdater(state.nativeSettings!, runtime, {
     onBeforeUpdateQuit: () =>

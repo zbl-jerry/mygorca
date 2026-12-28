@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { teamSharingOn } from '../../bots/team-share/team-sharing-switch'
 import { app } from 'electron'
 import { SharedBotHostStore } from '../../bots/shared-with-me/shared-bot-host-store'
@@ -26,7 +27,7 @@ import {
  * Created before the window exists, so its sign-in and sign-out hooks always find it.
  */
 export function installMainProcessConnectorCloud(serve: boolean): void {
-  if (isMainProcessCloudFenced() || !state.core.runtime || !state.store) {
+  if (isSelfHostedBuild() || isMainProcessCloudFenced() || !state.core.runtime || !state.store) {
     return
   }
   const runtime = state.core.runtime
@@ -132,6 +133,9 @@ function connectWhenProxyReady(): void {
 
 // Registered with the relay; like it, the first request waits for the persisted proxy.
 export function connectMainProcessConnectorCloud(): void {
+  if (isSelfHostedBuild()) {
+    return
+  }
   connectAsked = true
   connectWhenProxyReady()
 }

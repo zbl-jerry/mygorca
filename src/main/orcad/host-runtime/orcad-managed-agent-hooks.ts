@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { startCodexHooks } from '../../codex/hooks/reconciliation/codex-hook-reconcile'
@@ -72,7 +73,9 @@ export function startOrcadManagedAgentHooks(
     })
   )
   // Grok's, Cursor's and Droid's own MCP files follow this host's list.
-  void published.promise.then(() => registerCleanup(startMcpAgentFileSync()))
+  if (!isSelfHostedBuild()) {
+    void published.promise.then(() => registerCleanup(startMcpAgentFileSync()))
+  }
   try {
     refreshInstalledOpenCodeStatusPlugins(getSettings())
   } catch (error) {

@@ -6,12 +6,58 @@ import (
 	"errors"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 )
+
+func TestUpdateStop(t *testing.T) {
+	local, peer := net.Pipe()
+	defer local.Close()
+	h := &host{conn: local, in: bufio.NewReader(local), generation: "session", recovery: recovery{RuntimeID: "alive"}}
+	if !errors.Is(h.stopForUpdate("0.1.19"), errAdoptedHostUpdate) || h.seq != 0 {
+		t.Fatal("the shell must not stop a recovered host for an update")
+	}
+	h.cmd = exec.Command(os.Args[0], "-test.run=^$")
+	h.done = make(chan struct{})
+	go func() {
+		defer peer.Close()
+		in, out := json.NewDecoder(peer), json.NewEncoder(peer)
+		for i, step := range []struct {
+			op, arg string
+			value   any
+		}{
+			{"host.stopForUpdate", "0.1.19", false},
+			{"host.ping", "", "alive"},
+			{"host.stopForUpdate", "0.1.19", true},
+		} {
+			var req struct {
+				ID      int
+				Op, Arg string
+			}
+			if in.Decode(&req) != nil || req.ID != i+1 || req.Op != step.op || req.Arg != step.arg {
+				t.Errorf("unexpected control frame %d: %+v", i, req)
+				return
+			}
+			if step.value == true {
+				if err := h.cmd.Run(); err != nil {
+					t.Error(err)
+				}
+				close(h.done)
+			}
+			out.Encode(map[string]any{"id": req.ID, "ok": true, "value": step.value})
+		}
+	}()
+	if h.stopForUpdate("0.1.19") == nil || !h.ping() {
+		t.Fatal("busy host must remain available after refusing an update")
+	}
+	if err := h.stopForUpdate("0.1.19"); err != nil || !h.stopping.Load() || !h.disconnected.Load() {
+		t.Fatal("expected acknowledged, clean shutdown", err)
+	}
+}
 
 func TestControlFrameLimitPreservesSequence(t *testing.T) {
 	local, peer := net.Pipe()

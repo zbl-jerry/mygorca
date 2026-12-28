@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { ipcMain, nativeTheme, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 
 // oxlint-disable-next-line no-restricted-imports -- application handlers installed here move with the IPC registry, not the native window
@@ -203,10 +204,12 @@ export async function attachMainWindowServices(
     return getAgentSessionAttachmentStore()
   })
   registerTccPromptNoticeHandlers(mainWindow)
-  scheduleMainWindowAutoUpdaterSetup(mainWindow, nativeSettings, {
-    ...options,
-    hasWorkingAgents: () => hasWorkingUpdateAgents(runtime.getAgentStatusSnapshotFn?.() ?? [])
-  })
+  if (!isSelfHostedBuild()) {
+    scheduleMainWindowAutoUpdaterSetup(mainWindow, nativeSettings, {
+      ...options,
+      hasWorkingAgents: () => hasWorkingUpdateAgents(runtime.getAgentStatusSnapshotFn?.() ?? [])
+    })
+  }
   registerRuntimeWindowLifecycle(mainWindow, runtime)
 
   installPluginDesktopFrameServices(mainWindow, store)

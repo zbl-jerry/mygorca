@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../../shared/self-hosted/feature-policy'
 import {
   applyAccountUsageUpdates,
   setAccountUsageUpdate,
@@ -6,6 +7,18 @@ import {
 import { useAppStore } from '../../../store/index'
 
 export function registerRateLimitIpcBridge(unsubs: (() => void)[]): void {
+  if (!isSelfHostedBuild()) {
+    registerUsageUpdates(unsubs)
+  }
+  const unsubscribeWorkspaceSpaceProgress = window.api.workspaceSpace?.onProgress?.((progress) => {
+    useAppStore.getState().applyWorkspaceSpaceProgress(progress)
+  })
+  if (unsubscribeWorkspaceSpaceProgress) {
+    unsubs.push(unsubscribeWorkspaceSpaceProgress)
+  }
+}
+
+function registerUsageUpdates(unsubs: (() => void)[]): void {
   let initialSnapshotPending = true
   let receivedPushBeforeInitialSnapshot = false
   const startupUpdates = new Map<string, AccountUsageUpdate>()
@@ -49,11 +62,4 @@ export function registerRateLimitIpcBridge(unsubs: (() => void)[]): void {
       startupUpdates.clear()
     }
   )
-
-  const unsubscribeWorkspaceSpaceProgress = window.api.workspaceSpace?.onProgress?.((progress) => {
-    useAppStore.getState().applyWorkspaceSpaceProgress(progress)
-  })
-  if (unsubscribeWorkspaceSpaceProgress) {
-    unsubs.push(unsubscribeWorkspaceSpaceProgress)
-  }
 }

@@ -77,6 +77,7 @@ export function upstreamOidc(config: UpstreamConfig, callback: string) {
       const { payload } = await jwtVerify(result.id_token, createLocalJWKSet(jwks), { issuer: config.issuer, audience: config.clientId, algorithms: ['RS256', 'ES256', 'EdDSA'], requiredClaims: ['sub', 'exp', 'iat'] })
       if (payload.nonce !== nonce || !payload.sub) throw new Error('invalid_identity')
       if (Array.isArray(payload.aud) && payload.aud.length > 1 && payload.azp !== config.clientId) throw new Error('invalid_authorized_party')
+      if (payload.email_verified !== undefined && payload.email_verified !== true) throw new Error('email_unverified')
       let claims = payload
       let avatarUrl = normalizePicture(payload.picture)
       if ((!payload.email || payload.email_verified === undefined || !payload.name) && document.userinfo_endpoint && result.access_token) {
@@ -87,18 +88,13 @@ export function upstreamOidc(config: UpstreamConfig, callback: string) {
         if (userinfo) {
           if (userinfo.sub !== payload.sub) throw new Error('invalid_userinfo')
           avatarUrl ??= normalizePicture(userinfo.picture)
-          const sameEmail = !userinfo.email || userinfo.email.toLowerCase() === String(payload.email ?? '').toLowerCase()
-          const emailVerified = payload.email
-            ? payload.email_verified === true
-              ? true
-              : payload.email_verified === undefined && sameEmail
-                ? userinfo.email_verified
-                : payload.email_verified
-            : userinfo.email_verified
+          const sameEmail = typeof payload.email === 'string' && !!userinfo.email &&
+            allowedEmail(config, userinfo.email) && userinfo.email.toLowerCase() === payload.email.toLowerCase()
+          const useUserInfo = payload.email == null || (payload.email_verified === undefined && sameEmail)
           claims = {
             ...payload,
             email: payload.email ?? userinfo.email,
-            email_verified: emailVerified,
+            email_verified: useUserInfo ? userinfo.email_verified : payload.email_verified,
             name: payload.name ?? userinfo.name
           }
         }

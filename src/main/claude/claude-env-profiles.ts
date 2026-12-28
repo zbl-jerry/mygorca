@@ -22,6 +22,7 @@ import {
   requireEnabledProfile,
   clearClaudeRouteEnv,
   copyRoute,
+  verifiedBinding,
   verifiedRoute,
   routeStamp
 } from './claude-env-profile-validation'
@@ -246,8 +247,7 @@ export class ClaudeEnvProfiles {
   }
 
   hasBinding(sessionId: string): boolean {
-    const state = readCatalog(this.file)
-    return Boolean(state?.bindings[`chat:${sessionId}`])
+    return Boolean(verifiedBinding(this.file, readCatalog(this.file), `chat:${sessionId}`))
   }
 
   resolve(

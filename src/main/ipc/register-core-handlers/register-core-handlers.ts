@@ -23,7 +23,6 @@ import { registerLazyLinearHandlers } from '../linear/lazy-linear-handlers'
 import { registerLazyJiraHandlers } from '../jira/lazy-jira-handlers'
 import { registerLazyCrashReportingHandlers } from '../crash-reporting/lazy-crash-reporting-handlers'
 import { registerStatsHandlers } from '../stats'
-import { registerLazyRateLimitHandlers } from '../lazy-rate-limits-handlers'
 import { registerRuntimeHandlers } from '../runtime'
 import { registerRuntimeHostHandlers } from './runtime-host-handler-registration'
 import { registerLazyEphemeralVmHandlers } from '../ephemeral-vm/lazy-ephemeral-vm-handlers'
@@ -53,7 +52,6 @@ import { registerLazyCodexAccountHandlers } from '../accounts/lazy-codex-account
 import { registerAgentHookHandlers } from '../agent-hooks/agent-hooks'
 import { tagAgentStatusSnapshotForSender } from '../runtime-client/backend-core-ipc-forwarding'
 import { getPtyIdForPaneKey } from '../../pty/pane/key-state'
-import { registerLazyClaudeAccountHandlers } from '../accounts/lazy-claude-accounts-handlers'
 import { registerUpdaterHandlers } from '../../updater/lifecycle/updater-ipc-handlers'
 import { registerLazyClipboardHandlers } from '../../window/clipboard/lazy-clipboard-ipc-handlers'
 import type { RateLimitService } from '../../rate-limits/service/rate-limit-service'
@@ -70,7 +68,10 @@ import {
   type CoreHandlerLifecycleOptions
 } from './core-handler-lifecycle'
 import { registerLazyRareIpcHandlers } from './lazy-rare-ipc-handlers'
-import { registerLazyAccountAndDiagnosticIpcHandlers } from './lazy-account-and-diagnostic-ipc-handlers'
+import {
+  providerIpcServices,
+  registerLazyAccountAndDiagnosticIpcHandlers
+} from './lazy-account-and-diagnostic-ipc-handlers'
 import { registerLazySecondaryIpcHandlers } from './lazy-secondary-ipc-handlers'
 import { registerLazySetupIpcHandlers } from './lazy-setup-ipc-handlers'
 
@@ -80,9 +81,9 @@ export async function registerCoreHandlers(
   store: Store,
   runtime: OrcaRuntimeService,
   stats: StatsCollector,
-  codexAccounts: CodexAccountService,
-  claudeAccounts: ClaudeAccountService,
-  rateLimits: RateLimitService,
+  codexAccounts: CodexAccountService | null,
+  claudeAccounts: ClaudeAccountService | null,
+  rateLimits: RateLimitService | null,
   automations?: Pick<AutomationService, 'externalProbePriority'>,
   commitMessageAgentEnv?: CommitMessageAgentEnvironmentResolvers,
   agentAwakeService?: AgentAwakeService,
@@ -96,6 +97,7 @@ export async function registerCoreHandlers(
   if (!rendererCheckpoint) {
     throw new Error('Renderer shutdown checkpoint must be composed before core handlers')
   }
+  const providers = providerIpcServices(codexAccounts, claudeAccounts, rateLimits)
   return (registration ??= (async () => {
     registerAppHandlers(store, {
       rendererCheckpoint,
@@ -117,17 +119,15 @@ export async function registerCoreHandlers(
     registerBunAotRuntimeHandlers(store)
     registerWslDistroUnregisteredHandler()
     registerLazyRareIpcHandlers(store)
-    registerLazySetupIpcHandlers(store, codexAccounts, keybindings)
-    registerLazyCodexAccountHandlers(codexAccounts, () => store.getSettings())
+    registerLazySetupIpcHandlers(store, providers?.codexAccounts ?? null, keybindings)
+    if (providers) {
+      registerLazyCodexAccountHandlers(providers.codexAccounts, () => store.getSettings())
+    }
     registerAgentHookHandlers(ipcMain, runtime, {
       getPtyIdForPaneKey,
       tagSnapshot: (entries, event) => tagAgentStatusSnapshotForSender(entries, event?.sender)
     })
-    registerLazyClaudeAccountHandlers(claudeAccounts, (change, held) =>
-      runtime.moveRunningClaudePanes(change, held)
-    )
-    registerLazyAccountAndDiagnosticIpcHandlers(rateLimits)
-    registerLazyRateLimitHandlers(rateLimits, codexAccounts, () => store.getSettings())
+    registerLazyAccountAndDiagnosticIpcHandlers(providers, store, runtime)
     registerGitHubHandlers(store, stats, runtime)
     registerLazyGitLabHandlers(store)
     registerLazySecondaryIpcHandlers(store, stats, runtime, keybindings)

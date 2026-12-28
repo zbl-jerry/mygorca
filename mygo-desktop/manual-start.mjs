@@ -106,7 +106,7 @@ func checkUpdatedStart(target, version string) bool {
   const install = readFileSync(updater, 'utf8')
   if (
     createHash('sha256').update(install).digest('hex') !==
-    '759ca7769469599862e5e5aac30ce4bd882972150e5c81f504ef9758bbee8d6a'
+    'c50d52ff57add4aa9b05c1caefa276e87d0f769bfd5d7dab63ffcabe44392d2e'
   ) {
     throw new Error('Review the MyGo bundle swap before changing the pinned version')
   }

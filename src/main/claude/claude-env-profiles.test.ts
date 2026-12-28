@@ -113,6 +113,7 @@ it('keeps CLI-only chat bindings through default changes and restart and fences 
       id: first.id,
       route: { ...route, ANTHROPIC_MODEL: 'new' }
     })
+    expect(restarted.hasBinding('one')).toBe(true)
     expect(() => restarted.resolve('one', {})).toThrow('route changed')
     expect(() => restarted.terminals.route(terminal)).toThrow('route changed')
     const binding = {
@@ -160,11 +161,14 @@ it('keeps CLI-only chat bindings through default changes and restart and fences 
     delete damaged.bindings['chat:one']
     writeFileSync(file, JSON.stringify(damaged))
     const incomplete = load()
+    expect(() => incomplete.hasBinding('one')).toThrow('binding missing')
+    expect(incomplete.hasBinding('legacy')).toBe(false)
     expect(() => incomplete.resolve('one', {})).toThrow('binding missing')
     await expect(incomplete.bindNewChat('one')).rejects.toThrow('binding missing')
     expect(incomplete.resolve('legacy', {})).toBeUndefined()
     rmSync(file)
     const missing = load()
+    expect(() => missing.hasBinding('two')).toThrow('binding missing')
     expect(() => missing.terminals.route(terminal)).toThrow('binding missing')
     await expect(missing.bindNewChat('new', first.id)).rejects.toThrow('Unknown')
     await expect(missing.bindNewChat('one')).rejects.toThrow('binding missing')

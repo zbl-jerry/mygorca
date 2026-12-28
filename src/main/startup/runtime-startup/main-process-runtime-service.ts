@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import {
   desktopWorkspaceSleepPlatform,
   installDesktopWorkspaceVmWaker
@@ -106,36 +107,38 @@ export function initializeMainProcessRuntime(
           onRuntimeEnvironmentStatusPublished(trackRuntimeEnvironmentVerifiedTransitions(listener))
       }
     },
-    accounts: {
-      prepareClaudeAuth: (target) => core.claudeRuntimeAuth!.prepareForClaudeLaunch(target),
-      // Provide managed Codex homes here for desktop and headless session discovery; core IPC registration is window-only.
-      getAdditionalAiVaultCodexHomePaths: () =>
-        core.codexRuntimeHome?.getHostCodexHomePathsForSessionDiscovery() ?? [],
-      // Adoption passes its native system home as a second argument; forward it or the
-      // preparation would silently fall back to the settings-resolved source home.
-      prepareAiVaultSessionResume: async (request, nativeSystemHomePath?: string) => {
-        const [
-          { codexAiVaultSessionResumePreparation },
-          { resolveHostCodexSessionSourceHome },
-          { prepareCodexPinnedLaunchHome }
-        ] = await Promise.all([
-          import('../../codex/history/resume/codex-ai-vault-session-resume'),
-          import('../../codex/history/rollouts/codex-session-source-home'),
-          import('../agent-accounts/codex-session-resume-launch')
-        ])
-        return codexAiVaultSessionResumePreparation(() => ({
-          runtimeHome: core.codexRuntimeHome,
-          systemCodexHomePath: resolveHostCodexSessionSourceHome(store.getSettings()),
-          preparePinnedLaunchHome: (home) => prepareCodexPinnedLaunchHome(home)
-        }))(request, nativeSystemHomePath)
-      },
-      ...codexStructuredLaunchHomeResolvers,
-      prepareCodexCatalogProbeHome: (homePath) =>
-        core.codexRuntimeHome?.prepareHostCodexHomeForReadOnlyAppServer(
-          homePath,
-          resolveTuiAgentLaunchEnv('codex', store.getSettings())
-        )
-    }
+    accounts: isSelfHostedBuild()
+      ? undefined
+      : {
+          prepareClaudeAuth: (target) => core.claudeRuntimeAuth!.prepareForClaudeLaunch(target),
+          // Provide managed Codex homes here for desktop and headless session discovery; core IPC registration is window-only.
+          getAdditionalAiVaultCodexHomePaths: () =>
+            core.codexRuntimeHome?.getHostCodexHomePathsForSessionDiscovery() ?? [],
+          // Adoption passes its native system home as a second argument; forward it or the
+          // preparation would silently fall back to the settings-resolved source home.
+          prepareAiVaultSessionResume: async (request, nativeSystemHomePath?: string) => {
+            const [
+              { codexAiVaultSessionResumePreparation },
+              { resolveHostCodexSessionSourceHome },
+              { prepareCodexPinnedLaunchHome }
+            ] = await Promise.all([
+              import('../../codex/history/resume/codex-ai-vault-session-resume'),
+              import('../../codex/history/rollouts/codex-session-source-home'),
+              import('../agent-accounts/codex-session-resume-launch')
+            ])
+            return codexAiVaultSessionResumePreparation(() => ({
+              runtimeHome: core.codexRuntimeHome,
+              systemCodexHomePath: resolveHostCodexSessionSourceHome(store.getSettings()),
+              preparePinnedLaunchHome: (home) => prepareCodexPinnedLaunchHome(home)
+            }))(request, nativeSystemHomePath)
+          },
+          ...codexStructuredLaunchHomeResolvers,
+          prepareCodexCatalogProbeHome: (homePath) =>
+            core.codexRuntimeHome?.prepareHostCodexHomeForReadOnlyAppServer(
+              homePath,
+              resolveTuiAgentLaunchEnv('codex', store.getSettings())
+            )
+        }
   })
   // Both desktop and headless serve own a host-local search service.
   const sessionSearch = installChildSessionSearchService({
@@ -230,7 +233,12 @@ export function configureRuntimeServices(
   const claudeAccounts = core.claudeAccounts
   const codexAccounts = core.codexAccounts
   const rateLimits = core.rateLimits
-  if (!claudeAccounts || !codexAccounts || !rateLimits) {
+  const managed = !isSelfHostedBuild()
+  const accounts =
+    claudeAccounts && codexAccounts && rateLimits
+      ? { claudeAccounts, codexAccounts, rateLimits }
+      : null
+  if (managed && !accounts) {
     throw new Error('Account services must be initialized before runtime wiring')
   }
   configureSharedCloudServices(runtime, {
@@ -238,16 +246,22 @@ export function configureRuntimeServices(
     isPackaged,
     getSettings: () => store.getSettings()
   })
-  runtime.setAccountServices({ claudeAccounts, codexAccounts, rateLimits })
-  installWslOrcadAccountShim(store)
+  if (managed && accounts) {
+    runtime.setAccountServices(accounts)
+    installWslOrcadAccountShim(store)
+  }
   runtime.setCommitMessageAgentEnvironmentResolvers({
     // Resolve every Codex launch through runtime-home, including default-account hooks/auth.
-    prepareForCodexLaunch: async (target) => {
-      const { prepareCodexRuntimeHomeForLaunch } =
-        await import('../agent-accounts/codex-launch-preparation')
-      return prepareCodexRuntimeHomeForLaunch(target)
-    },
-    prepareForClaudeLaunch: (target) => core.claudeRuntimeAuth!.prepareForClaudeLaunch(target),
+    prepareForCodexLaunch: !managed
+      ? undefined
+      : async (target) => {
+          const { prepareCodexRuntimeHomeForLaunch } =
+            await import('../agent-accounts/codex-launch-preparation')
+          return prepareCodexRuntimeHomeForLaunch(target)
+        },
+    prepareForClaudeLaunch: !managed
+      ? undefined
+      : (target) => core.claudeRuntimeAuth!.prepareForClaudeLaunch(target),
     resolveBaseEnvironment: async () => {
       const { resolveHostAgentBaseEnvironment } =
         await import('../../runtime/agent-session/environment/structured-agent-shell-environment')

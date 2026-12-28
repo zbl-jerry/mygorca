@@ -73,7 +73,7 @@ export function resolveSocketDeviceKey(
   if (lookup.kind !== 'found') {
     return lookup
   }
-  // Enforce token auth's Relay binding; forks inherit it. Never answer unknown for an existing device or the client deletes its key.
+  // Enforce token auth's Relay binding. Never answer unknown for an existing device or the client deletes its key.
   if (
     lookup.device.scope === 'runtime' &&
     lookup.device.pairingReach === 'relay' &&

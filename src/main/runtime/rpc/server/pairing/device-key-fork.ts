@@ -11,6 +11,7 @@ export class DeviceKeyForkError extends Error {
       | 'device_not_found'
       | 'device_already_keyed'
       | 'delegated_device'
+      | 'runtime_relay_device'
       | 'device_key_in_use'
       | 'too_many_device_keys'
   ) {
@@ -41,6 +42,10 @@ export function planDeviceKeyFork(
   if (legacy.parentDeviceId !== undefined) {
     throw new DeviceKeyForkError('delegated_device')
   }
+  // A runtime Relay credential is bound to the original device ID, never a new key row.
+  if (legacy.scope === 'runtime' && legacy.pairingReach === 'relay') {
+    throw new DeviceKeyForkError('runtime_relay_device')
+  }
   const sameKey = devices.filter((device) => device.devicePublicKeyB64 === devicePublicKeyB64)
   const existing = sameKey.find((device) => device.forkedFrom === legacyDeviceId)
   if (existing) {
@@ -68,9 +73,6 @@ export function planDeviceKeyFork(
       : {}),
     ...(legacy.accountPhone ? { accountPhone: legacy.accountPhone } : {}),
     ...(legacy.delegatedBrowser ? { delegatedBrowser: legacy.delegatedBrowser } : {}),
-    ...(legacy.scope === 'runtime' && legacy.relayBinding
-      ? { relayBinding: legacy.relayBinding }
-      : {}),
     credentialKind: 'device-key',
     devicePublicKeyB64,
     forkedFrom: legacy.deviceId,

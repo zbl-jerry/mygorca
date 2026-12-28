@@ -19,9 +19,13 @@ it('authenticates upstream users and rejects invalid identity tokens and state',
     if (req.url === '/realms/orca/.well-known/openid-configuration') return res.end(JSON.stringify({ issuer, authorization_endpoint: `${issuer.replace(/\/$/, '')}/authorize`, token_endpoint: `${issuer.replace(/\/$/, '')}/token`, jwks_uri: `${issuer.replace(/\/$/, '')}/keys`, userinfo_endpoint: `${issuer.replace(/\/$/, '')}/userinfo` }))
     if (req.url === '/realms/orca/keys') return res.end(JSON.stringify({ keys: [jwk] }))
     if (req.url === '/realms/orca/userinfo' && variant.includes('userinfo_failure')) { res.statusCode = 503; return res.end('{}') }
-    if (req.url === '/realms/orca/userinfo') return res.end(JSON.stringify({ sub: 'alice', email: 'alice@example.com', picture: 'https://images.example.com/user-info.png', ...(variant === 'userinfo_verified' ? { email_verified: true } : {}) }))
+    if (req.url === '/realms/orca/userinfo' && variant.startsWith('verify_')) {
+      const email = variant === 'verify_absent' ? undefined : variant === 'verify_other' ? 'other@example.com' : 'Alice@example.com'
+      return res.end(JSON.stringify({ sub: 'alice', email, email_verified: true }))
+    }
+    if (req.url === '/realms/orca/userinfo') return res.end(JSON.stringify({ sub: 'alice', email: 'alice@example.com', picture: 'https://images.example.com/user-info.png', ...(variant === 'userinfo_verified' || variant === 'userinfo_denied' ? { email_verified: true } : {}) }))
     if (req.url === '/realms/orca/token') {
-      const claims = { picture, azp: variant === 'multi_correct_azp' ? 'desktop-provider' : variant === 'multi_wrong_azp' ? 'wrong' : undefined, nonce: variant === 'nonce' ? 'wrong' : nonce, email: variant.startsWith('userinfo_') ? undefined : variant === 'email' ? 'other@example.com' : variant === 'domain' ? 'alice@wrong.test' : variant === 'unicode' ? 'alice@Kelvin.test' : 'alice@example.com', email_verified: variant === 'missing_verified' ? undefined : variant === 'string_verified' ? 'false' : variant !== 'unverified', name: variant.includes('userinfo_failure') ? undefined : 'Alice' }
+      const claims = { picture, azp: variant === 'multi_correct_azp' ? 'desktop-provider' : variant === 'multi_wrong_azp' ? 'wrong' : undefined, nonce: variant === 'nonce' ? 'wrong' : nonce, email: variant.startsWith('userinfo_') ? undefined : variant === 'email' ? 'other@example.com' : variant === 'domain' ? 'alice@wrong.test' : variant === 'unicode' ? 'alice@Kelvin.test' : 'alice@example.com', email_verified: variant === 'missing_verified' || variant.startsWith('verify_') ? undefined : variant === 'string_verified' ? 'false' : variant !== 'unverified' && variant !== 'userinfo_denied', name: variant.includes('userinfo_failure') ? undefined : 'Alice' }
       let idToken = await new SignJWT(claims).setProtectedHeader({ alg: 'ES256', kid: 'provider' }).setIssuer(variant === 'issuer' ? 'https://wrong.example' : issuer).setAudience(variant === 'audience' ? 'wrong' : variant.startsWith('multi_') ? ['desktop-provider', 'another'] : 'desktop-provider').setSubject('alice').setIssuedAt().setExpirationTime(variant === 'expired' ? '1 second ago' : '5 minutes').sign(key.privateKey)
       if (variant === 'none') idToken = `${Buffer.from(JSON.stringify({ alg: 'none' })).toString('base64url')}.${idToken.split('.')[1]}.`
       return res.end(JSON.stringify({ id_token: idToken, access_token: 'access' }))
@@ -38,7 +42,9 @@ it('authenticates upstream users and rejects invalid identity tokens and state',
     const verifier = 'a'.repeat(43), redirectUri = 'http://127.0.0.1:1234/auth/callback'
     const query = new URLSearchParams({ client_id: 'desktop', response_type: 'code', redirect_uri: redirectUri, nonce: 'desktop-nonce', state: 'desktop-state', code_challenge: createHash('sha256').update(verifier).digest('base64url'), code_challenge_method: 'S256', local_profile_id: 'local' })
     const post = (path: string, data: object, access?: string) => service.app.request(`/v1/desktop/auth/${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...(access ? { authorization: `Bearer ${access}` } : {}) }, body: JSON.stringify(data) })
-    const start = async () => { const response = await service.app.request(`/v1/desktop/auth/authorize?${query}`); expect(response.status).toBe(303); const url = new URL(response.headers.get('location')!); nonce = url.searchParams.get('nonce')!; return url.searchParams.get('state')! }
+    let addressNumber = 0
+    const requestFromClient = (url: string) => service.app.request(url, {}, { incoming: { socket: { remoteAddress: `192.0.2.${++addressNumber}` } } })
+    const start = async () => { const response = await requestFromClient(`/v1/desktop/auth/authorize?${query}`); expect(response.status).toBe(303); const url = new URL(response.headers.get('location')!); nonce = url.searchParams.get('nonce')!; return url.searchParams.get('state')! }
     const approval = await service.app.request('/v1/server-sign-in/requests', {method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({
       clientId:'orca-server',codeChallenge:query.get('code_challenge'),codeChallengeMethod:'S256',state:'state',nonce:'nonce',scope:'openid',machineLabel:'host',machinePlatform:'macos',localProfileId:'local'
     })})
@@ -55,8 +61,7 @@ it('authenticates upstream users and rejects invalid identity tokens and state',
     const grant = await poll.json() as { code:string; redirectUri:string }
     const authorized = await post('session', { ...grant, codeVerifier:verifier,nonce:'nonce',state:'state',localProfileId:'local' })
     expect(await authorized.json()).toMatchObject({cloud:{email:'alice@example.com'}})
-    let addressNumber = 0
-    const callback = (state: string) => service.app.request(`/v1/desktop/auth/upstream/callback?${new URLSearchParams({ state, code: 'provider-code' })}`, {}, { incoming: { socket: { remoteAddress: `192.0.2.${++addressNumber}` } } })
+    const callback = (state: string) => requestFromClient(`/v1/desktop/auth/upstream/callback?${new URLSearchParams({ state, code: 'provider-code' })}`)
     const state = await start(), login = await callback(state)
     expect(login.status).toBe(303)
     expect(new URL(login.headers.get('location')!).searchParams.get('code')).toBeTruthy()
@@ -100,11 +105,11 @@ it('authenticates upstream users and rejects invalid identity tokens and state',
     expect((await post('capabilities', {}, profile.accessToken)).status).toBe(401)
     expect((await post('logout', { refreshToken: profile.refreshToken }, profile.accessToken)).status).toBe(200)
     upstream.allowedEmails.push('alice@example.com'); upstream.allowedDomains.splice(0, 1, 'allowed.test', 'kelvin.test')
-    for (variant of ['nonce', 'audience', 'issuer', 'expired', 'unverified', 'missing_verified', 'string_verified', 'email', 'domain', 'unicode', 'none', 'multi_missing_azp', 'multi_wrong_azp', 'userinfo_missing_verified']) {
+    for (variant of ['nonce', 'audience', 'issuer', 'expired', 'unverified', 'missing_verified', 'verify_absent', 'verify_other', 'userinfo_denied', 'string_verified', 'email', 'domain', 'unicode', 'none', 'multi_missing_azp', 'multi_wrong_azp', 'userinfo_missing_verified']) {
       const rejected = await callback(await start()); expect(rejected.status).toBe(303)
       const location = new URL(rejected.headers.get('location')!); expect(location.origin).toBe('http://127.0.0.1:1234'); expect(location.searchParams.get('error')).toBe('invalid_grant'); expect(location.searchParams.get('state')).toBe('desktop-state')
     }
-    for (variant of ['userinfo_verified', 'multi_correct_azp', 'optional_userinfo_failure']) {
+    for (variant of ['verify_match', 'userinfo_verified', 'multi_correct_azp', 'optional_userinfo_failure']) {
       const response = await callback(await start())
       expect(response.status).toBe(303)
       const location = new URL(response.headers.get('location')!)

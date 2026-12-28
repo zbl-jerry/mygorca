@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import type { DesktopCore } from './desktop-core'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import type { Store } from '../persistence/loading-store/store'
@@ -121,7 +122,7 @@ export function scheduleDeferredMaintenance(
       )
       .catch((error) => console.warn('[opencode] Failed to refresh status plugins:', error))
   })
-  if (process.platform === 'win32') {
+  if (process.platform === 'win32' && !isSelfHostedBuild()) {
     afterFirstWindow(() => {
       void import('../telemetry/wsl-usage-reporter')
         .then(({ WslUsageReporter }) => new WslUsageReporter(store, paths.userData).start())
@@ -172,19 +173,21 @@ export function startDeferredProviderSync(
   }
 ): void {
   const { store, paths, native, registerCleanup } = deps
-  void providerMaintenanceReady.then(async () => {
-    const [
-      { startCodexStateDbBackfillRecoveryInBackground },
-      { getOrcaManagedCodexHomePath },
-      { startMcpAgentFileSync }
-    ] = await Promise.all([
-      import('../codex/history/index/codex-state-db-backfill-recovery'),
-      import('../codex/configuration/homes/codex-home-paths'),
-      import('../mcp-servers/agent-files/mcp-agent-file-sync')
-    ])
-    startCodexStateDbBackfillRecoveryInBackground(getOrcaManagedCodexHomePath())
-    registerCleanup(startMcpAgentFileSync())
-  })
+  if (!isSelfHostedBuild()) {
+    void providerMaintenanceReady.then(async () => {
+      const [
+        { startCodexStateDbBackfillRecoveryInBackground },
+        { getOrcaManagedCodexHomePath },
+        { startMcpAgentFileSync }
+      ] = await Promise.all([
+        import('../codex/history/index/codex-state-db-backfill-recovery'),
+        import('../codex/configuration/homes/codex-home-paths'),
+        import('../mcp-servers/agent-files/mcp-agent-file-sync')
+      ])
+      startCodexStateDbBackfillRecoveryInBackground(getOrcaManagedCodexHomePath())
+      registerCleanup(startMcpAgentFileSync())
+    })
+  }
   if (process.platform === 'linux') {
     void providerMaintenanceReady
       .then(() => (native.isQuitting() ? null : import('../theme/external-palette-watcher')))

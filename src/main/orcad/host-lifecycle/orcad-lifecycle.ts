@@ -57,7 +57,8 @@ export type OrcadShutdownTrigger = (
 
 let installedShutdown: OrcadShutdownTrigger | null = null
 export const hasMygoUpdateShutdown = () => installedShutdown !== null
-export const requestMygoUpdateShutdown = () => installedShutdown?.('Mygorca update') === true
+export const requestMygoUpdateShutdown = (beforeStop: OrcadShutdownBeforeStop) =>
+  installedShutdown?.('Mygorca update', undefined, 0, beforeStop) === true
 
 /** Deduplicate launcher/child signals into one bounded stop; onFailed retracts clean-stop records. */
 export function installOrcadShutdownSignals(

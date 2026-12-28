@@ -3,7 +3,8 @@ import { unwatchRelayFiles, watchRelayFiles } from './file-watch'
 import { isEndResult } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-protocol'
 import { relayInput } from './session'
 import { verifiedRuntimeRelay } from './desktop-hosts'
-import { verifiedMygoDeviceId } from '../mygo-device'
+import { CLI_AGENT_CALLER_CLIENT_CAPABILITY } from '../../../shared/remote-runtime/cli-agent-caller-capability'
+import { isVerifiedMygoSocket } from '../mygo-device'
 import type { AuthenticatedMobileSocket } from '../../runtime/rpc/mobile/mobile-socket-transport'
 import type { RpcRequest, RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { isStreamingMethod } from '../../runtime/rpc/core'
@@ -38,11 +39,8 @@ export async function forwardDesktopRelay(
   }
   if (
     !socket ||
-    !socket.transcriptHashB64 ||
-    socket.transport.transport !== 'direct' ||
-    socket.transport.sourceClass !== 'loopback' ||
-    !socket.transport.hasUpgradeOrigin ||
-    verifiedMygoDeviceId() !== socket.device.deviceId ||
+    !isVerifiedMygoSocket(socket) ||
+    socket.clientCapabilities.includes(CLI_AGENT_CALLER_CLIENT_CAPABILITY) ||
     !method ||
     method.name !== request.method ||
     (method.permission !== 'workspace' &&
@@ -58,7 +56,7 @@ export async function forwardDesktopRelay(
     throw new Error('Invalid arguments')
   }
   const device = socket.device.deviceId
-  const alive = () => socket.ws.readyState === 1 && verifiedMygoDeviceId() === device
+  const alive = () => isVerifiedMygoSocket(socket)
   if (!alive()) {
     throw new Error('Relay device no longer connected')
   }
@@ -184,22 +182,5 @@ export async function forwardDesktopRelay(
   } catch (error) {
     stop()
     throw error
-  }
-}
-
-export async function dispatchDesktopRelayRequest(
-  target: string,
-  socket: AuthenticatedMobileSocket | undefined,
-  request: RpcRequest,
-  method: RpcMethod | RpcStreamingMethod | null,
-  reply: (message: string) => void,
-  sendBinary: RpcBinarySender,
-  buildError: (id: string, code: string, message: string) => unknown
-): Promise<void> {
-  try {
-    await forwardDesktopRelay(target, socket, request, method, reply, sendBinary)
-  } catch {
-    const message = 'Relay request failed. Check the remote result before retrying.'
-    reply(JSON.stringify(buildError(request.id, 'remote_runtime_unavailable', message)))
   }
 }

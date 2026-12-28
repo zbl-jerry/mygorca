@@ -93,14 +93,15 @@ func (d *Desktop) watchHost(w *mygo.Window, root string, keep *atomic.Bool) {
 		d.refreshTrayMenu(w)
 	})
 	mygo.RunOnMain(d.awake.stop)
+	// An update may still be reading the final reply when the process exits.
+	d.lifecycle.Lock()
+	defer d.lifecycle.Unlock()
 	if h.stopping.Load() {
 		return
 	}
 	h.disconnect()
 	d.voice.release()
 	d.banners.release()
-	d.lifecycle.Lock()
-	defer d.lifecycle.Unlock()
 	if !d.win.CompareAndSwap(w, nil) {
 		return
 	}

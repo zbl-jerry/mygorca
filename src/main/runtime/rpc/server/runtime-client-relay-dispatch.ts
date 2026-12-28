@@ -126,6 +126,19 @@ function forwardRelayedCall(
   )
 }
 
+export function isBoundRuntimeRelaySocket(
+  device: DeviceEntry,
+  socket: AuthenticatedMobileSocket | undefined
+): boolean {
+  const transport = socket?.transport
+  return (
+    transport?.transport === 'relay' &&
+    transport.relayDeviceId === device.deviceId &&
+    transport.relayHostId === device.relayBinding?.relayHostId &&
+    isBoundRuntimeRelayDevice(device)
+  )
+}
+
 /** Per-connection, on status.get: only an encrypted, directly paired desktop/web socket on a
  *  desktop that relays learns it may name a WSL host. Older clients never look for it. */
 export function runtimeClientRelayCapabilities(
@@ -133,7 +146,7 @@ export function runtimeClientRelayCapabilities(
   socket: AuthenticatedMobileSocket | undefined,
   relay: MobileDesktopRelay | null
 ): readonly string[] {
-  if (socket?.transport.transport === 'relay' && isBoundRuntimeRelayDevice(device)) {
+  if (isBoundRuntimeRelaySocket(device, socket)) {
     return [RUNTIME_RELAY_CAPABILITY]
   }
   return device.scope === 'runtime' && device.parentDeviceId === undefined && socket && relay

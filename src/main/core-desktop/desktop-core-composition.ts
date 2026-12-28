@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { registerAgentCliConsent } from '../runtime/host-runtime-capabilities'
 import { randomUUID } from 'node:crypto'
 import { readdir } from 'node:fs/promises'
@@ -79,6 +80,9 @@ function startCoreObservers(core: DesktopCore, store: Store, deps: DesktopCoreCo
   core.stats = new StatsCollector()
   feedAgentSessionStats(core.stats, agentHookServer)
   feedPRRefreshStats(core.stats, () => store.getRepos())
+  if (isSelfHostedBuild()) {
+    return
+  }
   const usageWorktrees = new UsageWorktreeHistory(
     store,
     join(getCanonicalUserDataPath(), 'orca-usage-worktree-history.json')
@@ -241,8 +245,8 @@ export async function composeDesktopCore(
   core.automations = desktopAutomationService(runtime, {
     store,
     runtime,
-    claudeUsage: core.claudeUsage!,
-    codexUsage: core.codexUsage!,
+    claudeUsage: core.claudeUsage ?? undefined,
+    codexUsage: core.codexUsage ?? undefined,
     // Remote clients mirror schedules; only server processes execute remote_host_service ownership.
     allowRemoteHostScheduling: native.isServeMode(),
     // A macOS update closes windows long before will-quit.
@@ -279,6 +283,9 @@ export async function composeDesktopCore(
     resolveCodexAccountHomes: () =>
       core.codexRuntimeHome?.getManagedHostAccountHomesForSessionDiscovery() ?? [],
     resolveCodexLaunchHome: () => {
+      if (isSelfHostedBuild()) {
+        return null
+      }
       if (!core.codexRuntimeHome) {
         throw new Error('Codex runtime home service is not initialized')
       }

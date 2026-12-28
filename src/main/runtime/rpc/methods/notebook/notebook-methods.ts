@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type {
@@ -33,14 +34,46 @@ import {
 } from '../../core'
 import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 
-const activeKernels = new Map<string, NotebookKernel>()
-const frameListeners = new Set<(event: KernelFrameEvent) => void>()
-let notebookFrameSubscriptionSeq = 0
+type FrameStream = {
+  owner: string
+  send: (event: KernelFrameEvent, kernelId?: string) => void
+}
+type KernelOwner = {
+  owner: string
+  kernelId?: string
+  legacyConnectionId?: string
+  stream?: FrameStream
+}
+const activeKernels = new Map<string, KernelOwner & { kernel: NotebookKernel }>()
+const pendingStarts = new Map<string, KernelOwner>()
+const streams = new Map<string, FrameStream>()
 
-function emitKernelFrame(event: KernelFrameEvent): void {
-  for (const listener of frameListeners) {
-    listener(event)
+function callerKey({ caller }: RpcContext): string {
+  return caller?.kind === 'paired-device' ? `device:${caller.deviceId}` : 'desktop'
+}
+
+function owns(entry: KernelOwner | undefined, context: RpcContext, kernelId?: string): boolean {
+  return (
+    entry?.owner === callerKey(context) &&
+    entry.kernelId === kernelId &&
+    (kernelId !== undefined || entry.legacyConnectionId === context.connectionId)
+  )
+}
+
+function resolveStream(owner: string, kernelId?: string): FrameStream | undefined {
+  if (kernelId) {
+    const stream = streams.get(kernelId.split(':')[0])
+    if (stream?.owner !== owner) {
+      throw new InvalidArgumentError('Notebook frame subscription is no longer active.')
+    }
+    return stream
   }
+  // A legacy start has no token. Never guess between windows using the same pairing.
+  const matches = [...streams.values()].filter((stream) => stream.owner === owner)
+  if (matches.length > 1) {
+    throw new InvalidArgumentError('Ambiguous notebook frame subscription.')
+  }
+  return matches[0]
 }
 
 function assertNotebookPerson(context: RpcContext): void {
@@ -88,30 +121,63 @@ export const NOTEBOOK_METHODS = [
     params: NotebookStartKernelParam,
     handler: async (params, context) => {
       assertNotebookPerson(context)
-      const cwd = dirname(await assertExistingRegularFile(params.filePath))
-      activeKernels.get(params.filePath)?.shutdown()
-      const sendFrame = (frame: KernelFrame): void => {
-        emitKernelFrame({ filePath: params.filePath, frame })
+      const { filePath, kernelId } = params
+      const owner = callerKey(context)
+      const stream = resolveStream(owner, kernelId)
+      const entry = {
+        owner,
+        kernelId,
+        stream,
+        legacyConnectionId: kernelId ? undefined : context.connectionId
+      }
+      pendingStarts.set(filePath, entry)
+      let cwd: string
+      try {
+        cwd = dirname(await assertExistingRegularFile(filePath))
+        if (pendingStarts.get(filePath) !== entry) {
+          throw new InvalidArgumentError('Notebook start was cancelled.')
+        }
+      } finally {
+        if (pendingStarts.get(filePath) === entry) {
+          pendingStarts.delete(filePath)
+        }
+      }
+      const previous = activeKernels.get(filePath)
+      if (previous) {
+        activeKernels.delete(filePath)
+        previous.kernel.shutdown()
+        if (!owns(previous, context, kernelId)) {
+          previous.stream?.send(
+            { filePath, frame: { type: 'exit', detail: 'Kernel replaced.' } },
+            previous.kernelId
+          )
+        }
+      }
+      const onFrame = (frame: KernelFrame): void => {
+        if (activeKernels.get(filePath)?.kernel === kernel) {
+          stream?.send({ filePath, frame }, kernelId)
+        }
       }
       const { kernel, ready, exited } = startNotebookKernelInline({
         python: params.python,
         cwd,
-        onFrame: sendFrame
+        onFrame
       })
-      activeKernels.set(params.filePath, kernel)
+      activeKernels.set(filePath, { ...entry, kernel })
       trackRunningNotebookKernel({
         cwd,
         python: params.python,
         exited,
         shutdown: () => {
-          kernel.shutdown()
-          if (activeKernels.get(params.filePath) === kernel) {
-            sendFrame({ type: 'exit', detail: '' })
+          if (activeKernels.get(filePath)?.kernel === kernel) {
+            kernel.shutdown()
+            onFrame({ type: 'exit', detail: '' })
+            activeKernels.delete(filePath)
           }
         }
       })
       void exited.then(() => {
-        if (activeKernels.get(params.filePath) === kernel) {
+        if (activeKernels.get(filePath)?.kernel === kernel) {
           activeKernels.delete(params.filePath)
         }
       })
@@ -146,7 +212,13 @@ export const NOTEBOOK_METHODS = [
     params: NotebookExecuteParam,
     handler: (params, context) => {
       assertNotebookPerson(context)
-      activeKernels.get(params.filePath)?.execute(params.code)
+      const entry = activeKernels.get(params.filePath)
+      if (!entry || !owns(entry, context, params.kernelId)) {
+        throw new InvalidArgumentError(
+          'Notebook kernel is no longer running. Restart it before executing a cell.'
+        )
+      }
+      entry.kernel.execute(params.code)
       return { ok: true as const }
     }
   }),
@@ -157,7 +229,10 @@ export const NOTEBOOK_METHODS = [
     params: NotebookFilePathParam,
     handler: (params, context) => {
       assertNotebookPerson(context)
-      activeKernels.get(params.filePath)?.interrupt()
+      const entry = activeKernels.get(params.filePath)
+      if (entry && owns(entry, context, params.kernelId)) {
+        entry.kernel.interrupt()
+      }
       return { ok: true as const }
     }
   }),
@@ -168,8 +243,14 @@ export const NOTEBOOK_METHODS = [
     params: NotebookFilePathParam,
     handler: (params, context) => {
       assertNotebookPerson(context)
-      activeKernels.get(params.filePath)?.shutdown()
-      activeKernels.delete(params.filePath)
+      const entry = activeKernels.get(params.filePath)
+      if (owns(pendingStarts.get(params.filePath), context, params.kernelId)) {
+        pendingStarts.delete(params.filePath)
+      }
+      if (entry && owns(entry, context, params.kernelId)) {
+        activeKernels.delete(params.filePath)
+        entry.kernel.shutdown()
+      }
       return { ok: true as const }
     }
   }),
@@ -181,36 +262,41 @@ export const NOTEBOOK_METHODS = [
     handler: (_params, context, emit) => {
       assertNotebookPerson(context)
       return new Promise<void>((resolve) => {
-        let cleaned = false
-        const onFrame = (event: KernelFrameEvent): void => {
-          emit({ kind: 'frame', event })
+        const streamId = randomUUID()
+        const stream: FrameStream = {
+          owner: callerKey(context),
+          send: (event, kernelId) => emit({ kind: 'frame', event, kernelId })
         }
-        frameListeners.add(onFrame)
-        const subscriptionId = `notebook-frames-${context.connectionId ?? 'inproc'}-${++notebookFrameSubscriptionSeq}`
+        streams.set(streamId, stream)
+        const subscriptionId = `notebook-frames-${streamId}`
         const cleanup = (): void => {
-          if (cleaned) {
+          if (!streams.delete(streamId)) {
             return
           }
-          cleaned = true
-          frameListeners.delete(onFrame)
-          context.signal?.removeEventListener('abort', cleanup)
+          for (const [path, entry] of pendingStarts) {
+            if (entry.stream === stream) {
+              pendingStarts.delete(path)
+            }
+          }
+          for (const [path, entry] of activeKernels) {
+            if (entry.stream === stream) {
+              activeKernels.delete(path)
+              entry.kernel.shutdown()
+            }
+          }
+          context.signal?.removeEventListener('abort', abort)
           resolve()
+        }
+        const abort = () => {
+          context.runtime.cleanupSubscription(subscriptionId)
+          cleanup()
         }
         context.runtime.registerSubscriptionCleanup(subscriptionId, cleanup, context.connectionId)
         if (context.signal?.aborted) {
-          context.runtime.cleanupSubscription(subscriptionId)
-          cleanup()
-          return
+          return abort()
         }
-        context.signal?.addEventListener(
-          'abort',
-          () => {
-            context.runtime.cleanupSubscription(subscriptionId)
-            cleanup()
-          },
-          { once: true }
-        )
-        emit({ kind: 'ready' })
+        context.signal?.addEventListener('abort', abort, { once: true })
+        emit({ kind: 'ready', streamId })
       })
     }
   })

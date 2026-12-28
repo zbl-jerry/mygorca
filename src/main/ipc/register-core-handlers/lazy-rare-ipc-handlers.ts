@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { Store } from '../../persistence/loading-store/store'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'
 
@@ -45,10 +46,12 @@ export function registerLazyRareIpcHandlers(store: Store): void {
     const { registerBitbucketHandlers } = await import('../source-control/bitbucket')
     registerBitbucketHandlers(ipc)
   })
-  registerLazyIpcHandleGroup(FEEDBACK_IPC_CHANNELS, async (ipc) => {
-    const { registerFeedbackHandlers } = await import('../feedback/feedback')
-    registerFeedbackHandlers(ipc)
-  })
+  if (!isSelfHostedBuild()) {
+    registerLazyIpcHandleGroup(FEEDBACK_IPC_CHANNELS, async (ipc) => {
+      const { registerFeedbackHandlers } = await import('../feedback/feedback')
+      registerFeedbackHandlers(ipc)
+    })
+  }
   registerLazyIpcHandleGroup(EXPORT_IPC_CHANNELS, async (ipc) => {
     const { registerExportHandlers } = await import('../export')
     registerExportHandlers(ipc)

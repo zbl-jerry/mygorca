@@ -19,6 +19,7 @@ export const NotebookStartKernelParam = lazyZodSchema(() =>
   z
     .object({
       filePath: z.string().trim().min(1).max(4096),
+      kernelId: z.string().min(1).max(100).optional(),
       python: z.string().trim().min(1).max(4096)
     })
     .strict()
@@ -42,11 +43,17 @@ export const NotebookExecuteParam = lazyZodSchema(() =>
   z
     .object({
       filePath: z.string().trim().min(1).max(4096),
+      kernelId: z.string().min(1).max(100).optional(),
       code: z.string()
     })
     .strict()
 )
 
 export const NotebookFilePathParam = lazyZodSchema(() =>
-  z.object({ filePath: z.string().trim().min(1).max(4096) }).strict()
+  z
+    .object({
+      filePath: z.string().trim().min(1).max(4096),
+      kernelId: z.string().min(1).max(100).optional()
+    })
+    .strict()
 )

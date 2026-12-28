@@ -1,4 +1,3 @@
-import { isBoundRuntimeRelayDevice } from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
 import type { WebSocket } from 'ws'
 import { callerScopeOf, devicePrincipalOf } from './pairing/device-principal'
 import type { AuthenticatedMobileSocket } from '../mobile/mobile-socket-wiring'
@@ -13,6 +12,7 @@ import { isUntaggedTrackerCall, withDefaultScopeServer } from './runtime-rpc-mob
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { selfHostedOperationDisabled } from '../../../../shared/self-hosted/feature-policy'
 import {
+  isBoundRuntimeRelaySocket,
   relayRuntimeClientCall,
   runtimeClientRelayCapabilities
 } from './runtime-client-relay-dispatch'
@@ -161,10 +161,7 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       return err(request.id, 'unauthorized', 'Invalid device token')
     }
     const remote = device.scope === 'runtime' && device.pairingReach === 'relay'
-    if (
-      remote &&
-      (authenticatedSocket?.transport.transport !== 'relay' || !isBoundRuntimeRelayDevice(device))
-    ) {
+    if (remote && !isBoundRuntimeRelaySocket(device, authenticatedSocket)) {
       return err(request.id, 'forbidden', 'Unauthorized Relay device')
     }
     if (this.accountPhones.refuses(device.accountPhone, request.method)) {
@@ -231,6 +228,10 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       transport?.transport === 'direct' && transport.hasUpgradeOrigin === true
     )
 
+    if (remote && callerScope.kind === 'runtime-paired') {
+      callerScope.verifiedRuntimeRelayDeviceId = device.deviceId
+    }
+
     if (request.method === 'mygo.forwards.subscribe') {
       const { subscribeForwards } = await import('../../../orcad/runtime-relay/forward-registry')
       return subscribeForwards(authenticatedSocket, request, reply, this.runtime.getRuntimeId())
@@ -259,17 +260,15 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       request = localRequest
     } else if (device.scope === 'runtime' && request.executionHost !== undefined) {
       if (relayId) {
-        const { dispatchDesktopRelayRequest } = await import('../../../orcad/runtime-relay/forward')
-        const method = await this.dispatcher.ensureMethodLoaded(request.method)
-        await dispatchDesktopRelayRequest(
-          relayId,
-          authenticatedSocket,
-          request,
-          method,
-          reply,
-          sendBinary,
-          this.buildError.bind(this)
-        )
+        try {
+          const { forwardDesktopRelay: forward } =
+            await import('../../../orcad/runtime-relay/forward')
+          const method = await this.dispatcher.ensureMethodLoaded(request.method)
+          await forward(relayId, authenticatedSocket, request, method, reply, sendBinary)
+        } catch {
+          const message = 'Relay request failed. Check the remote result before retrying.'
+          return err(request.id, 'remote_runtime_unavailable', message)
+        }
         return
       }
       const runHere = await relayRuntimeClientCall(

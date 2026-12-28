@@ -54,16 +54,18 @@ function pump(filePath: string): void {
   if (session.status !== 'ready' || !next || runningCellKey(session) !== null) {
     return
   }
-  updateSession(filePath, ({ runs }) => ({
-    queue,
-    runs: { ...runs, [next.key]: startRun(next.code) }
-  }))
-  void window.api.notebook.execute({ filePath, code: next.code })
+  const { key, code } = next
+  const run = startRun(code)
+  updateSession(filePath, ({ runs }) => ({ queue, runs: { ...runs, [key]: run } }))
+  void window.api.notebook.execute({ filePath, code }).catch((error: unknown) => {
+    const current = getSession(filePath).runs[key]
+    if (current?.startedAt === run.startedAt && current.finishedAt === null) {
+      handleFrame({ filePath, frame: { type: 'exit', detail: errorDetail(error) } })
+    }
+  })
 }
 
-function isOpen(filePath: string): boolean {
-  return filePath in store.getState().sessions
-}
+const isOpen = (filePath: string): boolean => filePath in store.getState().sessions
 
 const isCurrentStart = (filePath: string, startToken: symbol): boolean =>
   isOpen(filePath) && currentStarts.get(filePath) === startToken
@@ -185,12 +187,11 @@ export function selectEnvironment(filePath: string, environment: PythonEnvironme
 export function interruptKernel(filePath: string): void {
   const session = getSession(filePath)
   const key = runningCellKey(session)
+  updateSession(filePath, () => ({ queue: [] }))
   if (key === null) {
-    // Cells waiting for a starting kernel have no execution to interrupt, so drop them instead.
-    updateSession(filePath, () => ({ queue: [] }))
     return
   }
-  void window.api.notebook.interrupt({ filePath })
+  void window.api.notebook.interrupt({ filePath }).catch(() => {})
   // A rerun of the same cell reuses its key, so match the execution by its start time.
   const { startedAt } = session.runs[key]
   setTimeout(() => {
@@ -211,10 +212,6 @@ function enterSetupPhase(filePath: string, phase: KernelSetup['phase']): KernelS
   return setup
 }
 
-function isShowing(filePath: string, setup: KernelSetup): boolean {
-  return getSession(filePath).setup === setup
-}
-
 function failSetup(filePath: string, detail: string): void {
   updateSession(filePath, ({ setup }) => ({
     setup: setup && { ...setup, phase: 'idle', error: detail }
@@ -233,7 +230,7 @@ export async function installIpykernel(filePath: string): Promise<void> {
   const result = await window.api.notebook
     .installIpykernel({ python: setup.base.path })
     .catch((error: unknown) => ({ ok: false, detail: errorDetail(error) }))
-  if (!isShowing(filePath, setup)) {
+  if (getSession(filePath).setup !== setup) {
     return
   }
   if (result.ok) {
@@ -254,7 +251,7 @@ export async function createVirtualEnvironment(
   const result: CreateVenvResult = await window.api.notebook
     .createVenv({ filePath, rootPath, python: setup.base.path })
     .catch((error: unknown) => ({ ok: false, detail: errorDetail(error) }))
-  if (!isShowing(filePath, setup)) {
+  if (getSession(filePath).setup !== setup) {
     return
   }
   if (result.ok) {
@@ -282,6 +279,7 @@ function handleFrame({ filePath, frame }: KernelFrameEvent): void {
   }
   const session = getSession(filePath)
   if (frame.type === 'exit') {
+    currentStarts.delete(filePath)
     const died = translate('auto.components.editor.IpynbViewer.kernelDied', 'The kernel died.')
     updateSession(filePath, (current) => ({
       ...stopRuns(current, [noticeOutput(died + fenced(frame.detail))]),
@@ -322,7 +320,7 @@ useAppStore.subscribe((state, previous) => {
   for (const filePath of Object.keys(store.getState().sessions)) {
     if (!state.openFiles.some((file) => file.filePath === filePath)) {
       currentStarts.delete(filePath)
-      void window.api.notebook.shutdownKernel({ filePath })
+      void window.api.notebook.shutdownKernel({ filePath }).catch(() => {})
       store.setState(({ sessions }) => {
         const { [filePath]: _closed, ...rest } = sessions
         return { sessions: rest }

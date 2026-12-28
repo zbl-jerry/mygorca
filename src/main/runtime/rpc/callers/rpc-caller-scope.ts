@@ -15,6 +15,7 @@ export type RpcCallerScope =
       browser?: true
       /** A desktop paired over Relay keeps its own Relay credential, as a phone does. */
       relayCredentialSelf?: true
+      verifiedRuntimeRelayDeviceId?: string
     }
   /** A teammate the owner shared one bot with, by the share row their device key signed in as. */
   | BotShareCallerScope

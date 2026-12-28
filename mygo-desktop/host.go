@@ -216,40 +216,28 @@ func buildHostEnv(root, version string) []string {
 	return env
 }
 
+var errAdoptedHostUpdate = errors.New("Update postponed: choose Stop and quit, then reopen Mygorca before updating a recovered host")
+
 func (h *host) stopForUpdate(version string) error {
-	h.stopping.Store(true)
-	ack, err := h.request("host.stopForUpdate", version)
+	// Only a child process can prove that the final checkpoint and cleanup succeeded.
+	if h.cmd == nil {
+		return errAdoptedHostUpdate
+	}
+	// Keep the control stream exclusive from the idle check through shutdown.
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	ack, err := h.requestLocked(context.Background(), "host.stopForUpdate", version)
 	if err != nil {
-		h.stopping.Store(false)
 		return errors.New("Update postponed: " + err.Error())
 	}
 	if string(ack) != "true" {
-		h.stopping.Store(false)
 		return errors.New("Update postponed. Close tasks and forwarded ports, then retry when the host is idle")
 	}
-	if h.cmd == nil {
-		// Wait for the adopted host to close the control connection after graceful shutdown.
-		h.mu.Lock()
-		_ = h.conn.SetReadDeadline(time.Now().Add(20 * time.Second))
-		_, readErr := h.in.ReadSlice('\n')
-		h.mu.Unlock()
-		h.disconnect()
-		if errors.Is(readErr, io.EOF) {
-			// Wait briefly for the adopted host to remove its recovery socket and release profile locks.
-			deadline := time.Now().Add(5 * time.Second)
-			for time.Now().Before(deadline) {
-				if has, err := hasRecoverySocket(h.root); err == nil && !has {
-					return nil
-				}
-				time.Sleep(100 * time.Millisecond)
-			}
-			return nil
-		}
-		return errors.New("Update postponed because the local host did not stop cleanly")
-	}
+	defer h.disconnect()
 	select {
 	case <-h.done:
 		if h.cmd.ProcessState != nil && h.cmd.ProcessState.Success() {
+			h.stopping.Store(true)
 			return nil
 		}
 	case <-time.After(20 * time.Second):
@@ -492,6 +480,10 @@ func (h *host) send(ctx context.Context, op, arg string) (int, error) {
 func (h *host) requestContext(ctx context.Context, op, arg string) (json.RawMessage, error) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	return h.requestLocked(ctx, op, arg)
+}
+
+func (h *host) requestLocked(ctx context.Context, op, arg string) (json.RawMessage, error) {
 	id, err := h.send(ctx, op, arg)
 	if err != nil {
 		return nil, err

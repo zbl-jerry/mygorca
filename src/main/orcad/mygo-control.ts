@@ -80,7 +80,7 @@ export async function openMygoControl(
     const approval = createMygoApproval(store)
     let flowId = ''
     const owner = `mygo:${generation}`
-    return async (op: string, arg: string): Promise<unknown> => {
+    return async (op: string, arg: string, replyFlushed: Promise<void>): Promise<unknown> => {
       if (op === 'host.pairingFailed') {
         return mygoPairingFailed()
       }
@@ -129,8 +129,10 @@ export async function openMygoControl(
           () =>
             !lifetime.signal.aborted &&
             !connection.destroyed &&
+            !connection.readableEnded &&
             verifiedMygoDeviceId() === device &&
-            orcadServedProfileId() === profile
+            orcadServedProfileId() === profile,
+          replyFlushed
         )
       }
       if (op === 'host.shouldKeepAwake') {

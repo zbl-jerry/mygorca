@@ -11,11 +11,11 @@ on:
         required: true
         type: string
       prerelease:
-        description: Mark GitHub Release as prerelease (skips updating Docker latest tag)
+        description: Mark GitHub Release as prerelease (skips stable Docker tags)
         type: boolean
         default: false
       draft:
-        description: Create GitHub Release as draft (skips updating Docker latest tag)
+        description: Create GitHub Release as draft (skips stable Docker tags)
         type: boolean
         default: false
       publish_docker:
@@ -49,6 +49,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
+      docker_tag: ${{ steps.meta.outputs.docker_tag }}
       version: ${{ steps.meta.outputs.version }}
       owner_lc: ${{ steps.meta.outputs.owner_lc }}
       prerelease: ${{ steps.meta.outputs.prerelease }}
@@ -108,9 +109,24 @@ jobs:
             echo "Invalid version '$version' (derived from '$tag'). Expected X.Y.Z (or X.Y.Z.W)." >&2
             exit 1
           fi
+          if [[ "$tag" == *$'\n'* || "$tag" == *$'\r'* ]]; then
+            echo 'Invalid multiline release tag' >&2
+            exit 1
+          fi
+          docker_tag="$tag"
+          if [ "$draft" = true ]; then
+            docker_tag="${tag}-draft"
+          elif [ "$prerelease" = true ] && [[ "$tag" != *-* ]]; then
+            docker_tag="${tag}-prerelease"
+          fi
+          if [ "$publish_docker" = true ] && [[ ! "$docker_tag" =~ ^v[0-9A-Za-z_.-]{1,127}$ ]]; then
+            echo 'Invalid Docker tag' >&2
+            exit 1
+          fi
           owner_lc=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
           {
             echo "tag=$tag"
+            echo "docker_tag=$docker_tag"
             echo "version=$version"
             echo "owner_lc=$owner_lc"
             echo "prerelease=$prerelease"
@@ -340,8 +356,8 @@ jobs:
           file: cloud/apps/relay-auth/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-relay-auth:${{ needs.prepare.outputs.tag }}
-            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-relay-auth:${{ needs.prepare.outputs.version }}
+            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-relay-auth:${{ needs.prepare.outputs.docker_tag }}
+            ${{ needs.prepare.outputs.prerelease == 'false' && needs.prepare.outputs.draft == 'false' && format('ghcr.io/{0}/mygorca-relay-auth:{1}', needs.prepare.outputs.owner_lc, needs.prepare.outputs.version) || '' }}
             ${{ needs.prepare.outputs.prerelease == 'false' && needs.prepare.outputs.draft == 'false' && format('ghcr.io/{0}/mygorca-relay-auth:latest', needs.prepare.outputs.owner_lc) || '' }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -357,8 +373,8 @@ jobs:
           file: cloud/apps/relay/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-relay:${{ needs.prepare.outputs.tag }}
-            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-relay:${{ needs.prepare.outputs.version }}
+            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-relay:${{ needs.prepare.outputs.docker_tag }}
+            ${{ needs.prepare.outputs.prerelease == 'false' && needs.prepare.outputs.draft == 'false' && format('ghcr.io/{0}/mygorca-relay:{1}', needs.prepare.outputs.owner_lc, needs.prepare.outputs.version) || '' }}
             ${{ needs.prepare.outputs.prerelease == 'false' && needs.prepare.outputs.draft == 'false' && format('ghcr.io/{0}/mygorca-relay:latest', needs.prepare.outputs.owner_lc) || '' }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -374,8 +390,8 @@ jobs:
           file: cloud/apps/push/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-push:${{ needs.prepare.outputs.tag }}
-            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-push:${{ needs.prepare.outputs.version }}
+            ghcr.io/${{ needs.prepare.outputs.owner_lc }}/mygorca-push:${{ needs.prepare.outputs.docker_tag }}
+            ${{ needs.prepare.outputs.prerelease == 'false' && needs.prepare.outputs.draft == 'false' && format('ghcr.io/{0}/mygorca-push:{1}', needs.prepare.outputs.owner_lc, needs.prepare.outputs.version) || '' }}
             ${{ needs.prepare.outputs.prerelease == 'false' && needs.prepare.outputs.draft == 'false' && format('ghcr.io/{0}/mygorca-push:latest', needs.prepare.outputs.owner_lc) || '' }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -387,7 +403,7 @@ jobs:
         shell: bash
         env:
           OWNER_LC: ${{ needs.prepare.outputs.owner_lc }}
-          TAG: ${{ needs.prepare.outputs.tag }}
+          TAG: ${{ needs.prepare.outputs.docker_tag }}
           AUTH_DIGEST: ${{ steps.auth.outputs.digest }}
           RELAY_DIGEST: ${{ steps.relay.outputs.digest }}
           PUSH_DIGEST: ${{ steps.push.outputs.digest }}

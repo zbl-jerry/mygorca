@@ -10,6 +10,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod } from '../core'
 import type { AuthenticatedMobileSocket } from '../mobile/mobile-socket-wiring'
+import * as relayPolicy from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
+import { setNetworkProxySettingsSource } from '../../../network/network-proxy-settings-source'
+import { CLI_AGENT_CALLER_CLIENT_CAPABILITY } from '../../../../shared/remote-runtime/cli-agent-caller-capability'
+import { SELF_HOSTED_STATUS_METHODS } from '../methods/client-state/self-hosted-status'
+import { isPersonCaller } from '../methods/orchestration/access/worker-approval-access'
 import { STATUS_METHODS } from '../methods/host-management/status'
 import { BOT_METHODS } from '../methods/bots'
 import { CLIENT_EVENT_METHODS } from '../methods/client-events/client-events'
@@ -28,6 +33,14 @@ const method = (name: string, permission: 'workspace' | 'pairing-admin' | 'deskt
 
 const methods = [
   ...STATUS_METHODS,
+  ...SELF_HOSTED_STATUS_METHODS,
+  defineMethod({
+    name: 'test.person',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: null,
+    handler: (_, context) => isPersonCaller(context)
+  }),
   ...BOT_METHODS,
   ...CLIENT_EVENT_METHODS,
   method('test.workspace', 'workspace'),
@@ -106,7 +119,7 @@ function desktop(options: { relays?: boolean } = {}) {
     )
     return replies.at(-1)
   }
-  return { server, registry, forward, isOwnWslHost, call }
+  return { server, registry, forward, isOwnWslHost, call, socketOf }
 }
 
 type Outcome = 'relayed' | 'ran-here' | `refused:${string}`
@@ -125,6 +138,91 @@ function outcomeOf(
 }
 
 describe('relay admission for paired clients', () => {
+  it('answers a MyGo method load failure once without falling back locally', async () => {
+    const { server, registry, socketOf } = desktop()
+    const socket = socketOf(registry.addDevice('Desktop', 'runtime'), true)
+    vi.spyOn(server['dispatcher'], 'ensureMethodLoaded').mockRejectedValueOnce(new Error('private'))
+    const replies: unknown[] = []
+    await server['handleWebSocketMessage'](
+      JSON.stringify({ id: 'load', method: 'test.workspace', executionHost: 'runtime:mygorca-x' }),
+      (raw) => void replies.push(JSON.parse(raw)),
+      () => true,
+      undefined,
+      undefined,
+      null,
+      socket
+    )
+    expect(replies).toMatchObject([
+      { id: 'load', ok: false, error: { code: 'remote_runtime_unavailable' } }
+    ])
+    expect(JSON.stringify(replies)).not.toContain('private')
+  })
+
+  it('allows bound Relay status reads without person approval or agent access', async ({
+    onTestFinished
+  }) => {
+    const { server, registry, socketOf, call } = desktop()
+    const deviceId = randomUUID()
+    const relayHostId = 'host'
+    const row = registry.addDevice('MyGo', 'runtime', 'relay', [], {
+      deviceId,
+      runtimeRelayBinding: { relayDeviceId: deviceId, relayHostId, ownerIdentityKey: 'owner' }
+    })
+    const bound = vi.spyOn(relayPolicy, 'isBoundRuntimeRelayDevice').mockReturnValue(true)
+    vi.stubEnv('ORCA_SELF_HOSTED', '1')
+    setNetworkProxySettingsSource(() => ({ hostProxyMode: 'disabled' }))
+    onTestFinished(() => {
+      setNetworkProxySettingsSource(null)
+      vi.unstubAllEnvs()
+      bound.mockRestore()
+    })
+    const browser = registry.addDevice('Browser', 'runtime')
+    expect(await call(browser, 'settings.proxyStatus', undefined, true, true)).toMatchObject({
+      ok: false
+    })
+    const socket = socketOf(row, true)
+    socket.transport = {
+      transport: 'relay',
+      relayHostId,
+      relayDeviceId: deviceId,
+      basisConnId: 'test',
+      credentialKind: 'resume'
+    }
+    const send = async (method: string) => {
+      const replies: unknown[] = []
+      await server['handleWebSocketMessage'](
+        JSON.stringify({ id: 'read', method }),
+        (raw) => void replies.push(JSON.parse(raw)),
+        () => true,
+        undefined,
+        undefined,
+        null,
+        socket
+      )
+      return replies.at(-1)
+    }
+    expect(await send('settings.proxyStatus')).toMatchObject({
+      ok: true,
+      result: expect.stringContaining('Mode: disabled')
+    })
+    expect(await send('test.person')).toMatchObject({ ok: true, result: false })
+    expect(await call(row, 'settings.proxyStatus')).toMatchObject({ ok: false })
+    socket.clientCapabilities = [CLI_AGENT_CALLER_CLIENT_CAPABILITY]
+    expect(await send('settings.proxyStatus')).toMatchObject({ ok: false })
+    socket.clientCapabilities = []
+    socket.transport.relayDeviceId = randomUUID()
+    expect(await send('settings.proxyStatus')).toMatchObject({
+      ok: false,
+      error: { code: 'forbidden' }
+    })
+    socket.transport.relayDeviceId = deviceId
+    bound.mockReturnValue(false)
+    expect(await send('settings.proxyStatus')).toMatchObject({
+      ok: false,
+      error: { code: 'forbidden' }
+    })
+  })
+
   // scope × method class × host ownership
   it.each([
     // A directly paired desktop/web client.

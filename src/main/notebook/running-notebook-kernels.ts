@@ -10,6 +10,10 @@ type RunningNotebookKernel = {
 
 const running = new Set<RunningNotebookKernel>()
 
+export function hasRunningNotebookKernels(): boolean {
+  return running.size !== 0
+}
+
 /** Main tracks kernels itself: a workspace delete runs before its window closes the notebook tab. */
 export function trackRunningNotebookKernel(kernel: RunningNotebookKernel): void {
   running.add(kernel)

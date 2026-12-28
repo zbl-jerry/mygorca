@@ -34,7 +34,7 @@ export async function readMygoHandshake() {
   return { socket, secret, generation, recoveryKey }
 }
 
-type Dispatch = (op: string, arg: string) => Promise<unknown>
+type Dispatch = (op: string, arg: string, replyFlushed: Promise<void>) => Promise<unknown>
 
 export async function installMygoRecovery(
   root: string,
@@ -72,7 +72,7 @@ export async function installMygoRecovery(
   const run = (socket: Socket, session: string, healthy: boolean): void => {
     active = socket
     const dispatch = createDispatcher(socket, session)
-    void serveMygoRequests(socket, session, async (op, arg) => {
+    void serveMygoRequests(socket, session, async (op, arg, replyFlushed) => {
       if (stopping || socket.readableEnded || active !== socket) {
         throw new Error('Controller disconnected')
       }
@@ -89,7 +89,10 @@ export async function installMygoRecovery(
       ) {
         throw new Error('Restricted desktop controller')
       }
-      return dispatch(op, arg)
+      if (op === 'host.stopForUpdate' && socket !== first) {
+        throw new Error('A recovered host cannot confirm its exit status')
+      }
+      return dispatch(op, arg, replyFlushed)
     })
       .catch(() => {})
       .finally(() => {
@@ -180,14 +183,16 @@ async function serveMygoRequests(
   let last = 0
   let pending: Promise<void> | undefined
   async function respond(id: number, op: string, arg: string): Promise<void> {
+    const flush = op === 'host.stopForUpdate' ? Promise.withResolvers<void>() : undefined
     try {
-      const value = await dispatch(op, arg)
+      const value = await dispatch(op, arg, flush?.promise ?? Promise.resolve())
       if (!connection.destroyed) {
         const frame = `${JSON.stringify({ id, ok: true, value: value ?? null })}\n`
         connection.write(
           Buffer.byteLength(frame) <= CONTROL_FRAME_BYTES
             ? frame
-            : `${JSON.stringify({ id, ok: false })}\n`
+            : `${JSON.stringify({ id, ok: false })}\n`,
+          flush ? () => flush.resolve() : undefined
         )
       }
     } catch (error) {
