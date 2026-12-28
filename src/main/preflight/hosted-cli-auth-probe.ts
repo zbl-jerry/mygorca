@@ -200,22 +200,20 @@ export async function isGlabAuthenticated(probe: HostedCliAuthProbeTarget): Prom
 
 const DISABLED_FORGE = { configured: false, authenticated: false, account: null } as const
 
-export function readNonGhForgeAuthStatuses(previous: PreflightStatus | undefined) {
+export async function readNonGhForgeAuthStatuses(previous: PreflightStatus | undefined) {
   if (isSelfHostedBuild()) {
-    return Promise.all([
-      Promise.resolve({ ...DISABLED_FORGE }),
-      Promise.resolve({ ...DISABLED_FORGE, baseUrl: null, tokenConfigured: false }),
-      Promise.resolve({
-        ...DISABLED_FORGE,
-        baseUrl: null,
-        baseUrlFromEnv: false,
-        tokenConfigured: false
-      })
-    ] as const)
+    return [
+      { ...DISABLED_FORGE },
+      { ...DISABLED_FORGE, baseUrl: null, tokenConfigured: false },
+      { ...DISABLED_FORGE, baseUrl: null, baseUrlFromEnv: false, tokenConfigured: false }
+    ] as const
   }
-  return Promise.all([
-    previous ? previous.bitbucket : getBitbucketAuthStatus(),
-    previous ? previous.azureDevOps : getAzureDevOpsAuthStatus(),
-    previous && !previous.gitea?.loginShellPending ? previous.gitea : getGiteaAuthStatus()
-  ] as const)
+  if (previous) {
+    return [
+      previous.bitbucket,
+      previous.azureDevOps,
+      previous.gitea?.loginShellPending ? await getGiteaAuthStatus() : previous.gitea
+    ] as const
+  }
+  return Promise.all([getBitbucketAuthStatus(), getAzureDevOpsAuthStatus(), getGiteaAuthStatus()])
 }

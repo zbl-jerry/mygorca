@@ -12,8 +12,8 @@ const { startKernel, execute, frameHandlers } = vi.hoisted(() => {
   const frameHandlers: ((event: KernelFrameEvent) => void)[] = []
   const api = {
     startKernel: vi.fn(),
-    execute: vi.fn(),
-    interrupt: vi.fn(),
+    execute: vi.fn().mockResolvedValue(undefined),
+    interrupt: vi.fn().mockResolvedValue(undefined),
     createVenv: vi.fn(),
     onKernelFrame: (handler: (event: KernelFrameEvent) => void) => {
       frameHandlers.push(handler)

@@ -30,11 +30,10 @@ const MAIN_WINDOW_SERVICE_REQUIREMENTS = [
     'claudeRuntimeAuth',
     'Claude runtime auth service must be initialized before opening the main window',
     'provider'
-  ],
-  ['keybindings', 'Keybinding service must be initialized before opening the main window']
+  ]
 ] as const
 
-type MainWindowServiceKey = (typeof MAIN_WINDOW_SERVICE_REQUIREMENTS)[number][0]
+type MainWindowServiceKey = (typeof MAIN_WINDOW_SERVICE_REQUIREMENTS)[number][0] | 'keybindings'
 
 export function requireMainWindowServices<T extends Record<MainWindowServiceKey, unknown>>(
   services: T
@@ -48,5 +47,9 @@ export function requireMainWindowServices<T extends Record<MainWindowServiceKey,
       throw new Error(message)
     }
   }
-  return services as T & { keybindings: NonNullable<T['keybindings']> }
+  const keybindings: T['keybindings'] = services.keybindings
+  if (!keybindings) {
+    throw new Error('Keybinding service must be initialized before opening the main window')
+  }
+  return { ...services, keybindings }
 }
