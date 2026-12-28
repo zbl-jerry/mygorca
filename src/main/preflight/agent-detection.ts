@@ -8,9 +8,6 @@ import {
   hydrateShellPath,
   mergePathSegments
 } from '../startup/shell-environment/hydrate-shell-path'
-import { getAzureDevOpsAuthStatus } from '../azure-devops/client'
-import { getBitbucketAuthStatus } from '../bitbucket/client'
-import { getGiteaAuthStatus } from '../gitea/client'
 import { _resetKnownHostsCache } from '../gitlab/projects/gitlab-known-host-probe'
 import type { WslPreflightTarget } from './preflight-wsl-agent-detection'
 import {
@@ -22,7 +19,8 @@ import { defaultWslCliDistroAsync } from '../git/command-runner/host-routing/wsl
 import {
   isGhAuthenticated,
   isGlabAuthenticated,
-  probeGhAuthentication
+  probeGhAuthentication,
+  readNonGhForgeAuthStatuses
 } from './hosted-cli-auth-probe'
 
 export type { PreflightRuntimeContext }
@@ -304,26 +302,26 @@ async function executePreflightCheck(
     ? cachedByWslDistro.get(preflightCacheKey(wslTarget))?.result.gh.authenticated
     : cachedLocal?.result.gh.authenticated
 
-  // Preserve unrelated integration results on an automatic retry.
-  const [git, gh, glab, bitbucket, azureDevOps, gitea] = await Promise.all([
+  const selfHosted = isSelfHostedBuild()
+  const [git, gh, glab, [bitbucket, azureDevOps, gitea]] = await Promise.all([
     previousLocalStatus?.git ?? detectCommandRuntime('git', context),
     readProviderCliStatus(
       'gh',
       (probe) =>
-        probe.wslTarget || isSelfHostedBuild()
+        probe.wslTarget || selfHosted
           ? probeGhAuthentication(probe, previousGhAuthenticated)
           : isGhAuthenticated(probe, previousGhAuthenticated),
       context,
-      isSelfHostedBuild() ? undefined : previousLocalStatus?.gh
+      selfHosted ? undefined : previousLocalStatus?.gh
     ),
-    readProviderCliStatus('glab', isGlabAuthenticated, context, previousLocalStatus?.glab),
-    previousLocalStatus ? previousLocalStatus.bitbucket : getBitbucketAuthStatus(),
-    previousLocalStatus ? previousLocalStatus.azureDevOps : getAzureDevOpsAuthStatus(),
-    previousLocalStatus && !previousLocalStatus.gitea?.loginShellPending
-      ? previousLocalStatus.gitea
-      : getGiteaAuthStatus()
+    readProviderCliStatus(
+      'glab',
+      isGlabAuthenticated,
+      context,
+      selfHosted ? undefined : previousLocalStatus?.glab
+    ),
+    readNonGhForgeAuthStatuses(previousLocalStatus)
   ])
-
   const status = {
     git: { installed: git.installed },
     gh: gh.status,
@@ -332,9 +330,10 @@ async function executePreflightCheck(
     azureDevOps,
     gitea
   }
-  const allowGuestGh = !isSelfHostedBuild() && gh.absent === true
-  if (allowGuestGh || glab.absent) {
-    nativeAbsentClis.set(status, { gh: allowGuestGh, glab: glab.absent === true })
+  const allowGuestGh = !selfHosted && gh.absent === true
+  const allowGuestGlab = !selfHosted && glab.absent === true
+  if (allowGuestGh || allowGuestGlab) {
+    nativeAbsentClis.set(status, { gh: allowGuestGh, glab: allowGuestGlab })
   }
   return status
 }

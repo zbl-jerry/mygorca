@@ -8,6 +8,7 @@ import {
   RotateCw,
   Search
 } from 'lucide-react'
+import { selfHosted } from '@/lib/self-hosted'
 import { Button } from '@/components/ui/button'
 import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -190,6 +191,7 @@ export function LanguagePickerView(props: LanguagePickerViewProps): React.JSX.El
                   </span>
                 </Button>
               ) : (
+                !selfHosted &&
                 props.onRequest &&
                 !searchEmpty && (
                   <Button

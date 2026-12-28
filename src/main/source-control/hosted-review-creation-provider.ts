@@ -53,7 +53,10 @@ async function isGitLabAuthenticated(
   repoPath: string,
   connectionId: string | null,
   options: HostedReviewExecutionOptions = {}
-): Promise<boolean> {
+): Promise<boolean | null> {
+  if (isSelfHostedBuild()) {
+    return null
+  }
   const [
     { getProjectSlug },
     { acquire: acquireGlab, release: releaseGlab },

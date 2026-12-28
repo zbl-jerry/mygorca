@@ -1,5 +1,6 @@
 import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec-file'
 import type { GitAdmissionTier } from '../../../shared/rpc-contract/source-control/git-admission-tier-params'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { addWslEnvKeys } from '../../../shared/shell/wsl/wsl-env'
 import { isTransientGitProbeError, readRemoteUrl } from '../../git/remotes/remote-url-probe'
 import { UNSIGNED_REMOTE_NAME_LISTING_TTL_MS } from '../../git/remotes/remote-name-listing'
@@ -249,6 +250,9 @@ async function isGlabConfiguredForRemoteHost(
   connectionId?: string | null,
   localGitOptions: LocalGitExecOptions = {}
 ): Promise<boolean> {
+  if (isSelfHostedBuild()) {
+    return false
+  }
   // Share negative auth results per host across all repository identity misses.
   if (isGlabHostKnownUnauthenticated(projectRef.host, connectionId, localGitOptions)) {
     return false

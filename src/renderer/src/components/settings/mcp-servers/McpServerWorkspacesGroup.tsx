@@ -59,6 +59,7 @@ export function McpServerWorkspacesGroup({
   workspaces,
   loading = false,
   retrying = false,
+  readOnly = false,
   onRetry
 }: {
   target: RuntimeClientTarget
@@ -67,6 +68,7 @@ export function McpServerWorkspacesGroup({
   /** True only while the host's workspace list is still loading. */
   loading?: boolean
   retrying?: boolean
+  readOnly?: boolean
   onRetry?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -148,6 +150,7 @@ export function McpServerWorkspacesGroup({
               key={workspace.key}
               id={`mcp-workspace-${workspace.key}`}
               checked={isMcpWorkspaceOn(chosen, workspace.key)}
+              disabled={readOnly}
               onChange={(on) => save(withMcpWorkspace(chosen, workspace.key, on))}
             >
               {workspace.kind === 'repo' ? (
@@ -166,7 +169,7 @@ export function McpServerWorkspacesGroup({
         id="mcp-workspaces-later"
         checked={chosen.later}
         // Only lock out while workspaces are still loading; a host with zero workspaces can still flip it.
-        disabled={loading}
+        disabled={loading || readOnly}
         onChange={(later) =>
           save(
             withMcpWorkspacesLater(

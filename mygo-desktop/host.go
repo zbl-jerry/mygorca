@@ -217,11 +217,14 @@ func buildHostEnv(root, version string) []string {
 }
 
 func (h *host) stopForUpdate(version string) error {
+	h.stopping.Store(true)
 	ack, err := h.request("host.stopForUpdate", version)
 	if err != nil {
+		h.stopping.Store(false)
 		return errors.New("Update postponed: " + err.Error())
 	}
 	if string(ack) != "true" {
+		h.stopping.Store(false)
 		return errors.New("Update postponed. Close tasks and forwarded ports, then retry when the host is idle")
 	}
 	if h.cmd == nil {
@@ -231,7 +234,15 @@ func (h *host) stopForUpdate(version string) error {
 		_, readErr := h.in.ReadSlice('\n')
 		h.mu.Unlock()
 		h.disconnect()
-		if readErr != nil {
+		if errors.Is(readErr, io.EOF) {
+			// Wait briefly for the adopted host to remove its recovery socket and release profile locks.
+			deadline := time.Now().Add(5 * time.Second)
+			for time.Now().Before(deadline) {
+				if has, err := hasRecoverySocket(h.root); err == nil && !has {
+					return nil
+				}
+				time.Sleep(100 * time.Millisecond)
+			}
 			return nil
 		}
 		return errors.New("Update postponed because the local host did not stop cleanly")
@@ -517,8 +528,8 @@ func (h *host) ping() bool {
 	return true
 }
 
-func (h *host) watch(onPairingFailure func()) {
-	needsConfirmation := updateOrigin != "" && h.cmd != nil && previousBundlePending()
+func (h *host) watch(onPairingFailure func(), onUpdateConfirmed func()) {
+	needsConfirmation := updateOrigin != "" && previousBundlePending()
 	var nextCheck time.Time
 	ticker := time.NewTicker(time.Second)
 	defer ticker.Stop()
@@ -527,6 +538,12 @@ func (h *host) watch(onPairingFailure func()) {
 		case <-h.done:
 			return
 		case <-ticker.C:
+			if h.stopping.Load() {
+				if h.disconnected.Load() {
+					return
+				}
+				continue
+			}
 			if !h.ping() {
 				return
 			}
@@ -534,6 +551,9 @@ func (h *host) watch(onPairingFailure func()) {
 				if verified, err := h.request("host.verifyUpdate", mygo.App.Version()); err == nil && string(verified) == "true" {
 					mygo.Updater.ConfirmStart()
 					needsConfirmation = previousBundlePending()
+					if !needsConfirmation && onUpdateConfirmed != nil {
+						go onUpdateConfirmed()
+					}
 				}
 				nextCheck = time.Now().Add(30 * time.Second)
 			}

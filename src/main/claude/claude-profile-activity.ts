@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
 import {
   readCatalog,
@@ -11,7 +12,9 @@ import {
   readJson
 } from './claude-env-profile-validation'
 
-const activity = z.object({ pid: z.number().int().positive(), key: z.string(), id: z.uuid() })
+const activity = lazyZodSchema(() =>
+  z.object({ pid: z.number().int().positive(), key: z.string(), id: z.uuid() })
+)
 
 // The interactive CLI runs in another process. These leases are display-only, never route authority.
 export function trackClaudeProcess(file: string, key: string, id: string, pid: number) {

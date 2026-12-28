@@ -1,9 +1,12 @@
-import { bundledSkillAvailable } from '../../../shared/self-hosted/feature-policy'
+import {
+  bundledSkillAvailable,
+  isSelfHostedBuild
+} from '../../../shared/self-hosted/feature-policy'
 import type {
   BundledSkillInstallResult,
   BundledSkillPlan
 } from '../../../shared/skills/bundled/bundled-skill-plan'
-import { BUNDLED_SKILL_SOURCES } from './bundled-skill-sources'
+import { BUNDLED_SKILL_SOURCES, type BundledSkillSource } from './bundled-skill-sources'
 import {
   autoUpdateBundledSkills,
   executeBundledSkillPlan,
@@ -15,11 +18,32 @@ import { buildBundledSkillPlan } from './bundled-skill-plan'
 export type BundledSkillServiceInput = Omit<BundledSkillExecuteInput, 'filesystem' | 'sources'> &
   Partial<Pick<BundledSkillExecuteInput, 'filesystem' | 'sources'>>
 
+const SELF_HOSTED_ORCA_CLI_DESCRIPTION = `description: >-
+  Operate Mygorca-managed worktrees, folder contexts, terminals, repos, automations, and worktree
+  comments through the \`mygorca\` CLI. Use when the user says "$orca-cli", "worktree",
+  "child worktree", "spawn codex/claude in a worktree", "read/wait/send terminal",
+  "handoff" / "handover" / "give this to another agent", or "ask/tell/message another agent"
+  (including an agent on a paired server). Prefer it over raw git worktree or ad hoc PTYs when
+  Mygorca state is involved. Built-in browser and Computer Use are disabled in self-hosted builds.`
+
+function adaptSelfHostedBundledSkill(source: BundledSkillSource): BundledSkillSource {
+  if (!isSelfHostedBuild() || source.name !== 'orca-cli') {
+    return source
+  }
+  const text = source.text.replace(
+    /^description: >-\n(?:  .*\n)+/m,
+    `${SELF_HOSTED_ORCA_CLI_DESCRIPTION}\n`
+  )
+  return text === source.text ? source : { ...source, text }
+}
+
 function withDefaults(input: BundledSkillServiceInput): BundledSkillExecuteInput {
   return {
     ...input,
     filesystem: input.filesystem ?? nativeBundledSkillFilesystem,
-    sources: (input.sources ?? BUNDLED_SKILL_SOURCES).filter(bundledSkillAvailable)
+    sources: (input.sources ?? BUNDLED_SKILL_SOURCES)
+      .filter(bundledSkillAvailable)
+      .map(adaptSelfHostedBundledSkill)
   }
 }
 

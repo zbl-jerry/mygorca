@@ -85,6 +85,12 @@ func (d *Desktop) watchHost(w *mygo.Window, root string, keep *atomic.Bool) {
 		if d.authorized(w) {
 			mygo.Dialog.Message(mygo.MessageOptions{Parent: w, Message: "Local pairing could not be saved", Detail: "Check storage permissions and free space, then choose Host → Repair Local Pairing."})
 		}
+	}, func() {
+		d.updates.update(d, w, func(st *desktopUpdateState) {
+			st.PreviousBundlePending = previousBundlePending()
+			st.RecoveryError = ""
+		})
+		d.refreshTrayMenu(w)
 	})
 	mygo.RunOnMain(d.awake.stop)
 	if h.stopping.Load() {

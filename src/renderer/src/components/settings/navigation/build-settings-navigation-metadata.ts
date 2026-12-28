@@ -136,10 +136,14 @@ export function buildSettingsNavigationMetadata(
     ...buildProjectSettingsSections(options, reposById, t)
   ]
     .filter(availableSettingsSection)
-    .map((section) => {
+    .map((section, _index, visibleSections) => {
       const page = getSettingsPageDefinition(section.id)
+      const visibleMembers = page
+        ? page.members.filter((id) => visibleSections.some((item) => item.id === id))
+        : []
       const pageTitle =
         page &&
+        visibleMembers.length > 1 &&
         (page.id !== 'skills-mcp' || skillsPageAvailable) &&
         t(page.titleKey, page.titleDefault)
       return pageTitle && pageTitle !== section.title

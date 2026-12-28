@@ -4,6 +4,7 @@ import { useUserManagedRepos } from '@/store/repos/user-managed-repos'
 import { useAppStore } from '@/store'
 import { appStoreActions } from '@/store/actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -231,10 +232,12 @@ export function WorkspaceOptionsMenuItems({
   const showCardStyle = useAppStoreKey('settings', (settings) =>
     isWorktreeCardStyleInSettings(settings)
   )
-  const runtimeEnvironmentCount = useAppStoreKey(
-    'runtimeEnvironments',
-    (runtimeEnvironments) => runtimeEnvironments.length
-  )
+  const runtimeEnvironmentCount = useAppStoreKey('runtimeEnvironments', (runtimeEnvironments) => {
+    const mygoLocalId = getMygoLocalEnvironmentId(runtimeEnvironments)
+    return mygoLocalId
+      ? runtimeEnvironments.filter((env) => env.id !== mygoLocalId).length
+      : runtimeEnvironments.length
+  })
   const runtimeEnvironmentCatalogHydrated = useAppStoreKey('runtimeEnvironmentCatalogHydrated')
   const { hostOptions } = useSidebarHostScopeOptions()
   const projectScoped = isSecondaryAppWindow()

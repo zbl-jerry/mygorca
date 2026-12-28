@@ -105,7 +105,7 @@ const candidate = {
   trust,
   shellInputs: readdirSync(join(root, 'mygo-desktop'))
     .filter((name) => /(?:\.go|^go\.mod|^go\.sum|^mygo\.json|\.mjs)$/.test(name))
-    .concat('signing/local.m', config.macos.icon, '../LICENSE')
+    .concat('signing/local.m', 'tray_icon.png', config.macos.icon, '../LICENSE')
     .concat(
       readdirSync(join(root, 'resources/notification-sounds')).map(
         (name) => `../resources/notification-sounds/${name}`

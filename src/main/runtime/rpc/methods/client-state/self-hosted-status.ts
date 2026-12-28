@@ -1,15 +1,15 @@
 import { hostClaudeProfiles } from '../../../../claude/claude-env-profiles'
 import { describeHostProxy } from '../../../../network/host-proxy-status'
 import { readNetworkProxySettings } from '../../../../network/network-proxy-settings-source'
-import { isPersonRpcCaller } from '../../callers/rpc-caller-identity'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../../core'
+import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 
 function requireSelfHostedPerson(context: RpcContext): void {
   if (
     process.env.ORCA_SELF_HOSTED !== '1' ||
     context.orchestrationCaller ||
     context.callerScope?.kind === 'bot-share' ||
-    !isPersonRpcCaller(context)
+    !isPersonCaller(context)
   ) {
     throw new InvalidArgumentError('A self-hosted desktop user is required.')
   }

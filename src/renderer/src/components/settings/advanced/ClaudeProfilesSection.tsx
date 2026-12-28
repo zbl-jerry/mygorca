@@ -37,12 +37,15 @@ export function ClaudeProfilesSection() {
   if (!selfHosted || !host) {
     return null
   }
+  const otherHosts = hosts.filter((h) => h.id !== local)
+  const showHostSelect =
+    (local ? 1 : 0) + otherHosts.length > 1 || (Boolean(local) && host !== local)
   return (
     <SettingsGroup
       title={t('web.mygo.claudeProfilesTitle', 'Claude Code profiles')}
       bodyClassName="space-y-3 py-3"
     >
-      {hosts.length > 0 && (
+      {showHostSelect && (
         <Select value={host} onValueChange={choose}>
           <SelectTrigger aria-label={t('web.mygo.claude.hostLabel', 'Claude execution host')}>
             <SelectValue />
@@ -51,13 +54,11 @@ export function ClaudeProfilesSection() {
             {local && (
               <SelectItem value={local}>{t('web.mygo.servingHost', 'Connected server')}</SelectItem>
             )}
-            {hosts
-              .filter((h) => h.id !== local)
-              .map((h) => (
-                <SelectItem key={h.id} value={h.id}>
-                  {h.name}
-                </SelectItem>
-              ))}
+            {otherHosts.map((h) => (
+              <SelectItem key={h.id} value={h.id}>
+                {h.name}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
       )}

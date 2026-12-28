@@ -42,7 +42,7 @@ assert.equal(report.signing, 'local-self-signed')
 assert.equal(report.notarized, false)
 
 const apk = record(one(/\.apk$/))
-const [, versionName, code] = /^Mygorca-(\d+\.\d+\.\d+)-(\d+)\.apk$/.exec(apk.name)
+const [, versionName, code] = /^Mygorca-(\d+(?:\.\d+){2,3})-(\d+)\.apk$/.exec(apk.name)
 const android = JSON.parse(text(join(dir, `android-${code}.json`)))
 assert.equal(android.apk, apk.name)
 assert.equal(android.sha256, apk.sha256)

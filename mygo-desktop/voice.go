@@ -62,7 +62,7 @@ func (d *Desktop) saveVoice(ctx context.Context, w *mygo.Window, config voiceCon
 		}
 		d.voice.release()
 		if err = d.voice.save(config); err == nil {
-			w.Page().Eval("window.dispatchEvent(new Event('mygorca-voice-changed'))")
+			go w.Page().Eval("window.dispatchEvent(new Event('mygorca-voice-changed'))")
 		}
 	})
 	return err

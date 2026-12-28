@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { normalizeProxyUrl } from '../../shared/network/network-proxy'
 import { readProfileStateDomain } from '../persistence/profile-state/documents/profile-state-domain-reader'
 import { spawn } from 'node:child_process'
@@ -106,16 +107,19 @@ async function runAdmittedCommand(
   process.stdout.write(`${JSON.stringify(result)}\n`)
 }
 
-const proxySettings = z.object({
-  hostProxyMode: z.enum(['system', 'manual', 'disabled']).optional(),
-  httpProxyUrl: z.string().nullish(),
-  httpProxyBypassRules: z.string().nullish()
-})
+const proxySettings = lazyZodSchema(() =>
+  z.object({
+    hostProxyMode: z.enum(['system', 'manual', 'disabled']).optional(),
+    httpProxyUrl: z.string().nullish(),
+    httpProxyBypassRules: z.string().nullish()
+  })
+)
 
 async function readHostProxy(profileId: string, userDataPath: string) {
   const database = getOrcaProfileStateDatabaseFile(profileId, userDataPath)
   const result = readProfileStateDomain(database, profileId, 'settings')
-  const settings = proxySettings.safeParse(result.kind === 'value' ? result.value : undefined)
+  const raw = result.kind === 'value' ? result.value : result.kind === 'missing' ? {} : undefined
+  const settings = proxySettings.safeParse(raw)
   if (!settings.success) {
     throw new Error('Cannot read this profile’s host proxy settings')
   }

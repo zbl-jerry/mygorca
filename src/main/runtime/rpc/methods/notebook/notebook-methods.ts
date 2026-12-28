@@ -35,6 +35,7 @@ import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 
 const activeKernels = new Map<string, NotebookKernel>()
 const frameListeners = new Set<(event: KernelFrameEvent) => void>()
+let notebookFrameSubscriptionSeq = 0
 
 function emitKernelFrame(event: KernelFrameEvent): void {
   for (const listener of frameListeners) {
@@ -177,22 +178,40 @@ export const NOTEBOOK_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: null,
-    handler: (_params, context, emit) =>
-      new Promise<void>((resolve) => {
+    handler: (_params, context, emit) => {
+      assertNotebookPerson(context)
+      return new Promise<void>((resolve) => {
+        let cleaned = false
         const onFrame = (event: KernelFrameEvent): void => {
           emit({ kind: 'frame', event })
         }
         frameListeners.add(onFrame)
+        const subscriptionId = `notebook-frames-${context.connectionId ?? 'inproc'}-${++notebookFrameSubscriptionSeq}`
         const cleanup = (): void => {
+          if (cleaned) {
+            return
+          }
+          cleaned = true
           frameListeners.delete(onFrame)
+          context.signal?.removeEventListener('abort', cleanup)
           resolve()
         }
+        context.runtime.registerSubscriptionCleanup(subscriptionId, cleanup, context.connectionId)
         if (context.signal?.aborted) {
+          context.runtime.cleanupSubscription(subscriptionId)
           cleanup()
           return
         }
-        context.signal?.addEventListener('abort', cleanup, { once: true })
+        context.signal?.addEventListener(
+          'abort',
+          () => {
+            context.runtime.cleanupSubscription(subscriptionId)
+            cleanup()
+          },
+          { once: true }
+        )
         emit({ kind: 'ready' })
       })
+    }
   })
 ]

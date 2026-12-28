@@ -4,6 +4,7 @@ import type {
   GitLabRateLimitSnapshot,
   GitLabViewer
 } from '../../../shared/gitlab/gitlab-types'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { acquire, glabApiWithHeaders, release } from './glab-request-admission'
 import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec-file'
@@ -47,6 +48,16 @@ export async function readGlabViewer(
 }
 
 export async function diagnoseAuth(): Promise<GitLabAuthDiagnostic> {
+  if (isSelfHostedBuild()) {
+    return {
+      glabAvailable: false,
+      authenticated: false,
+      hosts: [],
+      activeHost: null,
+      envTokenInProcess: null,
+      error: null
+    }
+  }
   const envTokenInProcess = process.env.GITLAB_TOKEN
     ? 'GITLAB_TOKEN'
     : process.env.GLAB_TOKEN

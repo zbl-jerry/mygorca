@@ -1,9 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
 import { useSyncExternalStore } from 'react'
 import { createListenerSet } from '../../../../src/shared/collections/listener-set'
+import { selfHosted } from '../../distribution'
 
 /** Everything the owner can place after Feed, in the default order. */
-export const HOME_DESTINATIONS = [
+const ALL_HOME_DESTINATIONS = [
   'bots',
   'agents',
   'activity',
@@ -12,7 +13,11 @@ export const HOME_DESTINATIONS = [
   'tasks',
   'artifacts'
 ] as const
-export type HomeDestinationId = (typeof HOME_DESTINATIONS)[number]
+export type HomeDestinationId = (typeof ALL_HOME_DESTINATIONS)[number]
+
+export const HOME_DESTINATIONS: readonly HomeDestinationId[] = selfHosted
+  ? ALL_HOME_DESTINATIONS.filter((id) => id !== 'usage' && id !== 'artifacts')
+  : ALL_HOME_DESTINATIONS
 
 /** How many of them get their own slot in the bar; the rest open from More. */
 export const HOME_BAR_SLOTS = 3

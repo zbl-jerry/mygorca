@@ -9,6 +9,7 @@ import {
 import { isRuntimeStatusCompatible } from '@/runtime/rpc/compatibility/runtime-protocol-compat'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import {
   agentCliUpdateHostKey,
   agentCliUpdateHostTarget
@@ -76,9 +77,14 @@ function consentMachines(
   local?: string
 ) {
   const own = { id: '', key: '', name: translateLocalExecutionHostLabel() }
+  const mygoLocalId = getMygoLocalEnvironmentId(environments)
   const hosts = new Map<string, Host>([[local ?? '', own]])
   const aliases = new Map<string, Host>([['', own]])
   for (const [index, { id, name, pairingRevision, createdAt }] of environments.entries()) {
+    if (id === mygoLocalId) {
+      aliases.set(id, own)
+      continue
+    }
     const { installation, key, pairing, live, capable } = remotes[index]
     const online = live && pairing === (pairingRevision ?? createdAt)
     const skip = !online ? 'offline' : !capable ? 'older' : !installation ? 'offline' : undefined
@@ -265,7 +271,7 @@ export function useConsentFleet(scope: SettingsHostScope) {
     batch,
     saving,
     retry,
-    multiple: environments.length > 0,
+    multiple: environments.some((env) => env.id !== getMygoLocalEnvironmentId(environments)),
     allRequested,
     readAll: () => setAllRequested(true)
   }

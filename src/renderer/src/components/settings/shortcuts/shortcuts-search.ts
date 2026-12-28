@@ -61,7 +61,7 @@ export function getShortcutsPaneSearchEntries(options?: {
     ...getShortcutDefinitionSearchEntries()
       .filter(
         ({ actionId }) =>
-          (!selfHosted || !actionId.startsWith('browser.')) &&
+          (!selfHosted || (!actionId.startsWith('browser.') && !actionId.startsWith('voice.'))) &&
           (includeManagedBrowser ||
             (actionId !== 'tab.newBrowser' && actionId !== 'tab.newBrowserSplitRight')) &&
           (includeMobileEmulator || actionId !== 'tab.newSimulator') &&

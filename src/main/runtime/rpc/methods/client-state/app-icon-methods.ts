@@ -10,7 +10,7 @@ import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 export const APP_ICON_METHODS = [
   defineMethod({
     name: 'appIcon.importCustom',
-    permission: 'workspace',
+    permission: 'settings-write',
     share: 'not-shared',
     params: AppIconImportParam,
     handler: async (params, context) => {
@@ -29,7 +29,7 @@ export const APP_ICON_METHODS = [
   }),
   defineMethod({
     name: 'appIcon.removeCustom',
-    permission: 'workspace',
+    permission: 'settings-write',
     share: 'not-shared',
     params: null,
     handler: async (_params, context) => {

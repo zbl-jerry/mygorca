@@ -7,6 +7,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/
 import { ShareUsageCard, type ShareUsageCardProps } from './ShareUsageCard'
 import { getTotalTokens } from './share-card-utils'
 import { formatTokens } from './usage-formatters'
+import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
+import { selfHosted } from '@/lib/self-hosted'
 import { useTranslate } from '@/i18n/use-translate'
 
 type ShareUsageButtonProps = ShareUsageCardProps
@@ -111,11 +113,11 @@ export function ShareUsageButton(props: ShareUsageButtonProps): React.JSX.Elemen
       cost === null ? 'n/a' : cost < 0.01 ? `$${cost.toFixed(4)}` : `$${cost.toFixed(2)}`
 
     const lines = [
-      `My ${rangeLabel} ${providerName} usage via @orca_build`,
+      `My ${rangeLabel} ${providerName} usage via ${selfHosted ? 'Mygorca' : '@orca_build'}`,
       '',
       `${formatTokens(totalTokens)} tokens · ${costStr} est. cost`,
       '',
-      'github.com/stablyai/orca'
+      selfHosted ? MYGORCA_GITHUB_URL.replace(/^https?:\/\//, '') : 'github.com/stablyai/orca'
     ]
     const url = `https://x.com/intent/post?text=${encodeURIComponent(lines.join('\n'))}`
     await window.api.shell.openUrl(url)

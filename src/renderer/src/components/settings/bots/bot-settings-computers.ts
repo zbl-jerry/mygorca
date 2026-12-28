@@ -21,8 +21,10 @@ import { BOTS_CONNECTORS_RUNTIME_CAPABILITY } from '../../../../../shared/bot-ru
 import {
   getLocalExecutionHostLabel,
   LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import {
   relayedWslHostsSnapshot,
   subscribeRelayedWslHosts
@@ -70,6 +72,10 @@ export function useBotSettingsComputers(): BotSettingsComputer[] {
     relayedWslHostsSnapshot
   )
   const runtimeStatusByEnvironmentId = useRuntimeStatusByEnvironmentId()
+  const mygoLocalHostId = useAppStoreKey('runtimeEnvironments', (environments) => {
+    const id = getMygoLocalEnvironmentId(environments)
+    return id ? toRuntimeExecutionHostId(id) : null
+  })
   const names = useAppStore((state) =>
     recomputeOn([relayedWslHosts], () =>
       [...listed, ...tooOld]
@@ -78,7 +84,7 @@ export function useBotSettingsComputers(): BotSettingsComputer[] {
     )
   ).split('\n')
   const servers = [...listed, ...tooOld].flatMap((hostId, index): BotSettingsComputer[] =>
-    !isBotSettingsServer(hostId)
+    !isBotSettingsServer(hostId) || hostId === mygoLocalHostId
       ? []
       : [
           {

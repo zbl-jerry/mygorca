@@ -1,3 +1,7 @@
+import type { PreflightStatus } from '../../preload/api/preflight/preflight-api'
+import { getAzureDevOpsAuthStatus } from '../azure-devops/client'
+import { getBitbucketAuthStatus } from '../bitbucket/client'
+import { getGiteaAuthStatus } from '../gitea/client'
 import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import type { WslPreflightTarget } from './preflight-wsl-agent-detection'
 import { execCommandInWslOrThrow, execLocalPreflightCommandOrThrow } from './preflight-command-exec'
@@ -165,6 +169,9 @@ function glabStatusReportsSignedOut(output: string): boolean {
 
 // glab versions split auth status across stdout/stderr; inspect both.
 export async function isGlabAuthenticated(probe: HostedCliAuthProbeTarget): Promise<boolean> {
+  if (isSelfHostedBuild()) {
+    return false
+  }
   try {
     const { stdout, stderr } = await (probe.wslTarget
       ? execCommandInWslOrThrow(probe.wslTarget, `${quotePosixShell('glab')} auth status`)
@@ -189,4 +196,26 @@ export async function isGlabAuthenticated(probe: HostedCliAuthProbeTarget): Prom
     const output = `${stdout}\n${stderr}`
     return output.includes('Logged in')
   }
+}
+
+const DISABLED_FORGE = { configured: false, authenticated: false, account: null } as const
+
+export function readNonGhForgeAuthStatuses(previous: PreflightStatus | undefined) {
+  if (isSelfHostedBuild()) {
+    return Promise.all([
+      Promise.resolve({ ...DISABLED_FORGE }),
+      Promise.resolve({ ...DISABLED_FORGE, baseUrl: null, tokenConfigured: false }),
+      Promise.resolve({
+        ...DISABLED_FORGE,
+        baseUrl: null,
+        baseUrlFromEnv: false,
+        tokenConfigured: false
+      })
+    ] as const)
+  }
+  return Promise.all([
+    previous ? previous.bitbucket : getBitbucketAuthStatus(),
+    previous ? previous.azureDevOps : getAzureDevOpsAuthStatus(),
+    previous && !previous.gitea?.loginShellPending ? previous.gitea : getGiteaAuthStatus()
+  ] as const)
 }

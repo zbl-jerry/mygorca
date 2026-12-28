@@ -16,7 +16,9 @@ import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
+import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { getSelfHostedAdvancedSearchEntriesByKey } from './advanced-search'
 import { ExternalVoiceSection } from './ExternalVoiceSection'
 
 const routingRules = `<!-- mygorca:external-tools:start -->
@@ -243,11 +245,18 @@ export function ExternalToolsSection() {
   if (!selfHosted) {
     return null
   }
+  const entries = getSelfHostedAdvancedSearchEntriesByKey()
   const mac = hasMygo() && navigator.userAgent.includes('Mac')
   return (
     <>
-      {mac && <ExternalVoiceSection />}
-      <AutomationTools mac={mac} />
+      {mac && (
+        <SearchableSetting {...entries.externalVoice}>
+          <ExternalVoiceSection />
+        </SearchableSetting>
+      )}
+      <SearchableSetting {...entries.externalTools}>
+        <AutomationTools mac={mac} />
+      </SearchableSetting>
     </>
   )
 }

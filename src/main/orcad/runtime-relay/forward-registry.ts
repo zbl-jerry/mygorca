@@ -1,24 +1,30 @@
 import type { RpcRequest } from '../../runtime/rpc/core'
 import { errorResponse, successResponse } from '../../runtime/rpc/responses/rpc-response'
 import { z } from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { isVerifiedMygoSocket } from '../mygo-device'
 import type { AuthenticatedMobileSocket } from '../../runtime/rpc/mobile/mobile-socket-transport'
 import type { PortForwardEntry } from '../../../shared/remote-runtime/ssh/ssh-types'
 
-export const forwardSpec = z.strictObject({
-  environmentId: z.string().startsWith('mygorca-').max(128),
-  remotePort: z.number().int().min(1).max(65535),
-  localPort: z.number().int().min(0).max(65535).default(0),
-  remoteHost: z.enum(['localhost', '127.0.0.1', '::1']).default('127.0.0.1'),
-  label: z.string().max(128).optional()
-})
+const createForwardSpecSchema = () =>
+  z.strictObject({
+    environmentId: z.string().startsWith('mygorca-').max(128),
+    remotePort: z.number().int().min(1).max(65535),
+    localPort: z.number().int().min(0).max(65535).default(0),
+    remoteHost: z.enum(['localhost', '127.0.0.1', '::1']).default('127.0.0.1'),
+    label: z.string().max(128).optional()
+  })
 
-export const forwardIntent = forwardSpec.extend({
-  id: z.uuid(),
-  localPort: z.number().int().min(1).max(65535),
-  fingerprint: z.string().length(32),
-  pairedDeviceId: z.uuid()
-})
+export const forwardSpec = lazyZodSchema(createForwardSpecSchema)
+
+export const forwardIntent = lazyZodSchema(() =>
+  createForwardSpecSchema().extend({
+    id: z.uuid(),
+    localPort: z.number().int().min(1).max(65535),
+    fingerprint: z.string().length(32),
+    pairedDeviceId: z.uuid()
+  })
+)
 export type ForwardIntent = z.infer<typeof forwardIntent>
 
 type Listener = { device: string; entry: PortForwardEntry; stop: (suspend?: boolean) => void }

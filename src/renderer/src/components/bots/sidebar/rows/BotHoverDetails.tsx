@@ -1,6 +1,7 @@
 import { Circle, House, Laptop, Loader2, Pause, Server, Unplug } from 'lucide-react'
 import { useNow } from '@/lib/window-activity/use-now'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { getPairedWebClientEnvironmentId } from '@/app-shell/platform/paired-web-client-host'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { WindowMarkerBadge } from '@/components/window-ownership/WindowMarkerBadge'
@@ -197,9 +198,9 @@ function BotHoverHostIcon({
       return hostLabel
     }
     if (paired) {
-      const environment = state.runtimeEnvironments?.[0]
-      return environment && state.runtimeEnvironments?.length === 1
-        ? selectExecutionHostDisplayLabel(state, toRuntimeExecutionHostId(environment.id), { t })
+      const environmentId = getPairedWebClientEnvironmentId(state)
+      return environmentId
+        ? selectExecutionHostDisplayLabel(state, toRuntimeExecutionHostId(environmentId), { t })
         : t('bots.items.comment.thisServer', 'This server')
     }
     return selectExecutionHostDisplayLabel(state, hostId, { t })

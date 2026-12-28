@@ -41,7 +41,7 @@ export function isStructuredChatCliForkSourceCurrent(
   workspaceId: string
 ): boolean {
   const record = getStructuredAgentSessionHost()?.deps.store.getRecord(sessionId)
-  if (record?.provider === 'claude' && hostClaudeProfiles()?.resolve(sessionId)) {
+  if (record?.provider === 'claude' && hostClaudeProfiles()?.hasBinding(sessionId)) {
     return false
   }
   return Boolean(

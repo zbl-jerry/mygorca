@@ -5,6 +5,7 @@ import { useLanguageReadiness } from '../i18n/language-readiness'
 import { memo, Suspense } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import { CrashReportDialog } from '../components/crash-report/CrashReportDialog'
 import { MarkdownTemplatePicker } from '../components/editor/markdown/documents/MarkdownTemplatePicker'
@@ -94,9 +95,10 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
   useLocalAgentCliUpdateCheck()
   const activeView = useAppStoreKey('activeView')
   const activeModal = useAppStoreKey('activeModal')
-  // Subscribe only to consumed settings so unrelated preferences cannot rerender every overlay.
   const shouldMountDictation = useAppStore(
-    (s) => surfaceSettings.selectAppRootSurfaceVoiceEnabled(s) || s.dictationState !== 'idle'
+    (s) =>
+      !selfHosted &&
+      (surfaceSettings.selectAppRootSurfaceVoiceEnabled(s) || s.dictationState !== 'idle')
   )
   const petEnabled = useAppStore(surfaceSettings.selectAppRootSurfacePetEnabled)
   const telemetryOptedIn = useAppStore(surfaceSettings.selectAppRootSurfaceTelemetryOptedIn)
@@ -105,14 +107,9 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
   const persistedUIReady = useAppStoreKey('persistedUIReady')
   useWorkspaceDialogPreloads(persistedUIReady)
   const petVisible = useAppStoreKey('petVisible')
-  const shouldMountUpdateCard = useAppStoreKey('updateStatus', (updateStatus) =>
-    shouldMountUpdateCardForStatus(updateStatus)
-  )
+  const shouldMountUpdateCard = useAppStoreKey('updateStatus', shouldMountUpdateCardForStatus)
   const activeContextualTourId = useAppStoreKey('activeContextualTourId')
-  const hasSshCredentialRequest = useAppStoreKey(
-    'sshCredentialQueue',
-    (sshCredentialQueue) => sshCredentialQueue.length > 0
-  )
+  const hasSshCredentialRequest = useAppStoreKey('sshCredentialQueue', (q) => q.length > 0)
   const remoteServerUpdateDialogOpen = useAppStoreKey('remoteServerUpdateDialogOpen')
 
   return (

@@ -20,6 +20,10 @@ export function holdOrcadTerminalAdmissionUntilExit(): void {
   runningTerminalAdmission?.holdUntilExit()
 }
 
+export function acquireOrcadStopAdmissionCloseLease(): () => void {
+  return runningTerminalAdmission?.acquireCloseLease() ?? (() => {})
+}
+
 /** The runtime's bound terminal admission gate; null before the runtime binds it. */
 export function getOrcadStopTerminalAdmission(): TerminalUpdateAdmission | null {
   return runningTerminalAdmission

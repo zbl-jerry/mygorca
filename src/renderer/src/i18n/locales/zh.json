@@ -1701,7 +1701,14 @@
       "privatePushHint": "留空时将关闭推送，除非宿主已通过环境变量设置推送网关。网关必须与移动应用的 Firebase 项目一致。",
       "pushUrlHint": "留空则使用 Orca 官方推送网关。必须与移动端应用内嵌的 Firebase 项目一致。",
       "pushSuccess": "推送网关：已连接",
-      "pushFailure": "推送网关：连接失败"
+      "pushFailure": "推送网关：连接失败",
+      "authUrlPlaceholder": "https://login.example.com",
+      "authUrlHint": "Orca 登录服务（relay-auth）地址，而非上游身份提供商，通常与中继同源。",
+      "clientIdHint": "需与登录服务的 ORCA_AUTH_CLIENT_ID 一致（未修改时默认为 orca-desktop）。",
+      "relayUrlPlaceholder": "https://relay.example.com",
+      "useServer": "使用此服务器",
+      "searchOwnRelay": "自建中继",
+      "searchSelfHosted": "自托管"
     },
     "automaticUpdates": {
       "title": "更新方式",
@@ -14004,7 +14011,15 @@
           "localTitle": "局域网",
           "retrying": "正在重试",
           "relayCell": "中继单元",
-          "relaySignInDetail": "将此桌面登录到 Orca，并通过 Orca 的服务器路由手机，LAN 无需账户"
+          "relaySignInDetail": "将此桌面登录到 Orca，并通过 Orca 的服务器路由手机，LAN 无需账户",
+          "ownRelayTitle": "自建中继",
+          "ownRelayDescription": "使用你自行部署的中继与登录服务。手机可通过蜂窝网络或任意 Wi‑Fi 连接。",
+          "ownRelaySetup": "在设置中配置你自行部署的中继与登录服务。",
+          "ownRelayUnavailable": "已保存的服务器配置无效，请在下方更新。",
+          "ownRelayTeamDisabled": "团队已禁用中继，请改用局域网连接。",
+          "ownRelaySignInDetail": "将此桌面端登录到你的服务器，并通过你的中继连接手机。局域网连接无需账号。",
+          "ownRelayServer": "服务器",
+          "ownRelayServerSettings": "服务器设置"
         },
         "MobilePairingSetupSection": {
           "title": "配对手机",
@@ -36490,7 +36505,10 @@
         "testOriginLabel": "测试地址（HTTP 或 HTTPS，不含路径）",
         "testConnection": "测试连接",
         "waiting": "正在等待确认或主机响应…",
-        "requestError": "请求已取消或被拒绝。请检查地址、主机密钥存储和原生确认。"
+        "requestError": "请求已取消或被拒绝。请检查地址、主机密钥存储和原生确认。",
+        "changedToast": "本机代理设置已更改。现有会话将继续沿用先前的环境。",
+        "newTerminal": "新建终端",
+        "selectLocalWorkspace": "请先选择此 Mac 上的工作区以打开新终端。"
       },
       "claude": {
         "hostLabel": "Claude 执行主机",
@@ -36529,8 +36547,21 @@
         "nameLabel": "名称",
         "confirmDeletion": "确认删除",
         "save": "保存",
-        "copySuffix": "{{name}} 副本"
-      }
+        "copySuffix": "{{name}} 副本",
+        "previousGatewayUnavailable": "原网关不可用",
+        "confirmRouteChange": "确认变更 Claude 路由",
+        "previousPrefix": "原配置",
+        "configureEnabledFirst": "请先在「高级」设置中配置一个已启用的方案。",
+        "rebindAndContinue": "重新绑定并继续",
+        "recoveryFailed": "Claude 路由恢复失败"
+      },
+      "voiceUnavailable": "请检查 Mygorca 中的外部语音快捷键及 macOS 辅助功能权限。",
+      "updateCheckFailed": "检查更新失败",
+      "updateInstallFailed": "安装更新失败",
+      "recoveryVerifyFailed": "更新后校验失败",
+      "currentVersionUpstream": "v{{version}} · 上游 {{tag}}",
+      "confirmPairing": "本地服务器身份已变更。仅在预期此变更时才替换已保存的配对。",
+      "replacePairing": "替换本地配对"
     }
   },
   "pullRequestTab": {
@@ -36815,5 +36846,12 @@
   "resetUndo": {
     "message": "{{setting}} 已重置为默认值",
     "undo": "撤销"
+  },
+  "mygo": {
+    "forwards": {
+      "inactive": "本地端口 {{localPort}} → 远端端口 {{remotePort}} 未激活，请检查配对与端口可用性。",
+      "forget": "移除转发",
+      "failed": "无法移除已保存的端口转发。"
+    }
   }
 }

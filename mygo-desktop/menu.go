@@ -23,7 +23,7 @@ func (d *Desktop) installMenu(w *mygo.Window) {
 				if d.win.Load() != w {
 					return
 				}
-				if err := action(); err != nil {
+				if err := action(); err != nil && !errors.Is(err, errUpdateCancelled) {
 					mygo.Dialog.Message(mygo.MessageOptions{Parent: w, Message: "Mygorca", Detail: err.Error()})
 				}
 			}()
@@ -198,12 +198,15 @@ func previousBundlePending() bool {
 	return !os.IsNotExist(err)
 }
 
+var errUpdateCancelled = errors.New("Update cancelled")
+var errUpdateBusy = errors.New("Another update or restart action is already in progress")
+
 func (d *Desktop) checkUpdate(w *mygo.Window) error {
 	if !mygo.Updater.Enabled() {
 		return errors.New("This build has no signed update feed")
 	}
 	if !d.lifecycle.TryLock() {
-		return nil
+		return errUpdateBusy
 	}
 	defer d.lifecycle.Unlock()
 	if previousBundlePending() {
@@ -248,9 +251,14 @@ func (d *Desktop) checkUpdate(w *mygo.Window) error {
 		st.LastError = ""
 	})
 	go d.refreshTrayMenu(w)
-	if !confirm(w, "Install Mygorca "+up.Version+" and restart?", d.host.activity()+"\nMygorca will stop the local host, save a private profile snapshot, then download and verify the update.") || !d.authorized(w) {
-		return nil
+	if !confirm(w, "Install Mygorca "+up.Version+" and restart?", d.host.activity()+"\nMygorca will stop the local host, save a private profile snapshot, then download and verify the update.") {
+		return errUpdateCancelled
 	}
+	if !d.authorized(w) {
+		return denied
+	}
+	d.updating.Store(true)
+	defer d.updating.Store(false)
 	d.updates.update(d, w, func(st *desktopUpdateState) {
 		st.Phase = "installing"
 		st.Downloaded = 0

@@ -81,13 +81,15 @@ export function McpServerAgentsGroup({
   server,
   agents,
   agentFiles,
-  agentProblems
+  agentProblems,
+  readOnly = false
 }: {
   target: RuntimeClientTarget
   server: McpServerView
   agents: readonly TuiAgent[]
   agentFiles: McpAgentFiles
   agentProblems: Record<string, McpAgentProblem> | undefined
+  readOnly?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const confirm = useConfirmationDialog()
@@ -155,7 +157,7 @@ export function McpServerAgentsGroup({
     <SettingsGroup
       title={title}
       action={
-        agents.length > 1 ? (
+        !readOnly && agents.length > 1 ? (
           <Button
             variant="link-muted"
             size="inlineText"
@@ -222,7 +224,7 @@ export function McpServerAgentsGroup({
                       variant="link"
                       size="inlineText"
                       className="shrink-0"
-                      disabled={busy}
+                      disabled={busy || readOnly}
                       onClick={() => run(() => consented(agent))}
                     >
                       {t('settings.mcpServers.fileAgent.allow', 'Allow')}
@@ -233,7 +235,7 @@ export function McpServerAgentsGroup({
               <Switch
                 checked={isOn(agent) || asking === agent}
                 pending={asking !== agent ? undefined : isOn(agent) ? 'saving' : 'turning-on'}
-                disabled={busy}
+                disabled={busy || readOnly}
                 aria-label={label}
                 onCheckedChange={(on) => run(() => turn([agent], on))}
               />

@@ -17,7 +17,7 @@ import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 export const PET_METHODS = [
   defineMethod({
     name: 'pet.import',
-    permission: 'workspace',
+    permission: 'settings-write',
     share: 'not-shared',
     params: PetImportPathParam,
     handler: async (params, context) => {
@@ -29,7 +29,7 @@ export const PET_METHODS = [
   }),
   defineMethod({
     name: 'pet.importBundle',
-    permission: 'workspace',
+    permission: 'settings-write',
     share: 'not-shared',
     params: PetImportPathParam,
     handler: async (params, context) => {
@@ -54,7 +54,7 @@ export const PET_METHODS = [
   }),
   defineMethod({
     name: 'pet.delete',
-    permission: 'workspace',
+    permission: 'settings-write',
     share: 'not-shared',
     params: PetFileParam,
     handler: async (params, context) => {

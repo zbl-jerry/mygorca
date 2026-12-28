@@ -15,6 +15,8 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { useTranslate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
+import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
 import { BotToolLogo } from '@/components/bots/apps/BotToolLogo'
 import { botToolErrorMessage } from '@/components/bots/tools/bot-tools-client'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -282,11 +284,16 @@ export function McpServerPage({
           </p>
         </div>
       </div>
+      {isMygoRelaySettingsTarget(target) ? <RelaySettingsNotice /> : null}
       {keyMissing ? (
         <McpKeyMissingRow
-          onEnterKey={!plugin ? () => setHeaderPromptCount((count) => count + 1) : undefined}
+          onEnterKey={
+            !plugin && !isMygoRelaySettingsTarget(target)
+              ? () => setHeaderPromptCount((count) => count + 1)
+              : undefined
+          }
         />
-      ) : server.signIn ? (
+      ) : !selfHosted && !isMygoRelaySettingsTarget(target) && server.signIn ? (
         <SignInRow
           target={target}
           hostName={hostName}
@@ -320,7 +327,7 @@ export function McpServerPage({
         target={target}
         server={server}
         platform={platform}
-        readOnly={plugin}
+        readOnly={plugin || isMygoRelaySettingsTarget(target)}
         promptHeaderCount={headerPromptCount}
         onSaved={(updated) => onTitle(mcpServerTitle(updated.name))}
       />
@@ -331,6 +338,7 @@ export function McpServerPage({
           agents={agents}
           agentFiles={list.agentFiles}
           agentProblems={list.agentProblems}
+          readOnly={isMygoRelaySettingsTarget(target)}
         />
       ) : null}
       <McpServerWorkspacesGroup
@@ -339,9 +347,10 @@ export function McpServerPage({
         workspaces={workspaces}
         loading={workspacesCatalog.loading}
         retrying={workspacesCatalog.retrying}
+        readOnly={isMygoRelaySettingsTarget(target)}
         onRetry={workspacesCatalog.canRetry ? workspacesCatalog.retry : undefined}
       />
-      {plugin ? null : (
+      {plugin || isMygoRelaySettingsTarget(target) ? null : (
         <div>
           <Button
             variant="ghost-destructive"
@@ -357,12 +366,14 @@ export function McpServerPage({
           </Button>
         </div>
       )}
-      <McpServerSignInDialog
-        target={target}
-        hostName={hostName}
-        server={signingIn}
-        onClose={() => setSigningIn(null)}
-      />
+      {selfHosted || isMygoRelaySettingsTarget(target) ? null : (
+        <McpServerSignInDialog
+          target={target}
+          hostName={hostName}
+          server={signingIn}
+          onClose={() => setSigningIn(null)}
+        />
+      )}
     </>
   )
 }

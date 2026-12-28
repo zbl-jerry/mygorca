@@ -64,6 +64,7 @@ export function renderBotsSettingsSections(context: SettingsRenderContext): Reac
               updateCleanupSettings={model.updateSettingsOrThrow}
               cleanupHostScope={model.settingsHostScope}
               cleanupHostPicker={
+                !model.isWebClient &&
                 shouldShowSettingsHostScopePicker(
                   model.settingsHostScope,
                   model.runtimeEnvironments

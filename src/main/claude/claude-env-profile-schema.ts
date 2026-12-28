@@ -1,48 +1,60 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { recordedRoute, route } from '../../shared/self-hosted/claude-profile'
 
-const id = z.uuid()
-const profileSchema = z.object({
-  id,
-  name: z.string().trim().min(1).max(100),
-  enabled: z.boolean(),
-  order: z.number().int(),
-  route: recordedRoute,
-  routeRevision: z.number().int().positive()
-})
-const binding = z.object({
-  executionHostId: id,
-  claudeEnvProfileId: id,
-  routeRevision: z.number().int().positive(),
-  terminalId: id.optional(),
-  createdBy: z
-    .string()
-    .regex(/^[0-9a-f]{64}$/)
-    .optional()
-})
-export const catalog = z.object({
-  version: z.literal(2),
-  executionHostId: id,
-  defaultId: id.nullable(),
-  profiles: z.array(
-    z.discriminatedUnion('auth', [
-      profileSchema.extend({ auth: z.literal('cli'), route }).strict(),
-      profileSchema.extend({ auth: z.literal('legacy') }).strict()
-    ])
-  ),
-  previousRoutes: z.record(z.string(), recordedRoute).optional(),
-  bindings: z.record(z.string(), binding)
-})
-// Read only the old routing metadata. Sealed credentials never enter the new registry.
-export const legacyCatalog = catalog
-  .extend({
-    version: z.literal(1),
-    profiles: z.array(profileSchema)
+const createProfileSchema = () => {
+  const id = z.uuid()
+  return z.object({
+    id,
+    name: z.string().trim().min(1).max(100),
+    enabled: z.boolean(),
+    order: z.number().int(),
+    route: recordedRoute,
+    routeRevision: z.number().int().positive()
   })
-  .transform((state) => ({
-    ...state,
-    version: 2 as const,
-    profiles: state.profiles.map((profile) => ({ ...profile, auth: 'legacy' as const }))
-  }))
+}
+
+const createCatalogSchema = () => {
+  const id = z.uuid()
+  const profileSchema = createProfileSchema()
+  const binding = z.object({
+    executionHostId: id,
+    claudeEnvProfileId: id,
+    routeRevision: z.number().int().positive(),
+    terminalId: id.optional(),
+    createdBy: z
+      .string()
+      .regex(/^[0-9a-f]{64}$/)
+      .optional()
+  })
+  return z.object({
+    version: z.literal(2),
+    executionHostId: id,
+    defaultId: id.nullable(),
+    profiles: z.array(
+      z.discriminatedUnion('auth', [
+        profileSchema.extend({ auth: z.literal('cli'), route }).strict(),
+        profileSchema.extend({ auth: z.literal('legacy') }).strict()
+      ])
+    ),
+    previousRoutes: z.record(z.string(), recordedRoute).optional(),
+    bindings: z.record(z.string(), binding)
+  })
+}
+
+export const catalog = lazyZodSchema(createCatalogSchema)
+// Read only the old routing metadata. Sealed credentials never enter the new registry.
+export const legacyCatalog = lazyZodSchema(() =>
+  createCatalogSchema()
+    .extend({
+      version: z.literal(1),
+      profiles: z.array(createProfileSchema())
+    })
+    .transform((state) => ({
+      ...state,
+      version: 2 as const,
+      profiles: state.profiles.map((profile) => ({ ...profile, auth: 'legacy' as const }))
+    }))
+)
 export type Catalog = z.infer<typeof catalog>
 export type Profile = Catalog['profiles'][number]

@@ -42,13 +42,17 @@ export function requireProfile(state: Catalog, profileId: string): Profile {
   return profile
 }
 
+const EXTRA_ROUTE_ENV_KEYS = new Set([
+  'CLAUDE_SECURESTORAGE_CONFIG_DIR',
+  'ANTHROPIC_SMALL_FAST_MODEL',
+  'CLAUDE_CODE_SUBAGENT_MODEL'
+])
+
 export function clearClaudeRouteEnv(env: NodeJS.ProcessEnv): void {
+  const routeKeys = new Set(Object.keys(route.shape).map((name) => name.toUpperCase()))
   for (const key of Object.keys(env)) {
-    if (
-      isPrivateSetting(key) ||
-      key === 'CLAUDE_SECURESTORAGE_CONFIG_DIR' ||
-      Object.hasOwn(route.shape, key)
-    ) {
+    const upper = key.toUpperCase()
+    if (isPrivateSetting(key) || EXTRA_ROUTE_ENV_KEYS.has(upper) || routeKeys.has(upper)) {
       delete env[key]
     }
   }

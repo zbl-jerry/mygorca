@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { selfHostedOperationDisabled } from '../../../../shared/self-hosted/feature-policy'
 import type { RpcMethodShare } from '../../../../shared/bots/sharing/bot-share-rpc-methods'
 import { denyRpcMethodForCaller, type RpcCallerScope } from '../callers/rpc-caller-scope'
 import type { RpcMethodPermission } from '../callers/rpc-method-permission'
@@ -65,6 +66,9 @@ export async function admitRuntimeClientRelay(
   // This computer resolves its own local and SSH targets itself, as before.
   if (target.kind !== 'runtime') {
     return { kind: 'run-here' }
+  }
+  if (process.env.ORCA_SELF_HOSTED === '1' && selfHostedOperationDisabled(method, request.params)) {
+    return forbidden('This feature is disabled in Mygorca.')
   }
   if (METHOD_PREFIXES_NEVER_RELAYED.some((prefix) => method.startsWith(prefix))) {
     return forbidden(`Method '${method}' is never relayed to a host`)

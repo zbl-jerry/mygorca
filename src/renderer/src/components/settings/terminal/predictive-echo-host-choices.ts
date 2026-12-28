@@ -7,6 +7,7 @@ import {
 import { getManagedOrcadSshTargetId } from '../../../../../shared/execution-host/managed-orcad-execution-host'
 import { getHostDisplayLabelOverrides } from '../../../../../shared/execution-host/host-setting-overrides'
 import { isWslHostRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import type { AppState } from '@/store/types'
 import {
@@ -36,9 +37,10 @@ export function predictiveEchoHostChoices({
   const next: RemoteHostChoice[] = [
     { id: CLIENT_DEFAULT_SCOPE, label: defaultScopeLabel, aliasHostIds: [] }
   ]
+  const mygoLocalId = getMygoLocalEnvironmentId(runtimeEnvironments)
   const managedBySshTarget = new Map<string, { id: string; name: string }>()
   for (const env of runtimeEnvironments) {
-    if (isWslHostRuntimeEnvironment(env)) {
+    if (isWslHostRuntimeEnvironment(env) || env.id === mygoLocalId) {
       continue
     }
     const managedSshTargetId = getManagedOrcadSshTargetId(env)
@@ -73,7 +75,11 @@ export function predictiveEchoHostChoices({
     }
   }
   for (const env of runtimeEnvironments) {
-    if (isWslHostRuntimeEnvironment(env) || emittedRuntimeIds.has(env.id)) {
+    if (
+      isWslHostRuntimeEnvironment(env) ||
+      env.id === mygoLocalId ||
+      emittedRuntimeIds.has(env.id)
+    ) {
       continue
     }
     const runtimeHostId = toRuntimeExecutionHostId(env.id)

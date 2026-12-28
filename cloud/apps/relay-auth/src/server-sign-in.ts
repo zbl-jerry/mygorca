@@ -279,7 +279,8 @@ export function installServerSignIn(app: Hono, options: Options) {
     const found = await lookup(c)
     if (!found) return c.json({ error: 'not_found' }, 404)
     return atomic(() => {
-      const row = db.prepare('SELECT * FROM server_requests WHERE id=?').get(found.id) as Row
+      const row = db.prepare('SELECT * FROM server_requests WHERE id=?').get(found.id) as Row | undefined
+      if (!row) return c.json({ status: 'expired' })
       const now = Date.now()
       if (row.expires <= now || JSON.parse(row.binding).clientId !== serverId) {
         expire(row.id)

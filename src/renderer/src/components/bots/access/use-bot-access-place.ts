@@ -1,4 +1,5 @@
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { getPairedWebClientEnvironmentId } from '@/app-shell/platform/paired-web-client-host'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { useAppStoreWithHostStatuses } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
@@ -19,12 +20,12 @@ function serverName(
   statuses: RuntimeStatuses,
   hostId: ExecutionHostId
 ): string | null {
-  const web = isPairedWebClientWindow()
   if (hostId === LOCAL_EXECUTION_HOST_ID) {
-    if (!web || state.runtimeEnvironments?.length !== 1) {
+    const environmentId = getPairedWebClientEnvironmentId(state)
+    if (!environmentId) {
       return null
     }
-    hostId = toRuntimeExecutionHostId(state.runtimeEnvironments[0].id)
+    hostId = toRuntimeExecutionHostId(environmentId)
   }
   return botHostMachineName(hostId, state, statuses)
 }

@@ -59,21 +59,29 @@ export async function watchRelayFiles(
   const controller = new AbortController()
   let timer: NodeJS.Timeout | undefined
   let stream: RemoteRuntimeSharedSubscription | undefined
+  let attempt = 0
   let failures = 0
   let resync = false
+  function closeStream() {
+    const activeStream = stream
+    stream = undefined
+    activeStream?.close()
+  }
   function stop() {
     if (!watches.delete(id)) {
       return
     }
+    attempt++
     rememberEnd(id, watch)
     clearTimeout(timer)
     socket.ws.off('close', stop)
     controller.abort()
-    stream?.close()
+    closeStream()
   }
   const watch: Watch = { socket: socket.ws, target, stop }
-  function current() {
+  function current(token?: number) {
     if (
+      (token !== undefined && token !== attempt) ||
       controller.signal.aborted ||
       socket.ws.readyState !== 1 ||
       verifiedMygoDeviceId() !== device
@@ -86,7 +94,11 @@ export async function watchRelayFiles(
       return false
     }
   }
-  function retry() {
+  function retry(token?: number) {
+    if (token !== undefined && token !== attempt) {
+      return
+    }
+    closeStream()
     if (!current() || failures >= 12) {
       if (!controller.signal.aborted) {
         respond({
@@ -103,7 +115,7 @@ export async function watchRelayFiles(
       timer = setTimeout(
         () => {
           timer = undefined
-          void start().catch(retry)
+          void start().catch(() => retry())
         },
         Math.min(500 * 2 ** failures++, 5000)
       )
@@ -111,23 +123,23 @@ export async function watchRelayFiles(
     }
   }
   async function start() {
-    if (!current()) {
+    const token = ++attempt
+    closeStream()
+    if (!current(token)) {
       stop()
       return
     }
     const link = await openRuntimeRelay(device, target)
-    if (!current()) {
-      stop()
+    if (!current(token)) {
       return
     }
-    stream = await link.subscribe<Event>(
+    const nextStream = await link.subscribe<Event>(
       'files.watch',
       params,
       15000,
       {
         onResponse(response) {
-          if (!current()) {
-            stop()
+          if (!current(token)) {
             return
           }
           if (!response.ok) {
@@ -159,15 +171,17 @@ export async function watchRelayFiles(
             }
           }
         },
-        onClose: retry,
-        onError: retry
+        onClose: () => retry(token),
+        onError: () => retry(token)
       },
       controller.signal,
       { binaryChannel: true, channelCapabilities: socket.clientCapabilities }
     )
-    if (controller.signal.aborted) {
-      stream.close()
+    if (!current(token)) {
+      nextStream.close()
+      return
     }
+    stream = nextStream
   }
   watches.set(id, watch)
   socket.ws.once('close', stop)

@@ -10,6 +10,7 @@ import {
 } from '@/components/sidebar/worktree-list/controls/sidebar-host-options'
 import { useSidebarHostScopeOptions } from '@/components/sidebar/worktree-list/controls/use-sidebar-host-scope-options'
 import { appStoreActions } from '@/store/actions'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 
 /** Persisted Agents scope is separate from workspace navigation filters; the parent owns the Filters label/separator. */
 export function ActivityScopeFilterMenuItems(): React.JSX.Element {
@@ -31,10 +32,17 @@ export function ActivityScopeFilterMenuItems(): React.JSX.Element {
       'runtimeEnvironments',
       'agentsHideWorkspacesFromOtherDevices'
     ],
-    (s) =>
-      !s.runtimeEnvironmentCatalogHydrated ||
-      s.runtimeEnvironments.length > 0 ||
-      s.agentsHideWorkspacesFromOtherDevices
+    (s) => {
+      const mygoLocalId = getMygoLocalEnvironmentId(s.runtimeEnvironments)
+      const remoteCount = mygoLocalId
+        ? s.runtimeEnvironments.filter((env) => env.id !== mygoLocalId).length
+        : s.runtimeEnvironments.length
+      return (
+        !s.runtimeEnvironmentCatalogHydrated ||
+        remoteCount > 0 ||
+        s.agentsHideWorkspacesFromOtherDevices
+      )
+    }
   )
   const { hostOptions } = useSidebarHostScopeOptions()
   const showHostScopeControls = shouldShowHostScopeControls(hostOptions)

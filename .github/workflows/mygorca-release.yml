@@ -86,6 +86,10 @@ jobs:
             raw="${INPUT_VERSION#v}"
             tag="v${raw}"
             prerelease="${INPUT_PRERELEASE:-false}"
+            if [[ "$raw" == *-* ]]; then
+              prerelease=true
+              raw="${raw%%-*}"
+            fi
             draft="${INPUT_DRAFT:-false}"
             publish_docker="${INPUT_PUBLISH_DOCKER:-true}"
             macos_runner="${INPUT_MACOS_RUNNER:-macos-15}"
@@ -143,7 +147,7 @@ jobs:
       always() &&
       needs.prepare.result == 'success' &&
       needs.prepare.outputs.macos_runner != 'self-hosted' &&
-      needs.macos.result != 'success'
+      needs.macos.result == 'failure'
     runs-on: [self-hosted, macOS, ARM64, mygorca-release]
     timeout-minutes: 90
     steps:

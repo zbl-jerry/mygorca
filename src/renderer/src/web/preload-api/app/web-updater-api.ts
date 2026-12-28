@@ -107,6 +107,7 @@ export function createUpdaterApi(): NonNullable<Partial<PreloadApi>['updater']> 
   }
 
   let userInitiatedCheck = false
+  let eventSequence = 0
   const statusListeners = new Set<(status: UpdateStatus) => void>()
   const clearDismissalListeners = new Set<() => void>()
 
@@ -121,6 +122,7 @@ export function createUpdaterApi(): NonNullable<Partial<PreloadApi>['updater']> 
     if (!detail || typeof detail !== 'object') {
       return
     }
+    eventSequence += 1
     const status = mapMygoUpdateState(detail, userInitiatedCheck)
     if (detail.phase !== 'checking') {
       userInitiatedCheck = false
@@ -139,15 +141,22 @@ export function createUpdaterApi(): NonNullable<Partial<PreloadApi>['updater']> 
         .catch(() => ({ state: 'idle' })),
     check: async () => {
       userInitiatedCheck = true
+      const seqBeforeCheck = eventSequence
       for (const listener of clearDismissalListeners) {
         listener()
       }
       try {
         const next = await invokeMygo<MygoDesktopUpdateState>('update.check')
+        if (eventSequence !== seqBeforeCheck) {
+          return
+        }
         const status = mapMygoUpdateState(next, true)
         userInitiatedCheck = false
         emitStatus(status)
       } catch (error) {
+        if (eventSequence !== seqBeforeCheck) {
+          return
+        }
         userInitiatedCheck = false
         emitStatus({
           state: 'error',

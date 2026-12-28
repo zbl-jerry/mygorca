@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import { useShallow } from '@/store/shallow'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
+import { getPairedWebClientEnvironmentId } from '@/app-shell/platform/paired-web-client-host'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
@@ -51,11 +52,10 @@ export function selectBotComputerLabel(state: AppState, hostId: ExecutionHostId)
   if (hostId !== LOCAL_EXECUTION_HOST_ID) {
     return selectExecutionHostDisplayLabel(state, hostId)
   }
-  if (!isPairedWebClientWindow()) {
-    return null
-  }
-  const server = state.runtimeEnvironments?.length === 1 ? state.runtimeEnvironments[0] : null
-  return server ? selectExecutionHostDisplayLabel(state, toRuntimeExecutionHostId(server.id)) : null
+  const environmentId = getPairedWebClientEnvironmentId(state)
+  return environmentId
+    ? selectExecutionHostDisplayLabel(state, toRuntimeExecutionHostId(environmentId))
+    : null
 }
 
 /** {@link selectBotComputerLabel} for `hostId`. */

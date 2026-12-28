@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -26,10 +27,14 @@ type updateTransport struct {
 
 func githubReleasePrefix(feed string) string {
 	u, err := url.Parse(feed)
-	if err != nil || u.Scheme != "https" || u.User != nil || u.Opaque != "" || !strings.EqualFold(u.Host, "github.com") {
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Opaque != "" || u.RawPath != "" || !strings.EqualFold(u.Host, "github.com") {
 		return ""
 	}
-	parts := strings.Split(strings.TrimPrefix(u.Path, "/"), "/")
+	if strings.Contains(u.Path, "..") {
+		return ""
+	}
+	cleaned := path.Clean(u.Path)
+	parts := strings.Split(strings.TrimPrefix(cleaned, "/"), "/")
 	if len(parts) < 3 || parts[0] == "" || parts[1] == "" || parts[2] != "releases" {
 		return ""
 	}
@@ -49,7 +54,11 @@ func (t updateTransport) allowedURL(u *url.URL) bool {
 		return false
 	}
 	if t.githubReleaseBase != "" {
-		if strings.HasPrefix("https://"+strings.ToLower(u.Host)+u.Path, strings.ToLower(t.githubReleaseBase)) {
+		if u.RawPath != "" || strings.Contains(u.Path, "..") {
+			return false
+		}
+		cleaned := path.Clean(u.Path)
+		if strings.HasPrefix("https://"+strings.ToLower(u.Host)+strings.ToLower(cleaned), strings.ToLower(t.githubReleaseBase)) {
 			return true
 		}
 		return isGithubAssetHost(u.Host)

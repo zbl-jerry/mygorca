@@ -50,7 +50,7 @@ export function structuredAgentLaunchEnv(
   if (process.env.ORCA_SELF_HOSTED === '1') {
     const env = overlayEnvironmentVariables(agentEnv, scopedAccountEnv, platform)
     // Profile launches apply the host proxy immediately before spawn.
-    if (agent !== 'claude' || !sessionId || !hostClaudeProfiles()?.resolve(sessionId)) {
+    if (agent !== 'claude' || !sessionId || !hostClaudeProfiles()?.hasBinding(sessionId)) {
       applyHostProxy(env, settings, [scopedAccountEnv, agentEnv])
     }
     return env

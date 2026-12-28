@@ -58,7 +58,11 @@ export function DesktopUpdateSection() {
       const next = await invokeMygo<DesktopUpdateState>('update.check')
       setState(next)
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Update check failed')
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : t('web.mygo.updateCheckFailed', 'Update check failed')
+      )
     } finally {
       setBusy(null)
     }
@@ -71,7 +75,11 @@ export function DesktopUpdateSection() {
       const next = await invokeMygo<DesktopUpdateState>('update.install')
       setState(next)
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Update installation failed')
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : t('web.mygo.updateInstallFailed', 'Update installation failed')
+      )
     } finally {
       setBusy(null)
     }
@@ -84,7 +92,11 @@ export function DesktopUpdateSection() {
       const next = await invokeMygo<DesktopUpdateState>('update.retryRecovery')
       setState(next)
     } catch (error) {
-      setActionError(error instanceof Error ? error.message : 'Recovery verification failed')
+      setActionError(
+        error instanceof Error
+          ? error.message
+          : t('web.mygo.recoveryVerifyFailed', 'Recovery verification failed')
+      )
     } finally {
       setBusy(null)
     }
@@ -137,7 +149,10 @@ export function DesktopUpdateSection() {
         label={t('web.mygo.currentVersion', 'Current version')}
         description={
           state.upstreamTag
-            ? `v${state.currentVersion} · Upstream ${state.upstreamTag}`
+            ? t('web.mygo.currentVersionUpstream', 'v{{version}} · Upstream {{tag}}', {
+                version: state.currentVersion,
+                tag: state.upstreamTag
+              })
             : `v${state.currentVersion}`
         }
         note={

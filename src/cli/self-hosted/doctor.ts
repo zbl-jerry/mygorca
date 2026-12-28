@@ -14,7 +14,7 @@ type DoctorCheck = {
 }
 
 function isOfficialOrcaHost(hostname: string): boolean {
-  const host = hostname.toLowerCase()
+  const host = hostname.toLowerCase().replace(/\.+$/, '')
   return (
     host === 'orca.dev' ||
     host.endsWith('.orca.dev') ||
@@ -96,30 +96,36 @@ export async function runDoctorCommand(argv: string[]): Promise<void> {
     })
   }
 
-  const cloudUrl = process.env.ORCA_CLOUD_API_URL || process.env.ORCA_RELAY_URL || ''
-  if (cloudUrl) {
+  for (const [envName, rawUrl] of [
+    ['ORCA_CLOUD_API_URL', process.env.ORCA_CLOUD_API_URL],
+    ['ORCA_RELAY_URL', process.env.ORCA_RELAY_URL]
+  ] as const) {
+    if (!rawUrl) {
+      continue
+    }
+    const id = envName === 'ORCA_CLOUD_API_URL' ? 'cloud-origin' : 'relay-origin'
     try {
-      const parsed = new URL(cloudUrl)
+      const parsed = new URL(rawUrl)
       if (parsed.protocol !== 'https:' || isOfficialOrcaHost(parsed.hostname)) {
         checks.push({
-          id: 'cloud-origin',
+          id,
           status: 'fail',
-          summary: 'Configured cloud/relay URL violates self-hosted HTTPS boundary',
+          summary: `${envName} violates self-hosted HTTPS boundary`,
           detail: parsed.origin
         })
       } else {
         checks.push({
-          id: 'cloud-origin',
+          id,
           status: 'pass',
-          summary: `Self-hosted relay origin configured (${parsed.origin})`
+          summary: `${envName} configured (${parsed.origin})`
         })
       }
     } catch {
       checks.push({
-        id: 'cloud-origin',
+        id,
         status: 'fail',
-        summary: 'Invalid ORCA_CLOUD_API_URL / ORCA_RELAY_URL',
-        detail: cloudUrl
+        summary: `Invalid ${envName}`,
+        detail: rawUrl
       })
     }
   }

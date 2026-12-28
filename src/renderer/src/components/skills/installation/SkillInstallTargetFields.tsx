@@ -14,6 +14,7 @@ import { SkillInstallWorkspaceCombobox } from './SkillInstallWorkspaceCombobox'
 import type { SkillInstallWorkspaceChoice } from './skill-install-workspace-choices'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { HostCombobox, type HostComboboxOption } from '../../host-picker/HostCombobox'
 
 export function SkillInstallTargetFields(props: {
@@ -173,7 +174,11 @@ export function SkillInstallTargetFields(props: {
 
 function skillInstallMachineOptions(
   props: {
-    runtimeEnvironments: readonly { id: string; name: string }[]
+    runtimeEnvironments: readonly {
+      id: string
+      name: string
+      endpoints?: readonly { endpoint: string }[]
+    }[]
     runtimeStatus: ReadonlyMap<string, { status: { capabilities?: string[] } | null }>
     requiredCapability?: string
   },
@@ -183,20 +188,23 @@ function skillInstallMachineOptions(
     id: 'local',
     label: t('auto.components.skills.SkillInstallTargetFields.8562dd1e6e', 'This computer')
   }
-  const environments = props.runtimeEnvironments.map((environment): HostComboboxOption => {
-    const status = props.runtimeStatus.get(environment.id)?.status
-    const unsupported =
-      status !== null &&
-      status !== undefined &&
-      status.capabilities?.includes(props.requiredCapability ?? SKILL_INSTALL_CAPABILITY) !== true
-    return {
-      id: environment.id,
-      label: environment.name,
-      disabled: unsupported,
-      detail: unsupported
-        ? t('auto.components.skills.SkillInstallTargetFields.0785d0a503', '— update required')
-        : undefined
-    }
-  })
+  const mygoLocalId = getMygoLocalEnvironmentId(props.runtimeEnvironments)
+  const environments = props.runtimeEnvironments
+    .filter((environment) => environment.id !== mygoLocalId)
+    .map((environment): HostComboboxOption => {
+      const status = props.runtimeStatus.get(environment.id)?.status
+      const unsupported =
+        status !== null &&
+        status !== undefined &&
+        status.capabilities?.includes(props.requiredCapability ?? SKILL_INSTALL_CAPABILITY) !== true
+      return {
+        id: environment.id,
+        label: environment.name,
+        disabled: unsupported,
+        detail: unsupported
+          ? t('auto.components.skills.SkillInstallTargetFields.0785d0a503', '— update required')
+          : undefined
+      }
+    })
   return [local, ...environments]
 }

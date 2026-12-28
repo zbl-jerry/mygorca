@@ -3,6 +3,7 @@ import { BoundedMap } from '../../../shared/collections/bounded-map'
 import { runCoalescedProbe, type CoalescedProbes } from '../../git/remotes/coalesced-probe'
 import { extractExecError } from '../../git/command-runner/process-capture/exec-error'
 import { NEGATIVE_ENTRY_TTL_MS } from '../../git/remotes/remote-ref-probe-cache'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { glabExecFileAsync } from '../../git/command-runner/hosted-cli/glab-exec-file'
 import { DEFAULT_GITLAB_HOSTS, normalizeGitLabHost } from './project-ref-parser'
 import { parseGlabAuthStatusHostHeader, parseGlabHostSubfolders } from './glab-auth-status-parsing'
@@ -221,6 +222,9 @@ async function probeGlabKnownHosts(
   connectionId?: string | null,
   localGitOptions: LocalGitExecOptions = {}
 ): Promise<readonly string[]> {
+  if (isSelfHostedBuild()) {
+    return [...DEFAULT_GITLAB_HOSTS]
+  }
   try {
     // Isolate native, WSL and connection probe state; bound each auth subprocess.
     const { stdout, stderr } = await glabExecFileAsync(['auth', 'status'], {

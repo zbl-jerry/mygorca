@@ -7,6 +7,7 @@ import { botSharePrincipalOf, toAuthenticatedDevice } from '../server/pairing/de
 import type { E2EEAuthenticatedDevice } from '../server/mobile-e2ee-authenticated-device'
 import type { DeviceKeyResolution } from './e2ee/mobile-e2ee-auth-validation'
 import type { LaneCarrier, MobileSocketTransportMetadata } from './mobile-socket-transport'
+import { isBoundRuntimeRelayDevice } from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
 
 export type SocketDeviceStores = {
   registry: DeviceRegistry
@@ -73,6 +74,13 @@ export function resolveSocketDeviceKey(
     return lookup
   }
   // Enforce token auth's Relay binding; forks inherit it. Never answer unknown for an existing device or the client deletes its key.
+  if (
+    lookup.device.scope === 'runtime' &&
+    lookup.device.pairingReach === 'relay' &&
+    (metadata.transport !== 'relay' || !isBoundRuntimeRelayDevice(lookup.device))
+  ) {
+    return { kind: 'refused' }
+  }
   if (
     metadata.transport === 'relay' &&
     metadata.relayDeviceId !== lookup.device.deviceId &&

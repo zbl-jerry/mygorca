@@ -3,16 +3,23 @@ import {
   toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { isPairedWebClientWindow } from '../chrome/desktop-window-chrome'
 
-type HostRouteState = { runtimeEnvironments?: readonly { id: string }[] }
+type HostRouteState = {
+  runtimeEnvironments?: readonly { id: string; endpoints?: readonly { endpoint: string }[] }[]
+}
 
-/** Browser clients own no PTYs/files/browser runtime; their sole paired server serves even routes called local. */
+/** Browser clients own no PTYs/files/browser runtime; their serving server serves even routes called local. */
 export function getPairedWebClientEnvironmentId(state: HostRouteState): string | null {
   if (!isPairedWebClientWindow()) {
     return null
   }
   const environments = state.runtimeEnvironments ?? []
+  const mygoLocalId = getMygoLocalEnvironmentId(environments)
+  if (mygoLocalId) {
+    return mygoLocalId
+  }
   return environments.length === 1 ? environments[0].id.trim() || null : null
 }
 

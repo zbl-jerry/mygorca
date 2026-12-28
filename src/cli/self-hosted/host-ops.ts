@@ -122,7 +122,10 @@ async function runHostUpgrade(argv: string[]): Promise<void> {
   verifyHostArchiveSignature(metadata, sigRaw, pin)
   await verifyArchiveBundleContents(archiveData, bundleName, target, build)
 
-  const stageParent = mkdtempSync(join(tmpdir(), 'mygorca-host-upgrade-'))
+  const stageParent = dryRun
+    ? mkdtempSync(join(tmpdir(), 'mygorca-host-upgrade-'))
+    : (mkdirSync(dirname(installDir), { recursive: true }),
+      mkdtempSync(join(dirname(installDir), '.mygorca-host-upgrade-')))
   try {
     const archiveTmp = join(stageParent, expectedArchiveName)
     writeFileSync(archiveTmp, archiveData, { mode: 0o600 })
@@ -160,22 +163,29 @@ async function runHostUpgrade(argv: string[]): Promise<void> {
     renameSync(extractedDir, stagedTarget)
 
     const hadExisting = existsSync(installDir)
+    let movedExisting = false
+    let swappedIn = false
     try {
       if (hadExisting) {
         renameSync(installDir, previousDir)
+        movedExisting = true
       }
       renameSync(stagedTarget, installDir)
+      swappedIn = true
       execFileSync(join(installDir, 'orcad'), ['--version'], {
         encoding: 'utf8',
         timeout: 15000,
         env: { ...process.env, ORCA_SELF_HOSTED: '1', ORCA_BACKGROUND_LAUNCH: '1' }
       })
     } catch (error) {
-      if (existsSync(installDir)) {
+      if (swappedIn && existsSync(installDir)) {
         rmSync(installDir, { recursive: true, force: true })
       }
-      if (hadExisting && existsSync(previousDir)) {
+      if (movedExisting && existsSync(previousDir)) {
         renameSync(previousDir, installDir)
+      }
+      if (existsSync(stagedTarget)) {
+        rmSync(stagedTarget, { recursive: true, force: true })
       }
       throw new Error(
         `Upgrade smoke test failed and previous host was restored: ${

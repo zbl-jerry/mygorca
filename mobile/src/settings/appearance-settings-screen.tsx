@@ -1,4 +1,5 @@
 import { useRouter } from 'expo-router'
+import { selfHosted } from '../distribution'
 import { ListRow } from '../components/list/ListGroup'
 import { MobileSwitch } from '../components/controls/MobileSwitch'
 import {
@@ -71,23 +72,25 @@ export default function AppearanceSettingsScreen() {
         ))}
       </SettingsSection>
 
-      <SettingsSection
-        radioGroup
-        title={t('settings.appearance.usage.heading', 'Usage percentages')}
-        footer={t(
-          'settings.appearance.usage.description',
-          'Usage bars on Home and Accounts show how much of each limit is used or left. Saved on this phone.'
-        )}
-      >
-        {usageDisplayOptions(t).map(({ value, label }) => (
-          <ListRow
-            key={value}
-            title={label}
-            selected={usageDisplay === value}
-            onPress={() => setUsagePercentageDisplay(value)}
-          />
-        ))}
-      </SettingsSection>
+      {!selfHosted ? (
+        <SettingsSection
+          radioGroup
+          title={t('settings.appearance.usage.heading', 'Usage percentages')}
+          footer={t(
+            'settings.appearance.usage.description',
+            'Usage bars on Home and Accounts show how much of each limit is used or left. Saved on this phone.'
+          )}
+        >
+          {usageDisplayOptions(t).map(({ value, label }) => (
+            <ListRow
+              key={value}
+              title={label}
+              selected={usageDisplay === value}
+              onPress={() => setUsagePercentageDisplay(value)}
+            />
+          ))}
+        </SettingsSection>
+      ) : null}
 
       <SettingsSection
         title={t('settings.appearance.files.heading', 'Files')}

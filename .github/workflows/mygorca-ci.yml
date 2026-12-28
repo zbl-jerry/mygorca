@@ -113,14 +113,26 @@ jobs:
             src/renderer/src/i18n/self-hosted-brand.test.ts \
             src/renderer/src/web/runtime/client/web-runtime-connection-frame-router.test.ts \
             src/renderer/src/web/runtime/security/web-runtime-credential-source.test.ts \
+            src/main/runtime/rpc/methods/client-state/host-setting-writers.test.ts \
+            src/main/persistence/bot-workspaces-cleanup-cohort.test.ts \
+            src/main/runtime/rpc/server/relayed-browser-settings.test.ts \
+            src/main/github/accounts/auth-diagnose.test.ts \
+            src/main/rate-limits/providers/claude/claude-oauth-credentials.test.ts \
             --maxWorkers=2
-      - name: Run network proxy routing unit tests
+      - name: Verify localization catalogs and startup Zod ratchet
+        run: |
+          node config/scripts/localization/catalog-validation/verify-localization-catalogs.mjs
+          node config/scripts/static-analysis/ratchets/main-startup/check-zod-prefer-lazy-ratchet.mjs
+      - name: Run network proxy and dual-mode credential isolation unit tests
         run: |
           pnpm test \
             src/main/network/configured-proxy-child-env.test.ts \
             src/main/network/node-env-proxy-fetch.test.ts \
             src/main/network/system-proxy-child-env.test.ts \
             src/main/network/websocket-proxy-route.test.ts \
+            src/main/antigravity/antigravity-session-store.test.ts \
+            src/main/orcad/credentials/orcad-plaintext-credential-migration.test.ts \
+            src/main/persistence/loading-store/profile-loading/legacy-opencode-go-api-key-migration.test.ts \
             --maxWorkers=2
 
   mygo-desktop:
@@ -187,6 +199,8 @@ jobs:
           cache: pnpm
           cache-dependency-path: mobile/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
+      - name: Typecheck mobile
+        run: pnpm run typecheck
       - name: Run Mygorca mobile unit tests
         run: |
           pnpm test \

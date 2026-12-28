@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { guardedSafeStorage as safeStorage } from '../../host/safe-storage-availability'
 import {
   assessSecretProtection,
@@ -72,6 +73,9 @@ export class PluginSecretsStore {
   }
 
   get(key: string): PluginSecretsResult<string | null> {
+    if (isSelfHostedBuild()) {
+      return { ok: false, error: 'Plugin secret storage is disabled in self-hosted mode' }
+    }
     const file = this.read()
     if (!file) {
       return { ok: false, error: UNREADABLE_VAULT_ERROR }
@@ -91,6 +95,9 @@ export class PluginSecretsStore {
   }
 
   set(key: string, value: string): PluginSecretsResult<true> {
+    if (isSelfHostedBuild()) {
+      return { ok: false, error: 'Plugin secret storage is disabled in self-hosted mode' }
+    }
     if (!safeStorage.isEncryptionAvailable()) {
       return { ok: false, error: 'OS-backed encryption is unavailable; secret not stored' }
     }

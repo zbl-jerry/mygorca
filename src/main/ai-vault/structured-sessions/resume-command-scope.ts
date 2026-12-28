@@ -75,7 +75,7 @@ export async function assertLegacyAiVaultResumeCommandAllowed(
         (owner) =>
           owner.provider === 'claude' &&
           (!target || owner.providerSessionId.toLowerCase() === target.toLowerCase()) &&
-          profiles.resolve(owner.sessionId)
+          profiles.hasBinding(owner.sessionId)
       )
     ) {
       throw new Error('Open this managed Claude conversation in a chat to keep its profile.')

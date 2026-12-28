@@ -11,7 +11,7 @@ import {
 } from '../../../../shared/work-items/task-providers'
 import type { TaskSourceContext } from '../../../../shared/work-items/task-source-context'
 import type { RuntimeProviderPreflightStatus } from '@/components/task-page/source-selection/task-source-provider-availability'
-import { buildExecutionHostRegistry } from '../../../../shared/execution-host/execution-host-registry'
+import { buildMachineHostRegistry } from '@/runtime/hosts/machine-host-registry'
 import { getHostDisplayLabelOverrides } from '../../../../shared/execution-host/host-setting-overrides'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import { TASK_SOURCE_CONTEXT_RUNTIME_CAPABILITY } from '../../../../shared/work-items/task-source-runtime-capabilities'
@@ -69,7 +69,7 @@ export function useTaskPageRuntimeHosts(model: TaskPageRepoSelectionModel) {
   const hostRegistryById = useMemo(
     () =>
       new Map(
-        buildExecutionHostRegistry({
+        buildMachineHostRegistry({
           repos,
           settings,
           sshTargetLabels,

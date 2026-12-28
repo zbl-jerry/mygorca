@@ -34,30 +34,41 @@ export function createWebNotebookApi(): FilesystemApi['notebook'] {
     onKernelFrame: (callback) => {
       let disposed = false
       let unsubscribe: (() => void) | null = null
+      const controller = new AbortController()
       const env = requireActiveEnvironmentOrNull()
       if (!env) {
         return () => {}
       }
-      const client = getClientForEnvironment(env)
+      let client: ReturnType<typeof getClientForEnvironment>
+      try {
+        client = getClientForEnvironment(env)
+      } catch {
+        return () => {}
+      }
       void client
-        .subscribe('notebook.subscribeFrames', null, {
-          onResponse: (response) => {
-            if (
-              !disposed &&
-              response.ok &&
-              response.result &&
-              typeof response.result === 'object' &&
-              'kind' in response.result &&
-              response.result.kind === 'frame' &&
-              'event' in response.result &&
-              response.result.event &&
-              typeof response.result.event === 'object'
-            ) {
-              // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: server emits KernelFrameEvent under { kind: 'frame', event }.
-              callback(response.result.event as KernelFrameEvent)
+        .subscribe(
+          'notebook.subscribeFrames',
+          null,
+          {
+            onResponse: (response) => {
+              if (
+                !disposed &&
+                response.ok &&
+                response.result &&
+                typeof response.result === 'object' &&
+                'kind' in response.result &&
+                response.result.kind === 'frame' &&
+                'event' in response.result &&
+                response.result.event &&
+                typeof response.result.event === 'object'
+              ) {
+                // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: server emits KernelFrameEvent under { kind: 'frame', event }.
+                callback(response.result.event as KernelFrameEvent)
+              }
             }
-          }
-        })
+          },
+          { signal: controller.signal }
+        )
         .then((sub) => {
           if (disposed) {
             sub.unsubscribe()
@@ -68,6 +79,7 @@ export function createWebNotebookApi(): FilesystemApi['notebook'] {
         .catch(() => {})
       return () => {
         disposed = true
+        controller.abort()
         unsubscribe?.()
       }
     }

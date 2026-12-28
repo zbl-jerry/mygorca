@@ -40,7 +40,8 @@ export async function refreshWebRelays(
     if (!id.startsWith('mygorca-')) {
       throw new Error('Invalid Relay host')
     }
-    if (!relays.has(id)) {
+    const existing = relays.get(id)
+    if (!existing) {
       relays.set(id, {
         environment: {
           ...local,
@@ -52,9 +53,13 @@ export async function refreshWebRelays(
           endpoints: []
         }
       })
+    } else if (existing.environment.name !== name) {
+      existing.environment = { ...existing.environment, name }
     }
     if (suspended) {
       disconnectRelay(id)
+    } else {
+      manuallyDisconnectedEnvironmentIds.delete(id)
     }
     return relays.get(id)!.environment
   })

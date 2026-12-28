@@ -10,6 +10,8 @@ import {
 } from './terminal-error-display'
 import { useEffect, useState } from 'react'
 import { AlertTriangle, X } from 'lucide-react'
+import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
+import { selfHosted } from '@/lib/self-hosted'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import { CopyTextButton } from '@/components/clipboard/CopyTextButton'
@@ -206,7 +208,11 @@ export function TerminalErrorToast({
               'If this persists, please'
             )}{' '}
             <a
-              href="https://github.com/stablyai/orca/issues"
+              href={
+                selfHosted
+                  ? `${MYGORCA_GITHUB_URL}/issues`
+                  : 'https://github.com/stablyai/orca/issues'
+              }
               className="underline underline-offset-2"
             >
               {t('auto.components.terminal.pane.TerminalErrorToast.a7e2fd2699', 'file an issue')}

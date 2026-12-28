@@ -56,7 +56,7 @@ export type OrcadShutdownTrigger = (
 ) => boolean
 
 let installedShutdown: OrcadShutdownTrigger | null = null
-
+export const hasMygoUpdateShutdown = () => installedShutdown !== null
 export const requestMygoUpdateShutdown = () => installedShutdown?.('Mygorca update') === true
 
 /** Deduplicate launcher/child signals into one bounded stop; onFailed retracts clean-stop records. */
@@ -317,11 +317,7 @@ export async function flushOrcadProfileStoreForShutdown(
   store: { flushFinalOrThrowAsync(): Promise<void>; freezeWritesAsync(): Promise<void> },
   paneGrids?: { flushPaneGrids(): Promise<void> | null } | null
 ): Promise<void> {
-  // A pane's grid still inside its write burst joins the final save.
-  const flushing = paneGrids?.flushPaneGrids()
-  if (flushing) {
-    await flushing
-  }
+  await paneGrids?.flushPaneGrids()
   try {
     await store.flushFinalOrThrowAsync()
   } finally {

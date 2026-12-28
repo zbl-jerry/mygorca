@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import { selfHosted } from '@/lib/self-hosted'
 import type { Translate } from '@/i18n/use-translate'
 import type {
   SettingsNavIcon,
@@ -88,7 +89,7 @@ const SETTINGS_ALIASES: Record<string, string[]> = {
   mobile: ['phone'],
   voice: ['dictation'],
   'computer-use': ['computer use'],
-  stats: ['usage'],
+  stats: selfHosted ? [] : ['usage'],
   privacy: ['telemetry']
 }
 

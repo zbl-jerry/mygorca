@@ -121,7 +121,7 @@ export function verifyPackages(dir, work, candidate, pins, checkFeed) {
   assert.equal(report.notarized, false)
   assert.equal(normalize(report.certificateSha256), pins.macSha256)
   assert.equal(android.package, 'com.mygorca.app')
-  assert.match(android.versionName, /^\d+\.\d+\.\d+$/)
+  assert.match(android.versionName, /^\d+(?:\.\d+){2,3}$/)
   assert(Number.isSafeInteger(android.versionCode) && android.versionCode > 0)
   process.env.MYGORCA_ANDROID_APK = checkFile(
     dir,

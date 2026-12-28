@@ -125,6 +125,10 @@ export class WebRuntimeConnectionAuth {
     return withoutTokenOnKeyedSocket(this.plan, message)
   }
 
+  recordFailureReason(reason: WebRuntimeAuthFailureReason): void {
+    this.failureReason = reason
+  }
+
   failureError(): WebRuntimeClientError {
     return createWebRuntimeUnauthorizedError(this.failureReason)
   }

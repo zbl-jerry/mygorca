@@ -1,7 +1,7 @@
 // A host with no servers anywhere: Add a server, or, on another host, copy this computer's list.
 // Copying adds each URL and command again on that host; saved values and sign-ins stay behind.
 import React, { useEffect, useState } from 'react'
-import { RefreshCw } from 'lucide-react'
+import { Loader2, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
@@ -10,11 +10,37 @@ import { readMcpServerList } from '@/runtime/mcp-servers/mcp-servers-client'
 
 const LOCAL: RuntimeClientTarget = { kind: 'local' }
 
+export type McpCopyProgress = { done: number; total: number; fromHost: string }
+
+export function McpCopyProgressBanner({
+  progress
+}: {
+  progress: McpCopyProgress
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <div
+      className="flex items-center gap-2 rounded-xl border border-border bg-card/50 px-4 py-3 text-sm text-muted-foreground"
+      role="status"
+    >
+      <Loader2 className="size-4 shrink-0 animate-spin" />
+      <span>
+        {t(
+          'settings.mcpServers.empty.copyProgress',
+          'Copying servers from {{host}} ({{done}} of {{total}})… Saved keys and sign-ins aren’t copied.',
+          { host: progress.fromHost, done: progress.done, total: progress.total }
+        )}
+      </span>
+    </div>
+  )
+}
+
 export function McpEmptyHost({
   target,
   hostName,
   copying,
   refreshing,
+  readOnly = false,
   onAdd,
   onRefresh,
   onCopyFromLocal
@@ -23,6 +49,7 @@ export function McpEmptyHost({
   hostName: string
   copying: boolean
   refreshing: boolean
+  readOnly?: boolean
   onAdd: () => void
   onRefresh: () => void
   onCopyFromLocal: (localIds: readonly string[], localName: string) => void
@@ -51,7 +78,7 @@ export function McpEmptyHost({
     }
   }, [remote])
 
-  const canCopy = remote && localIds.length > 0
+  const canCopy = !readOnly && remote && localIds.length > 0
 
   return (
     <div className="space-y-2 rounded-xl border border-dashed border-border px-4 py-3">
@@ -69,9 +96,11 @@ export function McpEmptyHost({
           >
             <RefreshCw className={refreshing ? 'size-3.5 animate-spin' : 'size-3.5'} />
           </Button>
-          <Button variant="outline" size="sm" disabled={copying} onClick={onAdd}>
-            {t('settings.mcpServers.addServer', 'Add a server')}
-          </Button>
+          {readOnly ? null : (
+            <Button variant="outline" size="sm" disabled={copying} onClick={onAdd}>
+              {t('settings.mcpServers.addServer', 'Add a server')}
+            </Button>
+          )}
           {canCopy ? (
             <Button
               size="sm"

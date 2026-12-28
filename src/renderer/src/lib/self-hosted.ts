@@ -3,6 +3,7 @@ export const selfHosted = isSelfHostedBuild()
 
 const omittedSettings = new Set([
   'accounts',
+  'orca-account',
   'computer-use',
   'browser',
   'voice',

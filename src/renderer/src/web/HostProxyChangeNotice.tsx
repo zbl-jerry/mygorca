@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
+import { translate } from '@/i18n/i18n'
 import { invokeMygo } from './preload-api/mygo'
 import { useActiveWorktreeId } from '@/store/workspaces/selection/use-selected-worktree'
 import { getActiveWorktreeRuntimeEnvironmentId } from '@/components/terminal/workbench/terminal-workspace-model'
@@ -33,24 +34,35 @@ export default function HostProxyChangeNotice() {
         if (!active) {
           return
         }
-        toast('Local proxy settings changed. Existing sessions keep their previous environment.', {
-          id: 'local-proxy-changed',
-          action: {
-            label: 'New terminal',
-            onClick: async () => {
-              const worktreeId = current.current
-              const local = await window.api.runtimeEnvironments.resolve({ selector: 'active' })
-              if (!worktreeId || getActiveWorktreeRuntimeEnvironmentId(worktreeId) !== local.id) {
-                toast('Select a workspace on this Mac to open a new terminal.')
-                return
+        toast(
+          translate(
+            'web.mygo.proxy.changedToast',
+            'Local proxy settings changed. Existing sessions keep their previous environment.'
+          ),
+          {
+            id: 'local-proxy-changed',
+            action: {
+              label: translate('web.mygo.proxy.newTerminal', 'New terminal'),
+              onClick: async () => {
+                const worktreeId = current.current
+                const local = await window.api.runtimeEnvironments.resolve({ selector: 'active' })
+                if (!worktreeId || getActiveWorktreeRuntimeEnvironmentId(worktreeId) !== local.id) {
+                  toast(
+                    translate(
+                      'web.mygo.proxy.selectLocalWorkspace',
+                      'Select a workspace on this Mac to open a new terminal.'
+                    )
+                  )
+                  return
+                }
+                await createWebRuntimeSessionTerminalOnHost(
+                  { worktreeId, environmentId: local.id, activate: true },
+                  { userAct: true }
+                )
               }
-              await createWebRuntimeSessionTerminalOnHost(
-                { worktreeId, environmentId: local.id, activate: true },
-                { userAct: true }
-              )
             }
           }
-        })
+        )
       } catch {
         // A disconnected bridge is not a route change. Retry on recovery.
       }

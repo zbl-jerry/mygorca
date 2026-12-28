@@ -40,17 +40,36 @@ export function createIndexedDbWebDeviceKeyStore(factory: IDBFactory): WebDevice
   requestPersistentWebStorage()
   let opened: Promise<IDBDatabase> | null = null
   const database = (): Promise<IDBDatabase> => {
-    opened ??= new Promise((resolve, reject) => {
-      const request = factory.open(DB_NAME, 1)
-      request.onupgradeneeded = () => {
-        request.result.createObjectStore(STORE_NAME, { keyPath: 'id' })
-      }
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => {
-        opened = null
-        reject(request.error ?? new Error('IndexedDB open failed'))
-      }
-    })
+    if (!opened) {
+      const pending = new Promise<IDBDatabase>((resolve, reject) => {
+        const request = factory.open(DB_NAME, 1)
+        request.onupgradeneeded = () => {
+          request.result.createObjectStore(STORE_NAME, { keyPath: 'id' })
+        }
+        request.onsuccess = () => {
+          const db = request.result
+          db.onclose = () => {
+            if (opened === pending) {
+              opened = null
+            }
+          }
+          db.onversionchange = () => {
+            db.close()
+            if (opened === pending) {
+              opened = null
+            }
+          }
+          resolve(db)
+        }
+        request.onerror = () => {
+          if (opened === pending) {
+            opened = null
+          }
+          reject(request.error ?? new Error('IndexedDB open failed'))
+        }
+      })
+      opened = pending
+    }
     return opened
   }
   const run = async <T>(

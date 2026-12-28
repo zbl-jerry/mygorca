@@ -17,6 +17,7 @@ import { getTerminalWindowsAdministratorSearchEntry } from './terminal-windows-s
 import { MANAGE_SESSIONS_SECTION_ID } from '../session-management/open-terminal-manage-sessions'
 import { useTranslate } from '@/i18n/use-translate'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { selfHosted } from '@/lib/self-hosted'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { appStoreActions } from '@/store/actions'
 
@@ -199,7 +200,7 @@ export function TerminalWindowsAdministratorSection(): React.JSX.Element {
                 >
                   {t('settings.terminal.windows.manualAdministratorSteps', 'Manual steps')}
                 </Button>
-              ) : (
+              ) : selfHosted ? null : (
                 <Button
                   variant="link-muted"
                   size="inline"

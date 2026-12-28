@@ -235,12 +235,37 @@ func (r *customEditorRegistry) register(id, appPath string) error {
 	if r.editors == nil {
 		r.editors = map[string]string{}
 	}
-	r.editors[id] = appPath
-	data, err := json.MarshalIndent(r.editors, "", "  ")
+	next := make(map[string]string, len(r.editors)+1)
+	for k, v := range r.editors {
+		next[k] = v
+	}
+	next[id] = appPath
+	data, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return err
 	}
-	return writePrivateFile(filepath.Join(r.root, "editors.json"), data)
+	if err := writePrivateFile(filepath.Join(r.root, "editors.json"), data); err != nil {
+		return err
+	}
+	r.editors = next
+	return nil
+}
+
+func withinApplicationsPrefix(target string) bool {
+	if !filepath.IsAbs(target) || !strings.HasSuffix(target, ".app") {
+		return false
+	}
+	home, _ := os.UserHomeDir()
+	allowedPrefixes := []string{"/Applications/"}
+	if home != "" {
+		allowedPrefixes = append(allowedPrefixes, filepath.Join(home, "Applications")+"/")
+	}
+	for _, prefix := range allowedPrefixes {
+		if strings.HasPrefix(target, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func validCustomEditorEntry(id, appPath string) bool {
@@ -251,20 +276,16 @@ func validCustomEditorEntry(id, appPath string) bool {
 		return false
 	}
 	cleaned := filepath.Clean(appPath)
-	if cleaned != appPath {
+	if cleaned != appPath || !withinApplicationsPrefix(cleaned) {
 		return false
 	}
-	home, _ := os.UserHomeDir()
-	allowedPrefixes := []string{"/Applications/"}
-	if home != "" {
-		allowedPrefixes = append(allowedPrefixes, filepath.Join(home, "Applications")+"/")
-	}
-	for _, prefix := range allowedPrefixes {
-		if strings.HasPrefix(cleaned, prefix) {
-			return true
+	if _, err := os.Lstat(cleaned); err == nil {
+		resolved, err := filepath.EvalSymlinks(cleaned)
+		if err != nil || !withinApplicationsPrefix(filepath.Clean(resolved)) {
+			return false
 		}
 	}
-	return false
+	return true
 }
 
 func writePrivateFile(path string, data []byte) error {

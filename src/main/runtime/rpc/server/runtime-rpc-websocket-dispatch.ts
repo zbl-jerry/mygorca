@@ -11,6 +11,7 @@ import { MOBILE_RPC_METHOD_ALLOWLIST } from './runtime-rpc-mobile-method-allowli
 import { MOBILE_RPC_METHOD_ROUTES } from './runtime-rpc-mobile-method-routing'
 import { isUntaggedTrackerCall, withDefaultScopeServer } from './runtime-rpc-mobile-tracker-methods'
 import { parseExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { selfHostedOperationDisabled } from '../../../../shared/self-hosted/feature-policy'
 import {
   relayRuntimeClientCall,
   runtimeClientRelayCapabilities
@@ -35,6 +36,12 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
     const refuse = (code: string, message: string): null => {
       reply(JSON.stringify(this.buildError(request.id, code, message)))
       return null
+    }
+    if (
+      process.env.ORCA_SELF_HOSTED === '1' &&
+      selfHostedOperationDisabled(request.method, request.params)
+    ) {
+      return refuse('forbidden', 'This feature is disabled in Mygorca.')
     }
     const target = parseExecutionHostId(typeof executionHost === 'string' ? executionHost : null)
     if (target?.kind === 'local' || target?.kind === 'ssh') {
@@ -101,21 +108,21 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
     authenticatedDeviceToken?: string | null,
     authenticatedSocket?: AuthenticatedMobileSocket
   ): Promise<void> {
+    const err = (id: string, code: string, msg: string): void => {
+      reply(JSON.stringify(this.buildError(id, code, msg)))
+    }
     let request: RpcRequest
     try {
       request = JSON.parse(rawMessage) as RpcRequest
     } catch {
-      reply(JSON.stringify(this.buildError('unknown', 'bad_request', 'Invalid JSON request')))
-      return
+      return err('unknown', 'bad_request', 'Invalid JSON request')
     }
 
     if (typeof request.id !== 'string' || request.id.length === 0) {
-      reply(JSON.stringify(this.buildError('unknown', 'bad_request', 'Missing request id')))
-      return
+      return err('unknown', 'bad_request', 'Missing request id')
     }
     if (typeof request.method !== 'string' || request.method.length === 0) {
-      reply(JSON.stringify(this.buildError(request.id, 'bad_request', 'Missing RPC method')))
-      return
+      return err(request.id, 'bad_request', 'Missing RPC method')
     }
 
     const requestToken =
@@ -127,12 +134,11 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       ? (authenticatedSocket.device.deviceToken ?? null)
       : authenticatedDeviceToken
     if (requestToken && (authenticatedSocket || boundToken) && requestToken !== boundToken) {
-      reply(JSON.stringify(this.buildError(request.id, 'unauthorized', 'Device token mismatch')))
-      return
+      return err(request.id, 'unauthorized', 'Device token mismatch')
     }
     const share = authenticatedSocket?.device.botShare
     if (authenticatedSocket && share) {
-      await this.dispatchForShare(
+      return this.dispatchForShare(
         request,
         rawMessage,
         reply,
@@ -141,33 +147,28 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
         authenticatedSocket,
         share
       )
-      return
     }
     // E2EE already proves channel identity; request fields cannot substitute credentials.
     const token = boundToken ?? requestToken
     if (!token && !authenticatedSocket) {
-      reply(JSON.stringify(this.buildError(request.id, 'unauthorized', 'Missing device token')))
-      return
+      return err(request.id, 'unauthorized', 'Missing device token')
     }
     // Recheck device/credential revision per request so revocation refuses immediately, before socket close.
     const device = authenticatedSocket
       ? this.deviceRegistry?.resolveAuthenticatedPrincipal(authenticatedSocket.device)
       : this.deviceRegistry?.validateToken(token ?? '')
     if (!device) {
-      reply(JSON.stringify(this.buildError(request.id, 'unauthorized', 'Invalid device token')))
-      return
+      return err(request.id, 'unauthorized', 'Invalid device token')
     }
     const remote = device.scope === 'runtime' && device.pairingReach === 'relay'
     if (
       remote &&
       (authenticatedSocket?.transport.transport !== 'relay' || !isBoundRuntimeRelayDevice(device))
     ) {
-      return reply(
-        JSON.stringify(this.buildError(request.id, 'forbidden', 'Unauthorized Relay device'))
-      )
+      return err(request.id, 'forbidden', 'Unauthorized Relay device')
     }
     if (this.accountPhones.refuses(device.accountPhone, request.method)) {
-      return reply(JSON.stringify(this.buildError(request.id, 'phone_pass_required', 'No pass')))
+      return err(request.id, 'phone_pass_required', 'No pass')
     }
     const principal = devicePrincipalOf(device, token ?? authenticatedSocket?.device.deviceToken)
     // The owner's own device naming a teammate's workspace acts there as his window's view does.
@@ -177,8 +178,7 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       this.runtime.bots.list()
     )
     if (route.kind === 'refused') {
-      reply(JSON.stringify(this.buildError(request.id, 'forbidden', 'unknown_tab_list_person')))
-      return
+      return err(request.id, 'forbidden', 'unknown_tab_list_person')
     }
     if (route.kind === 'quiet') {
       return
@@ -205,11 +205,10 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       !(relayId && device.scope === 'runtime' && !viewed) &&
       (executionHost !== undefined || pin !== this.runtime.getRuntimeId())
     ) {
-      const error = this.buildError(request.id, 'remote_runtime_unavailable', 'Runtime changed')
-      return reply(JSON.stringify(error))
+      return err(request.id, 'remote_runtime_unavailable', 'Runtime changed')
     }
     if (remote && (viewed || admitted.request.executionHost !== undefined)) {
-      return reply(JSON.stringify(this.buildError(request.id, 'forbidden', 'No Relay recursion')))
+      return err(request.id, 'forbidden', 'No Relay recursion')
     }
     if (viewed) {
       await this.dispatchForDevice(admitted.request, reply, sendBinary, ws, authenticatedSocket, {
@@ -247,28 +246,30 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       if (isUntaggedTrackerCall(request) && authenticatedSocket && !device.parentDeviceId) {
         request = await withDefaultScopeServer(request, this.runtime, this.mobileRelayHostCatalog)
       }
-      const socket = authenticatedSocket
-      const localRequest = this.relayMobileRequest(request, raw, reply, sendBinary, socket)
+      const localRequest = this.relayMobileRequest(
+        request,
+        raw,
+        reply,
+        sendBinary,
+        authenticatedSocket
+      )
       if (!localRequest) {
         return
       }
       request = localRequest
     } else if (device.scope === 'runtime' && request.executionHost !== undefined) {
       if (relayId) {
-        try {
-          const { forwardDesktopRelay } = await import('../../../orcad/runtime-relay/forward')
-          await forwardDesktopRelay(
-            relayId,
-            authenticatedSocket,
-            request,
-            await this.dispatcher.ensureMethodLoaded(request.method),
-            reply,
-            sendBinary
-          )
-        } catch {
-          const message = 'Relay request failed. Check the remote result before retrying.'
-          reply(JSON.stringify(this.buildError(request.id, 'remote_runtime_unavailable', message)))
-        }
+        const { dispatchDesktopRelayRequest } = await import('../../../orcad/runtime-relay/forward')
+        const method = await this.dispatcher.ensureMethodLoaded(request.method)
+        await dispatchDesktopRelayRequest(
+          relayId,
+          authenticatedSocket,
+          request,
+          method,
+          reply,
+          sendBinary,
+          this.buildError.bind(this)
+        )
         return
       }
       const runHere = await relayRuntimeClientCall(
@@ -276,7 +277,7 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
           relay: this.mobileDesktopRelay,
           clients: this.relayedRuntimeClients,
           methodPolicy: (method) => this.dispatcher.ensureMethodLoaded(method).catch(() => null),
-          buildError: (id, code, message) => this.buildError(id, code, message)
+          buildError: this.buildError.bind(this)
         },
         { request, raw, reply, sendBinary, device, callerScope, authenticatedSocket }
       )
@@ -285,11 +286,14 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
       }
       request = runHere
     }
-
-    // Why: bind the device to this socket so ws.on('close') knows which client disconnected.
     if (wsTransport && ws) {
       wsTransport.setClientId(ws, principal.deviceId)
     }
+    const connectionCapabilities = runtimeClientRelayCapabilities(
+      device,
+      authenticatedSocket,
+      this.mobileDesktopRelay
+    )
     await this.dispatchForDevice(
       request,
       reply,
@@ -303,11 +307,7 @@ export class RuntimeRpcWebSocketDispatch extends RuntimeRpcShareDispatch {
         principal,
         callerScope,
         stager: admitted.stager,
-        connectionCapabilities: runtimeClientRelayCapabilities(
-          device,
-          authenticatedSocket,
-          this.mobileDesktopRelay
-        )
+        connectionCapabilities
       },
       this.pairedDeviceContext(device, authenticatedSocket, ws)
     )

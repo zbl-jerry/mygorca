@@ -13,9 +13,13 @@ import {
 
 import type { GitHubProjectViewError } from '../../../../../shared/github/projects/project-result-types'
 import type { VisibleProjectTable } from './project-row-filtering'
+import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
+import { selfHosted } from '@/lib/self-hosted'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
-const ORCA_FEATURE_REQUEST_URL = 'https://github.com/stablyai/orca/issues/new'
+const ORCA_FEATURE_REQUEST_URL = selfHosted
+  ? `${MYGORCA_GITHUB_URL}/issues/new`
+  : 'https://github.com/stablyai/orca/issues/new'
 
 export function ProjectViewTabStrip({
   views,

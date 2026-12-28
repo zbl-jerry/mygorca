@@ -1,4 +1,5 @@
 import { memo } from 'react'
+import { selfHosted } from '../distribution'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { getRepoIdFromWorktreeId } from '../../../src/shared/worktree/id'
 import { useClipboardWriter } from '../platform/clipboard/clipboard'
@@ -140,8 +141,9 @@ export const MobileSessionSheets = memo(function MobileSessionSheets({
     worktreeId
   })
   const canCreateBrowser =
-    !isFloatingWorkspaceRoute ||
-    (browserHostSupport.floatingWorkspace && browserScreencastSupported === true)
+    !selfHosted &&
+    (!isFloatingWorkspaceRoute ||
+      (browserHostSupport.floatingWorkspace && browserScreencastSupported === true))
   const browserProfile = useMobileNewBrowserProfile(
     client,
     showCreateTabDrawer && canCreateBrowser && browserScreencastSupported === true

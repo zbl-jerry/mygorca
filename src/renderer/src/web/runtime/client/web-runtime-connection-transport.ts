@@ -61,7 +61,13 @@ export class WebRuntimeConnectionTransport {
     }
     this.auth = new WebRuntimeConnectionAuth(connection, {
       ...lifecycle,
-      retryLater: () => this.scheduleReconnect(),
+      retryLater: () => {
+        if (this.lifecycle.reconnect === false) {
+          this.connectionWaiters.rejectUnavailable()
+          return
+        }
+        this.scheduleReconnect()
+      },
       failAuth: (error) => this.failAuth(error)
     })
     this.connectionWaiters = new WebRuntimeConnectionWaiters({
@@ -267,7 +273,8 @@ export class WebRuntimeConnectionTransport {
       owner: this,
       connection: this.connection,
       authOwner: this.auth,
-      lifecycle: this.lifecycle
+      lifecycle: this.lifecycle,
+      failAuth: (error) => this.failAuth(error)
     })
   }
 

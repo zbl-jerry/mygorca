@@ -71,6 +71,7 @@ type Desktop struct {
 	lifecycle      sync.Mutex
 	revoked        atomic.Bool
 	quitting       atomic.Bool
+	updating       atomic.Bool
 	host           *host
 	voice          voiceTrigger
 	awake          desktopAwake
@@ -290,6 +291,10 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 	case "update.status":
 		return d.updates.snapshot(), nil
 	case "update.check":
+		if !d.lifecycle.TryLock() {
+			return d.updates.snapshot(), nil
+		}
+		defer d.lifecycle.Unlock()
 		return d.checkUpdateSilently(ctx, w)
 	case "update.install":
 		if err := d.checkUpdate(w); err != nil {

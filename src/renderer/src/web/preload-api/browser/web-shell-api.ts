@@ -121,9 +121,9 @@ export function createShellApi(): NonNullable<Partial<PreloadApi>['shell']> {
     pickAttachment: () => (hasMygo() ? invokeMygo('pick.file') : Promise.resolve(null)),
     // Tokens for the picked files, which the chat upload reads; a browser has no file paths.
     pickAttachments: async () => holdBrowserAttachmentFiles(await pickBrowserFiles()),
-    pickImage: () => invokeMygo('pick.image'),
-    pickRepoIconImage: () => invokeMygo('pick.icon'),
-    pickAudio: () => invokeMygo('pick.audio'),
+    pickImage: () => (hasMygo() ? invokeMygo('pick.image') : Promise.resolve(null)),
+    pickRepoIconImage: () => (hasMygo() ? invokeMygo('pick.icon') : Promise.resolve(null)),
+    pickAudio: () => (hasMygo() ? invokeMygo('pick.audio') : Promise.resolve(null)),
     pickDirectory: () => (hasMygo() ? invokeMygo('pick.directory') : Promise.resolve(null))
   }
 }

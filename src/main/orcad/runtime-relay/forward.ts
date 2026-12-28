@@ -123,13 +123,13 @@ export async function forwardDesktopRelay(
   }
   const stop = () => {
     socket.ws.off('close', stop)
+    if (relayInput.get(socket.connectionId) === send) {
+      relayInput.delete(socket.connectionId)
+    }
     if (controller.signal.aborted) {
       return
     }
     controller.abort()
-    if (relayInput.get(socket.connectionId) === send) {
-      relayInput.delete(socket.connectionId)
-    }
     stream?.close()
   }
   const interrupt = () => {
@@ -147,6 +147,12 @@ export async function forwardDesktopRelay(
       })
     }
     stop()
+  }
+  if (terminal) {
+    if (relayInput.has(socket.connectionId)) {
+      throw new Error('Dedicated terminal socket required')
+    }
+    relayInput.set(socket.connectionId, send)
   }
   socket.ws.once('close', stop)
   try {
@@ -174,16 +180,26 @@ export async function forwardDesktopRelay(
     )
     if (controller.signal.aborted) {
       stream.close()
-      return
-    }
-    if (terminal) {
-      if (relayInput.has(socket.connectionId)) {
-        throw new Error('Dedicated terminal socket required')
-      }
-      relayInput.set(socket.connectionId, send)
     }
   } catch (error) {
     stop()
     throw error
+  }
+}
+
+export async function dispatchDesktopRelayRequest(
+  target: string,
+  socket: AuthenticatedMobileSocket | undefined,
+  request: RpcRequest,
+  method: RpcMethod | RpcStreamingMethod | null,
+  reply: (message: string) => void,
+  sendBinary: RpcBinarySender,
+  buildError: (id: string, code: string, message: string) => unknown
+): Promise<void> {
+  try {
+    await forwardDesktopRelay(target, socket, request, method, reply, sendBinary)
+  } catch {
+    const message = 'Relay request failed. Check the remote result before retrying.'
+    reply(JSON.stringify(buildError(request.id, 'remote_runtime_unavailable', message)))
   }
 }

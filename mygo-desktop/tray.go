@@ -2,6 +2,7 @@ package main
 
 import (
 	_ "embed"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -38,7 +39,8 @@ func (d *Desktop) installTray(w *mygo.Window) {
 	tray.OnMenuWillOpen(func() {
 		go d.refreshTrayMenu(w)
 	})
-	d.refreshTrayMenu(w)
+	d.applyTrayMenu(w, tray, "Host: running")
+	go d.refreshTrayMenu(w)
 }
 
 func (d *Desktop) refreshTrayMenu(w *mygo.Window) {
@@ -54,6 +56,13 @@ func (d *Desktop) refreshTrayMenu(w *mygo.Window) {
 		statusLabel = fmt.Sprintf("Host: %d terminals · %d chats · %d agents", *state.Terminals, *state.Chats, *state.Agents)
 	} else if d.host.disconnected.Load() {
 		statusLabel = "Host: disconnected"
+	}
+	d.applyTrayMenu(w, tray, statusLabel)
+}
+
+func (d *Desktop) applyTrayMenu(w *mygo.Window, tray *mygo.Tray, statusLabel string) {
+	if tray == nil || d.win.Load() != w {
+		return
 	}
 
 	updateSnapshot := d.updates.snapshot()
@@ -72,7 +81,7 @@ func (d *Desktop) refreshTrayMenu(w *mygo.Window) {
 						return
 					}
 					w.Show()
-					if err := fn(); err != nil {
+					if err := fn(); err != nil && !errors.Is(err, errUpdateCancelled) {
 						mygo.Dialog.Message(mygo.MessageOptions{Parent: w, Message: "Mygorca", Detail: err.Error()})
 					}
 				}()

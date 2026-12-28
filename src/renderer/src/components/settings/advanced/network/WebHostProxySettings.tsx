@@ -11,6 +11,7 @@ type ProxyErrorCode = 'request' | 'enterManualUrl'
 
 export function WebHostProxySettings({ environmentId }: { environmentId: string | null }) {
   const t = useTranslate()
+  const targetEnvironmentId = environmentId && environmentId !== 'active' ? environmentId : null
   const [local, setLocal] = useState(false)
   const [hostDisplay, setHostDisplay] = useState<
     { kind: 'local' } | { kind: 'remote'; name: string } | null
@@ -33,10 +34,10 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
     revision.current = current
     try {
       const primary = await window.api.runtimeEnvironments.resolve({ selector: 'active' })
-      const selected = environmentId
-        ? await window.api.runtimeEnvironments.resolve({ selector: environmentId })
+      const selected = targetEnvironmentId
+        ? await window.api.runtimeEnvironments.resolve({ selector: targetEnvironmentId })
         : primary
-      if (environmentId && selected.id !== environmentId) {
+      if (targetEnvironmentId && selected.id !== targetEnvironmentId) {
         throw new Error('Unknown host')
       }
       if (current !== revision.current) {
@@ -75,7 +76,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
         finish(false)
       }
     }
-  }, [environmentId, finish])
+  }, [targetEnvironmentId, finish])
   useEffect(() => {
     void refresh()
     window.addEventListener('online', refresh)

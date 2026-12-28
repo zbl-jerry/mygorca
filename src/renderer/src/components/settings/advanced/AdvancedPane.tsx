@@ -9,13 +9,15 @@ import { Button } from '../../ui/button'
 import { Label } from '../../ui/label'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../../ui/tooltip'
 import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { ClaudeProfilesSection } from './ClaudeProfilesSection'
 import { DesktopUpdateSection } from './DesktopUpdateSection'
 import { ExternalToolsSection } from './ExternalToolsSection'
 import { AdvancedNetworkSettingsSection } from './network/AdvancedNetworkSettingsSection'
+import { getAdvancedNetworkSearchEntries } from './network/advanced-network-search'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { Switch } from '@/components/ui/switch'
-import { getAdvancedSearchEntry } from './advanced-search'
+import { getAdvancedSearchEntry, getSelfHostedAdvancedSearchEntriesByKey } from './advanced-search'
 import { useTranslate } from '@/i18n/use-translate'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { matchesSettingsSearch } from '../search/settings-search'
@@ -32,20 +34,38 @@ type AdvancedPaneProps = {
 let http1CompatibilityAtFirstOpen: boolean | undefined
 
 export function AdvancedPane(props: AdvancedPaneProps): React.JSX.Element {
-  const t = useTranslate()
   if (selfHosted && isWebClientLocation()) {
-    return (
-      <div className="space-y-10">
+    return <WebSelfHostedAdvancedPane {...props} />
+  }
+  return <DesktopAdvancedPane {...props} />
+}
+
+function WebSelfHostedAdvancedPane(props: AdvancedPaneProps): React.JSX.Element {
+  const t = useTranslate()
+  const searchQuery = useAppStoreKey('settingsSearchQuery')
+  const entries = getSelfHostedAdvancedSearchEntriesByKey()
+  const showHostProxy = matchesSettingsSearch(searchQuery, [
+    ...getAdvancedNetworkSearchEntries(),
+    entries.hostProxy
+  ])
+  return (
+    <div className="space-y-10">
+      {showHostProxy ? (
         <SettingsGroup title={t('web.mygo.hostProxyTitle', 'Host proxy')}>
           <AdvancedNetworkSettingsSection {...props} />
         </SettingsGroup>
+      ) : null}
+      <SearchableSetting {...entries.claudeProfiles}>
         <ClaudeProfilesSection />
-        <DesktopUpdateSection />
-        <ExternalToolsSection />
-      </div>
-    )
-  }
-  return <DesktopAdvancedPane {...props} />
+      </SearchableSetting>
+      {hasMygo() ? (
+        <SearchableSetting {...entries.desktopUpdates}>
+          <DesktopUpdateSection />
+        </SearchableSetting>
+      ) : null}
+      <ExternalToolsSection />
+    </div>
+  )
 }
 
 function DesktopAdvancedPane({ settings, updateSettings }: AdvancedPaneProps): React.JSX.Element {

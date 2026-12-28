@@ -19,6 +19,8 @@ import { Input } from '../../../ui/input'
 import { Label } from '../../../ui/label'
 import { Textarea } from '../../../ui/textarea'
 import { getAdvancedNetworkSearchEntries } from './advanced-network-search'
+import { getSelfHostedAdvancedSearchEntriesByKey } from '../advanced-search'
+import { selfHosted } from '@/lib/self-hosted'
 import { NodeDistMirrorSettingField } from './NodeDistMirrorSettingField'
 import { SearchableSetting } from '../../section-layout/SearchableSetting'
 import { useSettingsTargetReveal } from '../../section-layout/settings-target-highlight'
@@ -154,13 +156,24 @@ export function AdvancedNetworkSettingsSection({
   settings,
   updateSettings
 }: AdvancedNetworkSettingsSectionProps): React.JSX.Element {
+  const t = useTranslate()
   if (isWebClientLocation()) {
-    const environmentId = settings.activeRuntimeEnvironmentId ?? null
+    const environmentId =
+      settings.activeRuntimeEnvironmentId && settings.activeRuntimeEnvironmentId !== 'active'
+        ? settings.activeRuntimeEnvironmentId
+        : null
+    const networkKeywords = getAdvancedNetworkSearchEntries()[0]?.keywords ?? []
+    const keywords = selfHosted
+      ? [...networkKeywords, ...getSelfHostedAdvancedSearchEntriesByKey().hostProxy.keywords]
+      : networkKeywords
     return (
       <SearchableSetting
-        title="Network"
-        description="Host proxy settings"
-        keywords={getAdvancedNetworkSearchEntries()[0]?.keywords}
+        title={t('auto.components.settings.AdvancedNetworkSettingsSection.c46cdbbd4e', 'Network')}
+        description={t(
+          'auto.components.settings.AdvancedNetworkSettingsSection.823e0f15b1',
+          'Proxy URL for Orca network requests and local terminal children.'
+        )}
+        keywords={keywords}
         className="space-y-3 py-3"
       >
         <WebHostProxySettings key={environmentId} environmentId={environmentId} />

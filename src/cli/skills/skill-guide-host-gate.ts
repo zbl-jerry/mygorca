@@ -23,7 +23,12 @@ const CAPABILITY_HINT = /host[\s_-]*capabilit|(?:artifact|skill)[\s_-]*publishin
 
 // Both publishing capabilities are disabled. Reject drift before it can hide unrelated guidance.
 export function filterSelfHostedGuide(markdown: string): string {
-  const source = markdown.replaceAll('\r\n', '\n')
+  const source = markdown
+    .replaceAll('\r\n', '\n')
+    .replace(
+      /\n4\. Check the listing status at `https:\/\/www\.onorca\.dev\/plugins\/<owner>\/<repo>`\./g,
+      ''
+    )
   if (!CAPABILITY_HINT.test(source)) {
     return source
   }

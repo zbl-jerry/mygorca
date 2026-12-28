@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import { selfHosted } from '@/lib/self-hosted'
 import { searchKeywords } from '../search/settings-search-keywords'
 import type { Translate } from '@/i18n/use-translate'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
@@ -248,5 +249,11 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
 }))
 
 export function getChatBehaviorSearchEntries(t?: Translate): SettingsSearchEntry[] {
-  return [{ title: getChatBehaviorTitle(t) }, ...Object.values(getChatBehaviorEntriesByKey())]
+  const entries = getChatBehaviorEntriesByKey()
+  return [
+    { title: getChatBehaviorTitle(t) },
+    ...Object.entries(entries)
+      .filter(([key]) => !selfHosted || key !== 'autoContinueAfterUsageLimit')
+      .map(([, entry]) => entry)
+  ]
 }

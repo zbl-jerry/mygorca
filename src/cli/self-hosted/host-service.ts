@@ -3,7 +3,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 
 export function isOfficialOrcaHost(hostname: string): boolean {
-  const host = hostname.toLowerCase()
+  const host = hostname.toLowerCase().replace(/\.+$/, '')
   return (
     host === 'orca.dev' ||
     host.endsWith('.orca.dev') ||
@@ -68,6 +68,11 @@ function validateSafeLine(value: string, label: string): string {
   return value
 }
 
+function escapeSystemdValue(value: string): string {
+  const escaped = value.replaceAll('%', '%%').replaceAll('\\', '\\\\').replaceAll('"', '\\"')
+  return /[\s"\\]/.test(value) ? `"${escaped}"` : escaped
+}
+
 export function renderServiceUnit(options: {
   platform: 'systemd' | 'launchd'
   name: string
@@ -104,14 +109,14 @@ export function renderServiceUnit(options: {
       '[Service]',
       'Type=simple',
       'UMask=0077',
-      `WorkingDirectory=${dataDir}`,
+      `WorkingDirectory=${escapeSystemdValue(dataDir)}`,
       'Environment=ORCA_SELF_HOSTED=1',
-      `Environment=ORCA_USER_DATA=${dataDir}`,
-      `Environment=ORCA_CLOUD_API_URL=${origin}`,
-      `Environment=ORCA_RELAY_URL=${origin}`,
-      `Environment=ORCA_CLOUD_CLIENT_ID=${validateSafeLine(options.clientId, 'client-id')}`,
-      `Environment=ORCA_CLOUD_SERVER_CLIENT_ID=${validateSafeLine(options.serverClientId, 'server-client-id')}`,
-      `ExecStart=${orcadBin} --bind 127.0.0.1 --port 0 --no-pairing --json`,
+      `Environment=${escapeSystemdValue(`ORCA_USER_DATA=${dataDir}`)}`,
+      `Environment=${escapeSystemdValue(`ORCA_CLOUD_API_URL=${origin}`)}`,
+      `Environment=${escapeSystemdValue(`ORCA_RELAY_URL=${origin}`)}`,
+      `Environment=${escapeSystemdValue(`ORCA_CLOUD_CLIENT_ID=${validateSafeLine(options.clientId, 'client-id')}`)}`,
+      `Environment=${escapeSystemdValue(`ORCA_CLOUD_SERVER_CLIENT_ID=${validateSafeLine(options.serverClientId, 'server-client-id')}`)}`,
+      `ExecStart=${escapeSystemdValue(orcadBin)} --bind 127.0.0.1 --port 0 --no-pairing --json`,
       'Restart=on-failure',
       'RestartSec=5',
       '',
@@ -210,6 +215,11 @@ export async function runHostInstallService(argv: string[]): Promise<void> {
   const dataDir = requireStringFlag(flags, 'data-dir')
   const cloudUrl = requireStringFlag(flags, 'cloud-url')
   const platformFlag = optionalStringFlag(flags, 'platform')
+  if (platformFlag && platformFlag !== 'systemd' && platformFlag !== 'launchd') {
+    throw new Error(
+      `Unsupported --platform value '${platformFlag}'. Expected 'systemd' or 'launchd'.`
+    )
+  }
   const platform: 'systemd' | 'launchd' =
     platformFlag === 'systemd' || platformFlag === 'launchd'
       ? platformFlag
@@ -239,6 +249,9 @@ export async function runHostInstallService(argv: string[]): Promise<void> {
 
   const targetPath = outPath ? resolve(outPath) : join(unit.defaultDir, unit.filename)
   mkdirSync(dirname(targetPath), { recursive: true, mode: 0o700 })
+  if (platform === 'launchd') {
+    mkdirSync(join(resolve(dataDir), 'logs'), { recursive: true, mode: 0o700 })
+  }
   writeFileSync(targetPath, unit.content, { encoding: 'utf8', mode: 0o600 })
   process.stdout.write(`Wrote ${platform} service file to ${targetPath}\n`)
   if (platform === 'systemd') {

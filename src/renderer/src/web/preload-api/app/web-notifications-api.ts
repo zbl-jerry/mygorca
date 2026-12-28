@@ -156,11 +156,14 @@ export function createNotificationsApi(): NonNullable<Partial<PreloadApi>['notif
         (banner) => banner.viewedPrompt === true && banner.paneKey === paneKey
       )
     },
-    openSystemSettings: () => invokeMygo('notify.settings'),
+    openSystemSettings: () => (hasMygo() ? invokeMygo('notify.settings') : Promise.resolve()),
     getPermissionStatus: () =>
       Promise.resolve({ supported: hasMygo(), platform: getBrowserPlatform(), requested: false }),
     probeDelivery: () => Promise.resolve({ state: 'unsupported' as const, authoritative: false }),
     playSound: (options) => {
+      if (!hasMygo()) {
+        return Promise.resolve({ played: false })
+      }
       const settings = notificationSettings()
       return invokeMygo(
         'notify.sound',

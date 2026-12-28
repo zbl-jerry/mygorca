@@ -10,6 +10,7 @@ import { BotHostSignInNotice } from '@/components/bots/connectors/BotConnectorsH
 import { ComposioKeyControl } from '@/components/bots/composio/ComposioKeyControl'
 import { useComposioEventsHolder } from '@/components/bots/composio/composio-key-client'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { DiscordAccountSettings } from '@/components/bots/discord/DiscordAccountSettings'
 import { useOrcaCloudSignedOut } from '@/components/bots/connectors/orca-cloud-signed-out'
 import { useBotDiscordRead } from '@/lib/bot-discord-state'
@@ -345,9 +346,12 @@ function ComposioKeySection({ computer }: { computer: BotSettingsComputer }): Re
  *  switch for messages to bots here. */
 function LocalPairedServers(): React.JSX.Element | null {
   const environments = useAppStoreKey('runtimeEnvironments')
+  const mygoLocalId = getMygoLocalEnvironmentId(environments)
   const sharedIds = useSharedBotHosts().map((host) => host.environmentId)
   const { servers, setAccess } = usePairedServerAgentAccess([
-    ...environments.map((environment) => environment.id),
+    ...environments
+      .filter((environment) => environment.id !== mygoLocalId)
+      .map((environment) => environment.id),
     ...sharedIds
   ])
   // A shared agent's host reads as the sidebar names it: a rename, else its owner's computer.

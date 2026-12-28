@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
+import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import {
@@ -33,7 +34,7 @@ function routeLabel(profile: Pick<BrokenRoute, 'route' | 'routeRevision'>) {
       ? Object.entries(route)
           .map(([key, value]) => `${key}: ${value}`)
           .join(' · ')
-      : 'Previous gateway unavailable'
+      : translate('web.mygo.claude.previousGatewayUnavailable', 'Previous gateway unavailable')
   }`
 }
 function RecoveryDialog({
@@ -58,7 +59,9 @@ function RecoveryDialog({
     >
       <DialogContent surface="security" scrollable>
         <DialogHeader>
-          <DialogTitle>Confirm Claude route change</DialogTitle>
+          <DialogTitle>
+            {t('web.mygo.claude.confirmRouteChange', 'Confirm Claude route change')}
+          </DialogTitle>
           <DialogDescription>
             {previous.reason}{' '}
             {t(
@@ -70,9 +73,17 @@ function RecoveryDialog({
         </DialogHeader>
         <div className="space-y-2 break-all text-sm">
           <p>
-            Previous · {previous.id} · {routeLabel(previous)}
+            {t('web.mygo.claude.previousPrefix', 'Previous')} · {previous.id} ·{' '}
+            {routeLabel(previous)}
           </p>
-          {profiles.length === 0 && <p>Configure an enabled profile in Advanced settings first.</p>}
+          {profiles.length === 0 && (
+            <p>
+              {t(
+                'web.mygo.claude.configureEnabledFirst',
+                'Configure an enabled profile in Advanced settings first.'
+              )}
+            </p>
+          )}
           {profiles.map((p) => (
             <Button
               className="h-auto w-full justify-start whitespace-normal text-left"
@@ -87,10 +98,10 @@ function RecoveryDialog({
         </div>
         <DialogFooter>
           <Button variant="secondary" onClick={() => finish()}>
-            Cancel
+            {t('web.mygo.cancel', 'Cancel')}
           </Button>
           <Button disabled={!selected} onClick={() => finish(selected)}>
-            Rebind and continue
+            {t('web.mygo.claude.rebindAndContinue', 'Rebind and continue')}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -186,7 +197,7 @@ export async function recoverClaudeRoutes(
     return skipped
   } catch (error) {
     if (current()) {
-      toast.error('Claude route recovery failed', {
+      toast.error(translate('web.mygo.claude.recoveryFailed', 'Claude route recovery failed'), {
         description: error instanceof Error ? error.message : String(error)
       })
     }

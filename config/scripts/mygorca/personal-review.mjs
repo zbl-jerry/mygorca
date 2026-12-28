@@ -64,12 +64,22 @@ export function verifyFeed(dir, work, app, version, pins) {
   assert(
     Array.isArray(manifest.deltas) && manifest.deltas.length >= 1 && manifest.deltas.length <= 3
   )
+  const assetBase = process.env.MYGORCA_PERSONAL_UPDATE_ASSET_URL
+    ? `${process.env.MYGORCA_PERSONAL_UPDATE_ASSET_URL.replace(/\/+$/, '')}/`
+    : updates.url
   const files = { [name]: sha256(raw), [`${name}.sig`]: sha256(sig) }
   function artifact(record, kind, from) {
     const suffix = kind === 'archive' ? '.tar.gz' : `-from-${from}.delta`
     const file = `mygorca-${version}-darwin-arm64${suffix}`
     assert(!Object.hasOwn(files, file))
-    assert.equal(record.url, updates.url + file)
+    const allowedUrls = new Set([updates.url + file, assetBase + file])
+    const githubLatestPrefix = updates.url.match(
+      /^(https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/)latest\/download\/$/i
+    )
+    if (githubLatestPrefix) {
+      allowedUrls.add(`${githubLatestPrefix[1]}download/v${version}/${file}`)
+    }
+    assert(allowedUrls.has(record.url), `Unexpected update artifact url: ${record.url}`)
     const path = join(dir, file)
     const stat = lstatSync(path)
     assert(stat.isFile() && stat.size > 0 && stat.size === record.size)

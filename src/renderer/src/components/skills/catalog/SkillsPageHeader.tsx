@@ -118,12 +118,14 @@ export function SkillsPageHeader({
               )}
             </Tooltip>
           </RailPageMoreMenu>
-          <RailPagePrimaryButton
-            icon={<Download className="size-3.5" />}
-            label={installLabel}
-            aria-label={installLabel}
-            onClick={onInstallFromLink}
-          />
+          {!selfHosted && (
+            <RailPagePrimaryButton
+              icon={<Download className="size-3.5" />}
+              label={installLabel}
+              aria-label={installLabel}
+              onClick={onInstallFromLink}
+            />
+          )}
         </>
       }
     />

@@ -81,7 +81,10 @@ func (u *updateTracker) reportProgress(d *Desktop, w *mygo.Window, downloaded, t
 }
 
 func (d *Desktop) emitUpdateState(w *mygo.Window, s desktopUpdateState) {
-	if w == nil || !d.authorized(w) {
+	if w == nil || d.win.Load() != w || d.revoked.Load() || w.IsDestroyed() {
+		return
+	}
+	if !d.updating.Load() && !d.authorized(w) {
 		return
 	}
 	payload, err := json.Marshal(s)

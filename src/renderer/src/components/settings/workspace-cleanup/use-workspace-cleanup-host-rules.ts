@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { hasMygo } from '@/web/preload-api/mygo'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
@@ -86,22 +86,27 @@ export function useWorkspaceCleanupHostRules(
     hostRules: WorkspaceCleanupHostRules
   } | null>(null)
   const [attempt, setAttempt] = useState(0)
+  const activeHostRef = useRef<{ environmentId: string | null; generation: number }>({
+    environmentId,
+    generation: 0
+  })
 
   useEffect(() => {
+    activeHostRef.current = { environmentId, generation: activeHostRef.current.generation + 1 }
     if (!runtimeBacked) {
       return
     }
-    let current = true
+    const { generation } = activeHostRef.current
     void readRuntimeRules(
       environmentId === null ? { kind: 'local' } : { kind: 'environment', environmentId }
     ).then((hostRules) => {
-      if (current) {
+      if (
+        activeHostRef.current.environmentId === environmentId &&
+        activeHostRef.current.generation === generation
+      ) {
         setRemote({ environmentId, hostRules })
       }
     })
-    return () => {
-      current = false
-    }
   }, [environmentId, runtimeBacked, attempt])
 
   const reportFailure = (error: unknown): void => {
@@ -148,7 +153,14 @@ export function useWorkspaceCleanupHostRules(
   return {
     hostRules: currentRemote ?? { state: 'loading' },
     readLatest: async () => {
+      const requestGeneration = activeHostRef.current.generation
       const hostRules = await readRuntimeRules(owner)
+      if (
+        activeHostRef.current.environmentId !== environmentId ||
+        activeHostRef.current.generation !== requestGeneration
+      ) {
+        return null
+      }
       if (hostRules.state === 'error' && currentRemote?.state === 'ready') {
         toast.error(
           t(
@@ -164,9 +176,16 @@ export function useWorkspaceCleanupHostRules(
     },
     reload,
     update: async (baseline, rules) => {
+      const requestGeneration = activeHostRef.current.generation
+      const isCurrentHost = () =>
+        activeHostRef.current.environmentId === environmentId &&
+        activeHostRef.current.generation === requestGeneration
       try {
         if (mygo) {
           const latest = await readRuntimeRules(owner)
+          if (!isCurrentHost()) {
+            return false
+          }
           setRemote({ environmentId, hostRules: latest })
           if (
             latest.state !== 'ready' ||
@@ -187,10 +206,14 @@ export function useWorkspaceCleanupHostRules(
             { timeoutMs: HOST_SETTINGS_TIMEOUT_MS * 2 }
           )
           if (applied.status !== 'done') {
-            reload()
+            if (isCurrentHost()) {
+              reload()
+            }
             throw new Error(t('components.settings.workspaceCleanup.retry', 'Try again'))
           }
-          setRemote({ environmentId, hostRules: { ...latest, rules } })
+          if (isCurrentHost()) {
+            setRemote({ environmentId, hostRules: { ...latest, rules } })
+          }
           return true
         }
         const result = await callRuntimeRpc<HostSettings>(
@@ -204,7 +227,9 @@ export function useWorkspaceCleanupHostRules(
           },
           { timeoutMs: HOST_SETTINGS_TIMEOUT_MS }
         )
-        setRemote({ environmentId, hostRules: readWorkspaceCleanupHostRules(result.settings) })
+        if (isCurrentHost()) {
+          setRemote({ environmentId, hostRules: readWorkspaceCleanupHostRules(result.settings) })
+        }
         return true
       } catch (error) {
         reportFailure(error)

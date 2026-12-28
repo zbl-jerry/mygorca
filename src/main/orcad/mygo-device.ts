@@ -23,6 +23,20 @@ export function mygoPairingFailed(): boolean {
   return binding?.failed === true
 }
 const connections = new Map<AuthenticatedMobileSocket, DeviceRegistry>()
+const pendingSockets = new Map<AuthenticatedMobileSocket, DeviceRegistry>()
+
+function flushPendingMygoSockets(): void {
+  if (!binding || pendingSockets.size === 0) {
+    return
+  }
+  const queued = [...pendingSockets.entries()]
+  pendingSockets.clear()
+  for (const [socket, registry] of queued) {
+    if (socket.ws.readyState === 1) {
+      trackMygoSocket(socket, registry)
+    }
+  }
+}
 
 export function bindMygoProfile(
   root: string,
@@ -44,6 +58,7 @@ export function bindMygoProfile(
       throw error
     }
     binding = { path, profileId, offer, rpc }
+    flushPendingMygoSockets()
     return
   }
   const saved = JSON.parse(readFileSync(path, 'utf8'))
@@ -59,6 +74,7 @@ export function bindMygoProfile(
     throw new Error('Mygorca device binding invalid')
   }
   binding = { path, profileId, deviceId: saved.deviceId, rpc }
+  flushPendingMygoSockets()
 }
 
 function revokeCredential({ rpc, deviceId, offer }: Binding): void {
@@ -99,12 +115,18 @@ export function trackMygoSocket(
   registry: DeviceRegistry
 ): false | void {
   if (
-    !binding ||
     !socket.transcriptHashB64 ||
     socket.transport.transport !== 'direct' ||
     socket.transport.sourceClass !== 'loopback' ||
     !socket.transport.hasUpgradeOrigin
   ) {
+    return
+  }
+  if (!binding) {
+    if (socket.ws.readyState === 1 && !pendingSockets.has(socket)) {
+      pendingSockets.set(socket, registry)
+      socket.ws.once('close', () => pendingSockets.delete(socket))
+    }
     return
   }
   const entry = registry.resolveAuthenticatedPrincipal(socket.device)
@@ -172,7 +194,7 @@ export function verifiedMygoDeviceId(): string | null {
 export function mygoSocketVerifier(
   socket: AuthenticatedMobileSocket | undefined
 ): ((deviceId: string) => boolean) | undefined {
-  if (!socket || socket.device.deviceId !== boundMygoDeviceId()) {
+  if (!socket?.device || socket.device.deviceId !== boundMygoDeviceId()) {
     return undefined
   }
   return (deviceId) => socket.device.deviceId === deviceId && isVerifiedMygoSocket(socket)

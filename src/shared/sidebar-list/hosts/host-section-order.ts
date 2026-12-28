@@ -67,7 +67,11 @@ export function foldLocalSection(
   const owned = local.map((row): Row =>
     row.type === 'header' && !row.hostId ? { ...row, hostId: LOCAL_EXECUTION_HOST_ID } : row
   )
-  rows.set(servingId, owned.concat(rows.get(servingId) ?? []))
+  const seenHeaders = new Set(owned.filter((row) => row.type === 'header').map((row) => row.key))
+  const servingRows = (rows.get(servingId) ?? []).filter(
+    (row) => row.type !== 'header' || !seenHeaders.has(row.key)
+  )
+  rows.set(servingId, owned.concat(servingRows))
   rows.delete(LOCAL_EXECUTION_HOST_ID)
   return false
 }

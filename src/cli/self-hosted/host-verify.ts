@@ -97,35 +97,76 @@ export async function verifyArchiveBundleContents(
   }
 }
 
+function isGithubReleaseDownloadUrl(url: URL): boolean {
+  if (url.hostname.toLowerCase() !== 'github.com') {
+    return false
+  }
+  const parts = url.pathname.replace(/^\/+/, '').split('/')
+  if (parts.length < 3 || !parts[0] || !parts[1] || parts[2] !== 'releases') {
+    return false
+  }
+  return !(parts[0].toLowerCase() === 'stablyai' && parts[1].toLowerCase() === 'orca')
+}
+
+function isGithubAssetRedirectHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/\.+$/, '')
+  return host === 'objects.githubusercontent.com' || host === 'release-assets.githubusercontent.com'
+}
+
 export async function fetchSameOriginHttpsBytes(urlString: string): Promise<Buffer> {
-  const parsed = new URL(urlString)
+  const initial = new URL(urlString)
   if (
-    parsed.protocol !== 'https:' ||
-    parsed.username ||
-    parsed.password ||
-    isOfficialOrcaHost(parsed.hostname)
+    initial.protocol !== 'https:' ||
+    initial.username ||
+    initial.password ||
+    isOfficialOrcaHost(initial.hostname)
   ) {
     throw new Error('Only self-hosted HTTPS URLs without credentials are allowed')
   }
-  const response = await fetch(parsed.toString(), {
-    redirect: 'manual',
-    signal: AbortSignal.timeout(120000)
-  })
-  if (response.status >= 300 && response.status < 400) {
-    throw new Error(
-      `Refused HTTP redirect (${response.status}) while fetching self-hosted host artifact`
-    )
+  const allowGithubAssetRedirect = isGithubReleaseDownloadUrl(initial)
+  let current = initial
+  for (let hops = 0; hops < 5; hops++) {
+    const response = await fetch(current.toString(), {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(120000)
+    })
+    if (response.status >= 300 && response.status < 400) {
+      const location = response.headers.get('location')
+      if (!location) {
+        throw new Error(
+          `Refused HTTP redirect (${response.status}) while fetching self-hosted host artifact`
+        )
+      }
+      const next = new URL(location, current)
+      const sameOrigin = next.origin === initial.origin
+      const allowedGithubAsset =
+        allowGithubAssetRedirect && isGithubAssetRedirectHost(next.hostname)
+      if (
+        next.protocol !== 'https:' ||
+        next.username ||
+        next.password ||
+        isOfficialOrcaHost(next.hostname) ||
+        (!sameOrigin && !allowedGithubAsset)
+      ) {
+        throw new Error(
+          `Refused HTTP redirect (${response.status}) while fetching self-hosted host artifact`
+        )
+      }
+      current = next
+      continue
+    }
+    if (!response.ok) {
+      throw new Error(`Download failed with HTTP ${response.status}`)
+    }
+    return Buffer.from(await response.arrayBuffer())
   }
-  if (!response.ok) {
-    throw new Error(`Download failed with HTTP ${response.status}`)
-  }
-  return Buffer.from(await response.arrayBuffer())
+  throw new Error('Too many HTTP redirects while fetching self-hosted host artifact')
 }
 
 export function verifyExtractedChecksums(extractedRoot: string): void {
   const sumsPath = join(extractedRoot, 'SHA256SUMS')
   if (!existsSync(sumsPath)) {
-    return
+    throw new Error('Missing SHA256SUMS inside host archive')
   }
   const lines = readFileSync(sumsPath, 'utf8')
     .split(/\r?\n/)

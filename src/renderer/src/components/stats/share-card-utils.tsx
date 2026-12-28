@@ -8,6 +8,8 @@ import type {
   CodexUsageSummary
 } from '../../../../shared/agent-usage/analytics/codex-usage-types'
 import { getIntlLocale, translate } from '@/i18n/i18n'
+import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
+import { selfHosted } from '@/lib/self-hosted'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { GitHubIcon } from '@/components/icons/GitHubIcon'
 import { formatTokens } from './usage-formatters'
@@ -220,7 +222,9 @@ export function CardFooter(props: {
             marginLeft: 5
           }}
         >
-          {t('auto.components.stats.share.card.utils.19f4b4dc75', 'github.com/stablyai/orca')}
+          {selfHosted
+            ? MYGORCA_GITHUB_URL.replace(/^https?:\/\//, '')
+            : t('auto.components.stats.share.card.utils.19f4b4dc75', 'github.com/stablyai/orca')}
         </span>
       </div>
     </div>

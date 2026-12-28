@@ -14,6 +14,12 @@ describe('brandSelfHostedText', () => {
     expect(brandSelfHostedText('Remote Orca Servers · Orca Dark')).toBe(
       'Remote Mygorca Servers · Mygorca Dark'
     )
+    expect(brandSelfHostedText('Non-Orca worktrees and Orca-created branches')).toBe(
+      'Non-Mygorca worktrees and Mygorca-created branches'
+    )
+    expect(brandSelfHostedText('Orca-managed Codex account · Orca-线性')).toBe(
+      'Mygorca-managed Codex account · Mygorca-线性'
+    )
     expect(brandSelfHostedText('Mygorca')).toBe('Mygorca')
   })
 

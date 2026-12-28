@@ -34,6 +34,7 @@ export function createMygoDeviceCredential(
     ? deviceToken.slice(migratedPrefix.length)
     : undefined
   let deviceId: string | undefined
+  let revokedDeviceId: string | undefined
   let plan: Promise<WebRuntimeAuthPlan> | undefined
   let stopped: WebRuntimeClientError | undefined
   let activation: { deviceId: string; key: WebDeviceSigningKey; done: Promise<void> } | undefined
@@ -194,9 +195,13 @@ export function createMygoDeviceCredential(
       stop('device-revoked')
     },
     deviceRevoked: async (revokedId) => {
+      if (revokedDeviceId && revokedId === revokedDeviceId) {
+        return true
+      }
       if (stopped || !plan || revokedId !== deviceId) {
         return false
       }
+      revokedDeviceId = revokedId
       stop('device-revoked')
       // The sealed verdict names this signer. Forget the pairing even if cleanup fails.
       try {

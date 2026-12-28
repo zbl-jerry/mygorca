@@ -67,6 +67,7 @@ func TestGithubReleaseUpdateTransport(t *testing.T) {
 	}
 	for _, blocked := range []string{
 		"https://github.com/stablyai/orca/releases/latest/download/update-darwin-arm64.json",
+		"https://github.com/zbl-jerry/mygorca/releases/../../../stablyai/orca/releases/latest/download/update-darwin-arm64.json",
 		"https://github.com/other/repo/releases/download/v1/file.tar.gz",
 		"https://evil.example/file.tar.gz",
 		"http://release-assets.githubusercontent.com/file.tar.gz",
@@ -76,5 +77,14 @@ func TestGithubReleaseUpdateTransport(t *testing.T) {
 		if tr.allowedURL(req.URL) {
 			t.Errorf("expected blocked URL: %s", blocked)
 		}
+	}
+	mixedFeed := "https://github.com/MyOrg/MyGorca/releases/latest/download/update-darwin-arm64.json"
+	mixedTr := updateTransport{
+		origin:            "https://github.com",
+		githubReleaseBase: githubReleasePrefix(mixedFeed),
+	}
+	req, _ := http.NewRequest(http.MethodGet, "https://github.com/MyOrg/MyGorca/releases/download/v0.1.9/mygorca-0.1.9-darwin-arm64.tar.gz", nil)
+	if !mixedTr.allowedURL(req.URL) {
+		t.Errorf("expected mixed-case GitHub repo URL to be allowed")
 	}
 }

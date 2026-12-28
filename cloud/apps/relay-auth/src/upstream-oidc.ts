@@ -79,7 +79,7 @@ export function upstreamOidc(config: UpstreamConfig, callback: string) {
       if (Array.isArray(payload.aud) && payload.aud.length > 1 && payload.azp !== config.clientId) throw new Error('invalid_authorized_party')
       let claims = payload
       let avatarUrl = normalizePicture(payload.picture)
-      if ((!payload.email || !payload.name) && document.userinfo_endpoint && result.access_token) {
+      if ((!payload.email || payload.email_verified === undefined || !payload.name) && document.userinfo_endpoint && result.access_token) {
         let userinfo: { sub: string; email?: string; email_verified?: boolean; name?: string; picture?: unknown } | undefined
         try {
           userinfo = z.object({ sub: z.string(), email: z.string().optional(), email_verified: z.boolean().optional(), name: z.string().optional(), picture: z.unknown().optional() }).parse(await json(document.userinfo_endpoint, { headers: { authorization: `Bearer ${result.access_token}` } }))
@@ -87,7 +87,20 @@ export function upstreamOidc(config: UpstreamConfig, callback: string) {
         if (userinfo) {
           if (userinfo.sub !== payload.sub) throw new Error('invalid_userinfo')
           avatarUrl ??= normalizePicture(userinfo.picture)
-          claims = { ...payload, email: payload.email ?? userinfo.email, email_verified: payload.email ? payload.email_verified : userinfo.email_verified, name: payload.name ?? userinfo.name }
+          const sameEmail = !userinfo.email || userinfo.email.toLowerCase() === String(payload.email ?? '').toLowerCase()
+          const emailVerified = payload.email
+            ? payload.email_verified === true
+              ? true
+              : payload.email_verified === undefined && sameEmail
+                ? userinfo.email_verified
+                : payload.email_verified
+            : userinfo.email_verified
+          claims = {
+            ...payload,
+            email: payload.email ?? userinfo.email,
+            email_verified: emailVerified,
+            name: payload.name ?? userinfo.name
+          }
         }
       }
       if (claims.email_verified !== true) throw new Error('email_unverified')

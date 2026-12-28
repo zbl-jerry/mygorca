@@ -48,7 +48,7 @@ export function buildShortcutRowVisibility(
     rows: group.items
       .filter(
         (item) =>
-          (!selfHosted || !item.id.startsWith('browser.')) &&
+          (!selfHosted || (!item.id.startsWith('browser.') && !item.id.startsWith('voice.'))) &&
           (options.managedBrowserCreationEnabled ||
             (item.id !== 'tab.newBrowser' && item.id !== 'tab.newBrowserSplitRight')) &&
           (options.mobileEmulatorCreationEnabled || item.id !== 'tab.newSimulator') &&

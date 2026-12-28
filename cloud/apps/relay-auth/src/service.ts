@@ -209,7 +209,7 @@ export async function createService(config: Config) {
       } catch { limiter.failure(); return fail('invalid_grant', 401) }
     }
     let params: NonNullable<ReturnType<typeof validAuth>>
-    try { const parsed = validAuth(saved); if (!parsed) throw new Error(); params = parsed } catch { limiter.failure(); audit('callback_invalid_state'); return fail('invalid_grant', 401) }
+    try { const parsed = validAuth(saved); if (!parsed) throw new Error('invalid_auth_params'); params = parsed } catch { limiter.failure(); audit('callback_invalid_state'); return fail('invalid_grant', 401) }
     const reject = (reason: string, cancelled = false) => {
       if (!cancelled) limiter.failure()
       audit(reason)
@@ -297,6 +297,8 @@ export async function createService(config: Config) {
   app.post('/v1/desktop/auth/capabilities', c => { const s = getSession(bearer(c.req.header('authorization'))); return s && identityAllowed(s) ? c.json(info(s)) : fail('unauthorized', 401) })
   app.post('/v1/desktop/auth/org', c => getSession(bearer(c.req.header('authorization'))) ? fail('organization_not_found', 403) : fail('unauthorized', 401))
   app.post('/v1/desktop/auth/profile', async c => {
+    const limit = rate(c, 'profile', 60, 10)
+    if (limit.limited) return fail('rate_limited', 429)
     const input = z.object({ refreshToken: str, orgId: str.optional(), name: str.optional() }).safeParse(await body(c.req.raw))
     db.exec('BEGIN IMMEDIATE')
     try {
@@ -307,6 +309,9 @@ export async function createService(config: Config) {
       if (input.data.orgId) { db.exec('COMMIT'); return fail('organization_not_found', 403) }
       const refresh = db.prepare('SELECT session FROM refresh WHERE hash=? AND used=0').get(hash(input.data.refreshToken)) as { session: string } | undefined
       if (refresh?.session !== s.id) { db.exec('COMMIT'); return fail('invalid_grant', 401) }
+      const activeCount = (db.prepare('SELECT COUNT(*) as count FROM sessions WHERE user_id IS ? AND revoked=0 AND expires>?').get(s.user_id, Date.now()) as { count: number }).count
+      if (activeCount >= 64) { db.exec('COMMIT'); return fail('too_many_sessions', 429) }
+      limit.failure()
       const next = { ...s, id: randomUUID(), profile: randomUUID(), revoked: 0 }
       persistSession(next)
       const result = issue(next); db.exec('COMMIT'); return c.json(result)

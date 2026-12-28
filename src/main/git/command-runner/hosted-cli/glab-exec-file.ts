@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { addWslEnvKeys } from '../../../../shared/shell/wsl/wsl-env'
 import { withConfiguredProxyEnv } from '../../../network/configured-proxy-child-env'
 import { extractExecError, parseRetryAfterMs } from '../process-capture/exec-error'
@@ -54,7 +55,14 @@ export async function glabExecFileAsync(
 ): Promise<{ stdout: string; stderr: string; stdoutTruncated?: boolean }> {
   ;({ args, options } = redirectPortedHostnameToEnv(args, options))
   // WSLENV is not extended, so wsl.exe-routed glab keeps the distro's proxy like WSL terminals.
-  const env = withConfiguredProxyEnv(options.env)
+  const baseEnv = isSelfHostedBuild()
+    ? Object.fromEntries(
+        Object.entries(options.env ?? process.env).filter(
+          ([key]) => key !== 'GITLAB_TOKEN' && key !== 'GLAB_TOKEN'
+        )
+      )
+    : options.env
+  const env = withConfiguredProxyEnv(baseEnv)
   let resolved = await resolveCommandAsync('glab', args, options.cwd, options.wslDistro, { env })
   const timeoutMs = options.timeout ?? DEFAULT_GLAB_EXEC_TIMEOUT_MS
   let lastError: unknown
@@ -93,6 +101,7 @@ export async function glabExecFileAsync(
       lastError = err
       const { stderr } = extractExecError(err)
       if (
+        !isSelfHostedBuild() &&
         process.platform === 'win32' &&
         !attemptedDefaultWslFallback &&
         resolved.wsl === null &&

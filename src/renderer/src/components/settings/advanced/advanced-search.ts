@@ -8,7 +8,7 @@ import { selfHosted } from '@/lib/self-hosted'
 import { hasMygo } from '@/web/preload-api/mygo'
 import { searchKeywords } from '../search/settings-search-keywords'
 
-const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(() => ({
+export const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(() => ({
   hostProxy: {
     title: translate('web.mygo.hostProxyTitle', 'Host proxy'),
     description: translate(

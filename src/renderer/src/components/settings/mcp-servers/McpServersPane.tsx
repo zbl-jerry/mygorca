@@ -6,6 +6,9 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { selfHosted } from '@/lib/self-hosted'
+import { isMygoRelaySettingsTarget } from '../host-scope/settings-host-scope'
+import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { botToolErrorMessage } from '@/components/bots/tools/bot-tools-client'
 import type { BotToolInput } from '../../../../../shared/bot-tools'
@@ -40,7 +43,7 @@ import {
 import { McpAddServerRow, McpDiscoveredRow, McpServerListRow } from './McpServerRows'
 import { McpServerSignInDialog, type McpSignInServer } from './McpServerSignInDialog'
 import { McpServersAddDialog } from './McpServersAddDialog'
-import { McpEmptyHost } from './McpEmptyHost'
+import { McpCopyProgressBanner, McpEmptyHost, type McpCopyProgress } from './McpEmptyHost'
 import { showMcpServerChangeToast } from './mcp-server-change-toast'
 import { useMountedRef } from '@/hooks/useMountedRef'
 
@@ -52,8 +55,6 @@ function withoutSecrets({ server }: McpServerDetails): BotToolInput {
     ? { name: server.name, url: server.url, transport: 'http', headers: [] }
     : { name: server.name, command: server.command, args: server.args, env: [] }
 }
-
-type CopyProgress = { done: number; total: number; fromHost: string }
 
 export function McpServersPane({
   target: given,
@@ -77,7 +78,7 @@ export function McpServersPane({
   const [adding, setAdding] = useState(false)
   const [signingIn, setSigningIn] = useState<McpSignInServer | null>(null)
   const [moving, setMoving] = useState<ReadonlySet<string>>(new Set())
-  const [copyProgress, setCopyProgress] = useState<CopyProgress | null>(null)
+  const [copyProgress, setCopyProgress] = useState<McpCopyProgress | null>(null)
   const copyingRef = useRef(false)
 
   const refresh = async () => {
@@ -109,6 +110,7 @@ export function McpServersPane({
     )
   }
 
+  const isRelay = isMygoRelaySettingsTarget(target)
   const own = list.servers.filter((server) => !server.plugin)
   const fromPlugins = list.servers.filter((server) => server.plugin)
   const summary = (server: McpServerView): string => {
@@ -130,12 +132,12 @@ export function McpServersPane({
         summary={summary(server)}
         onOpen={() => onOpenServer(server.id, title)}
         onSignIn={
-          mcpServerNeedsSignIn(server)
+          !selfHosted && !isRelay && mcpServerNeedsSignIn(server)
             ? () => setSigningIn({ id: server.id, name: server.name, detail: server.detail })
             : undefined
         }
         onEnterKey={
-          mcpServerKeyMissing(server) && !server.plugin
+          !isRelay && mcpServerKeyMissing(server) && !server.plugin
             ? () => onOpenServer(server.id, title, { enterKey: true })
             : undefined
         }
@@ -299,7 +301,7 @@ export function McpServersPane({
             : undefined
         }
         action={
-          firstRun && movable.length > 1 ? (
+          !isRelay && firstRun && movable.length > 1 ? (
             <Button
               variant="outline"
               size="sm"
@@ -316,9 +318,9 @@ export function McpServersPane({
             <McpDiscoveredRow
               key={server.key}
               server={server}
-              busy={moving.has(server.key)}
-              onMove={() => void move([server])}
-              onCopy={() => runImport([server], 'copy')}
+              busy={isRelay || moving.has(server.key)}
+              onMove={() => !isRelay && void move([server])}
+              onCopy={() => !isRelay && runImport([server], 'copy')}
               onOpenFile={
                 canOpenLocalFile
                   ? (path) =>
@@ -336,32 +338,16 @@ export function McpServersPane({
 
   return (
     <>
+      {isRelay ? <RelaySettingsNotice /> : null}
       {errorBanner}
-      {copyProgress ? (
-        <div
-          className="flex items-center gap-2 rounded-xl border border-border bg-card/50 px-4 py-3 text-sm text-muted-foreground"
-          role="status"
-        >
-          <Loader2 className="size-4 shrink-0 animate-spin" />
-          <span>
-            {t(
-              'settings.mcpServers.empty.copyProgress',
-              'Copying servers from {{host}} ({{done}} of {{total}})… Saved keys and sign-ins aren’t copied.',
-              {
-                host: copyProgress.fromHost,
-                done: copyProgress.done,
-                total: copyProgress.total
-              }
-            )}
-          </span>
-        </div>
-      ) : null}
+      {copyProgress ? <McpCopyProgressBanner progress={copyProgress} /> : null}
       {empty ? (
         <McpEmptyHost
           target={target}
           hostName={hostName}
           copying={copyProgress !== null}
           refreshing={isBusyRefreshing}
+          readOnly={isRelay}
           onAdd={() => setAdding(true)}
           onRefresh={refresh}
           onCopyFromLocal={runCopyFromLocal}
@@ -373,12 +359,14 @@ export function McpServersPane({
             <SettingsGroupScrollRows preserveRowState rowCount={own.length} label={yoursTitle}>
               {own.map((server) => row(server, mcpServerLine(server)))}
             </SettingsGroupScrollRows>
-            <McpAddServerRow
-              label={t('settings.mcpServers.addServer', 'Add a server')}
-              onOpen={() => setAdding(true)}
-            />
+            {!isRelay && (
+              <McpAddServerRow
+                label={t('settings.mcpServers.addServer', 'Add a server')}
+                onOpen={() => setAdding(true)}
+              />
+            )}
           </SettingsGroup>
-          {fromPlugins.length > 0 ? (
+          {fromPlugins.length > 0 && (
             <SettingsGroup title={fromPluginsTitle}>
               <SettingsGroupScrollRows
                 preserveRowState
@@ -388,24 +376,28 @@ export function McpServersPane({
                 {fromPlugins.map((server) => row(server, server.plugin?.name ?? ''))}
               </SettingsGroupScrollRows>
             </SettingsGroup>
-          ) : null}
+          )}
           {firstRun ? null : foundGroup}
         </>
       )}
-      <McpServersAddDialog
-        target={target}
-        servers={list.servers}
-        open={adding}
-        onOpenChange={setAdding}
-        onSignIn={setSigningIn}
-        onManage={(server) => onOpenServer(server.id, mcpServerTitle(server.name))}
-      />
-      <McpServerSignInDialog
-        target={target}
-        hostName={hostName}
-        server={signingIn}
-        onClose={() => setSigningIn(null)}
-      />
+      {!isRelay && (
+        <McpServersAddDialog
+          target={target}
+          servers={list.servers}
+          open={adding}
+          onOpenChange={setAdding}
+          onSignIn={selfHosted ? () => {} : setSigningIn}
+          onManage={(server) => onOpenServer(server.id, mcpServerTitle(server.name))}
+        />
+      )}
+      {!selfHosted && !isRelay && (
+        <McpServerSignInDialog
+          target={target}
+          hostName={hostName}
+          server={signingIn}
+          onClose={() => setSigningIn(null)}
+        />
+      )}
     </>
   )
 }

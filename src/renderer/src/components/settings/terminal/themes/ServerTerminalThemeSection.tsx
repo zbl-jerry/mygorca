@@ -19,7 +19,11 @@ import {
   SettingsSwitchRow
 } from '../../form-controls/SettingsFormControls'
 import { SettingsHostScopeUnavailableNotice } from '../../host-scope/SettingsHostScopePicker'
-import type { SettingsHostScope } from '../../host-scope/settings-host-scope'
+import { RelaySettingsNotice } from '../../host-scope/RelaySettingsNotice'
+import {
+  isMygoRelaySettingsTarget,
+  type SettingsHostScope
+} from '../../host-scope/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,
@@ -95,7 +99,9 @@ export function ServerTerminalThemeSection({
     updateFailedMessage: getHostSettingUpdateFailedMessage(hostLabel, t)
   })
   const values = setting.state === 'ready' ? setting.value : null
+  const isRelay = isMygoRelaySettingsTarget(hostScope.target)
   const ready = hostScope.available && values !== null
+  const editable = ready && !isRelay
   const isLightTarget = target === 'light'
   const matchDarkMode = values ? !values.terminalUseSeparateLightTheme : false
   const showThemePicker = !isLightTarget || !matchDarkMode
@@ -182,6 +188,11 @@ export function ServerTerminalThemeSection({
 
   return (
     <SettingsGroupSubsection title={title} description={description}>
+      {isRelay ? (
+        <div className="py-2">
+          <RelaySettingsNotice />
+        </div>
+      ) : null}
       {setting.state === 'error' ? (
         <div
           role="alert"
@@ -272,9 +283,9 @@ export function ServerTerminalThemeSection({
               'Share the dark terminal theme in light mode.'
             )}
             checked={matchDarkMode}
-            disabled={!ready}
+            disabled={!editable}
             onChange={() => {
-              if (!values) {
+              if (!values || isRelay) {
                 return
               }
               const nextSeparate = !values.terminalUseSeparateLightTheme
@@ -323,9 +334,9 @@ export function ServerTerminalThemeSection({
               description={pickerDescription}
               selectedTheme={selectedTheme}
               themeOptions={themeOptions}
-              disabled={!ready}
+              disabled={!editable}
               onSelectTheme={(theme) => {
-                if (!values) {
+                if (!values || isRelay) {
                   return
                 }
                 const key = isLightTarget ? 'terminalThemeLight' : 'terminalThemeDark'

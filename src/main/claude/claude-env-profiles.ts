@@ -245,6 +245,11 @@ export class ClaudeEnvProfiles {
     }
   }
 
+  hasBinding(sessionId: string): boolean {
+    const state = readCatalog(this.file)
+    return Boolean(state?.bindings[`chat:${sessionId}`])
+  }
+
   resolve(
     sessionId: string,
     env?: Record<string, string | undefined>,
