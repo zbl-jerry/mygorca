@@ -36496,6 +36496,15 @@
       "pairServerFirst": "Pair this web client with an Orca server first."
     },
     "mygo": {
+      "claudeProfilesDescription": "Configure Claude gateways and models for this host. Claude CLI handles authentication.",
+      "claude": {
+        "applyError": "Change cancelled or refused. Check the gateway and host connection.",
+        "authHint": "Claude CLI handles authentication. Use only trusted gateways. New profiles store no secrets.",
+        "unavailable": "Cannot launch. Copy the gateway and models into a new profile.",
+        "invalidGateway": "Use HTTPS or local HTTP without credentials, a query or a fragment.",
+        "routeDesc": "Claude CLI handles authentication. This profile skips user, project and local settings to protect the chosen route. Enter only a trusted gateway URL and model names, never secrets.",
+        "rebindWarning": "Restarting chat {{sessionId}} may send its entire history and attachments to a different gateway. Claude CLI handles authentication. Only continue if you trust that destination."
+      },
       "refreshed": "Refreshed",
       "unavailable": "Check unavailable",
       "permissionError": "Could not check Accessibility permission. Try again.",

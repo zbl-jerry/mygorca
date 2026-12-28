@@ -36506,6 +36506,7 @@
         "enabled": "已启用",
         "disabled": "已禁用",
         "defaultBadge": "默认",
+        "rebindWarning": "重新启动会话 {{sessionId}} 可能会向另一个网关发送完整的聊天记录和附件。认证由 Claude CLI 处理。请仅在信任目标网关时继续。",
         "authHint": "认证由 Claude CLI 处理。请只使用可信网关。新配置不保存密钥。",
         "unavailable": "无法启动。可复制网关和模型设置来新建配置。",
         "usageCounts": "{{sessions}} 个会话 · {{jobs}} 个自动化 · {{running}} 个运行中",

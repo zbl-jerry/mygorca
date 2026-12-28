@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -44,6 +45,7 @@ function RecoveryDialog({
   profiles: ClaudeProfile[]
   finish: (p?: ClaudeProfile) => void
 }) {
+  const t = useTranslate()
   const [selected, select] = useState<ClaudeProfile>()
   return (
     <Dialog
@@ -58,9 +60,12 @@ function RecoveryDialog({
         <DialogHeader>
           <DialogTitle>Confirm Claude route change</DialogTitle>
           <DialogDescription>
-            {previous.reason} Restarting chat {previous.sessionId} may send its entire history and
-            attachments to a different gateway. Claude CLI handles authentication. Only continue if
-            you trust that destination.
+            {previous.reason}{' '}
+            {t(
+              'web.mygo.claude.rebindWarning',
+              'Restarting chat {{sessionId}} may send its entire history and attachments to a different gateway. Claude CLI handles authentication. Only continue if you trust that destination.',
+              { sessionId: previous.sessionId }
+            )}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2 break-all text-sm">

@@ -38,6 +38,7 @@ it.each(['chat', 'terminal'] as const)(
     const launch = surface === 'chat' ? launchAutomationChatAgent : launchAutomationTerminalAgent
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: an invalid binding must refuse before touching the runtime
     const runtime = {} as OrcaRuntimeService
+    const scheduledAt = Date.UTC(2026, 0, 1)
     for (const scenario of ['unreadable', 'rebound', 'edited', 'manual', 'invalid'] as const) {
       const automation = store.createAutomation({
         name: scenario,
@@ -48,7 +49,7 @@ it.each(['chat', 'terminal'] as const)(
         workspaceMode: 'existing',
         workspaceId: 'r1::wt1',
         rrule: '*/5 * * * *',
-        dtstart: Date.now(),
+        dtstart: scheduledAt,
         timezone: 'UTC',
         launchSetupPatch: { surface }
       })
@@ -80,7 +81,7 @@ it.each(['chat', 'terminal'] as const)(
       }
       const run = await runs.createRun(
         automation,
-        Date.now(),
+        scheduledAt,
         scenario === 'manual' ? 'manual' : 'scheduled'
       )
       const failed = await requestAutomationDispatch(
