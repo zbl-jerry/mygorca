@@ -1,6 +1,5 @@
 import { OPENCODE_NATIVE_PROMPT_VERSIONS } from '../../../shared/agent-launch/startup/opencode-cli-version'
-import { cancelUnreadResponseBody } from '../../lib/unread-response-body'
-import { parseAgentHookEndpointFile } from '../../../shared/agent-hook-listener/transport/agent-hook-endpoint-file'
+import { AGENT_HOOK_ENDPOINT_PARSER_SOURCE } from '../../../shared/agent-hook-listener/transport/agent-hook-endpoint-file'
 import {
   OPENCODE_STARTUP_PROMPT_SHA256_ENV,
   OPENCODE_STARTUP_PROMPT_NONCE_ENV,
@@ -11,8 +10,7 @@ import {
 
 export function getOpenCodeStartupPromptSource(): string {
   return String.raw`
-const parseEndpoint = ${parseAgentHookEndpointFile.toString()};
-const cancelUnreadResponseBody = ${cancelUnreadResponseBody.toString()};
+${AGENT_HOOK_ENDPOINT_PARSER_SOURCE}
 async function claimStartupPrompt(nonce, digest, endpoint, requestId) {
   let response;
   try {
@@ -32,7 +30,7 @@ async function claimStartupPrompt(nonce, digest, endpoint, requestId) {
     // A lost grant response can be replayed with the same operation ID until expiry.
     return "pending";
   } finally {
-    if (response) await cancelUnreadResponseBody(response);
+    try { await response?.body?.cancel(); } catch {}
   }
 }
 async function submitStartupPrompt(ctx) {

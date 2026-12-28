@@ -1,11 +1,5 @@
-export type AgentHookEndpoint = {
-  port: string
-  token: string
-  env: string
-  version: string
-}
-
-export function parseAgentHookEndpointFile(contents: string): AgentHookEndpoint {
+// Bun AOT strips function bodies from toString(); both plugins need standalone JavaScript.
+export const AGENT_HOOK_ENDPOINT_PARSER_SOURCE = String.raw`function parseEndpoint(contents) {
   const values = Object.fromEntries(
     contents
       .split(/\r?\n/)
@@ -31,4 +25,4 @@ export function parseAgentHookEndpointFile(contents: string): AgentHookEndpoint 
     env: values.ORCA_AGENT_HOOK_ENV,
     version: values.ORCA_AGENT_HOOK_VERSION
   }
-}
+}`
