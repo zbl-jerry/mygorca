@@ -1,3 +1,7 @@
+import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
+import { normalizeKagiSessionLink } from '../../../../shared/browser/navigation/browser-url'
+import { isLegacyOpenCodeSessionCookie } from '../../leasing-ssh-ptys/secret-validation'
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { getSecretStore, hasSecretStore } from '../../../../shared/secure-storage/secret-store'
 import {
   PROTECTED_SECRET_SLOT,
@@ -11,6 +15,7 @@ import {
   normalizeSshPtyConsumerRecovery
 } from '../../leasing-ssh-ptys/ssh-normalization'
 import {
+  retainLegacyOpenCodeGoApiKey,
   isLegacyPlaintextOpenCodeGoApiKey,
   LEGACY_OPENCODE_GO_API_KEY_SLOT
 } from './legacy-opencode-go-api-key-migration'
@@ -28,9 +33,14 @@ export function collectProfileSecretsForHydration(rawState: unknown): ProfileSec
   if (!isPlainRecord(rawState)) {
     return { unseals, seals }
   }
+  const selfHosted = isSelfHostedBuild()
   const settings = isPlainRecord(rawState.settings) ? rawState.settings : null
   if (settings) {
-    if (typeof settings.opencodeSessionCookie === 'string' && settings.opencodeSessionCookie) {
+    if (
+      !selfHosted &&
+      typeof settings.opencodeSessionCookie === 'string' &&
+      settings.opencodeSessionCookie
+    ) {
       unseals.push({
         slot: PROTECTED_SECRET_SLOT.opencodeSessionCookie,
         ciphertext: settings.opencodeSessionCookie
@@ -43,6 +53,7 @@ export function collectProfileSecretsForHydration(rawState: unknown): ProfileSec
       })
     }
     if (
+      !selfHosted &&
       typeof settings.opencodeGoApiKey === 'string' &&
       settings.opencodeGoApiKey &&
       isLegacyPlaintextOpenCodeGoApiKey(settings.opencodeGoApiKey)
@@ -54,7 +65,12 @@ export function collectProfileSecretsForHydration(rawState: unknown): ProfileSec
     }
   }
   const ui = isPlainRecord(rawState.ui) ? rawState.ui : null
-  if (ui && typeof ui.browserKagiSessionLink === 'string' && ui.browserKagiSessionLink) {
+  if (
+    !selfHosted &&
+    ui &&
+    typeof ui.browserKagiSessionLink === 'string' &&
+    ui.browserKagiSessionLink
+  ) {
     unseals.push({
       slot: PROTECTED_SECRET_SLOT.browserKagiSessionLink,
       ciphertext: ui.browserKagiSessionLink
@@ -123,4 +139,43 @@ export async function hydrateProfileSecretsForLoad(
     await Promise.all(pending)
   }
   return target
+}
+
+export function loadOpenCodeSecrets(
+  settings: PersistedState['settings'],
+  secrets: ProtectedSecretPersistence
+): void {
+  if (isSelfHostedBuild() && settings) {
+    const cookie = settings.opencodeSessionCookie
+    if (typeof cookie === 'string') {
+      secrets.retainSealed(PROTECTED_SECRET_SLOT.opencodeSessionCookie, cookie)
+    }
+    settings.opencodeSessionCookie = ''
+  } else if (settings?.opencodeSessionCookie) {
+    settings.opencodeSessionCookie = secrets.decrypt(
+      PROTECTED_SECRET_SLOT.opencodeSessionCookie,
+      settings.opencodeSessionCookie,
+      isLegacyOpenCodeSessionCookie
+    )
+  }
+  retainLegacyOpenCodeGoApiKey(settings, secrets)
+}
+
+export function loadKagiSecret(
+  ui: PersistedState['ui'],
+  secrets: ProtectedSecretPersistence
+): void {
+  if (isSelfHostedBuild() && ui) {
+    const link = ui.browserKagiSessionLink
+    if (typeof link === 'string') {
+      secrets.retainSealed(PROTECTED_SECRET_SLOT.browserKagiSessionLink, link)
+    }
+    ui.browserKagiSessionLink = null
+  } else if (ui?.browserKagiSessionLink) {
+    ui.browserKagiSessionLink = secrets.decrypt(
+      PROTECTED_SECRET_SLOT.browserKagiSessionLink,
+      ui.browserKagiSessionLink,
+      (value) => normalizeKagiSessionLink(value) !== null
+    )
+  }
 }

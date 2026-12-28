@@ -1,7 +1,7 @@
 import type { PreflightStatus } from '../../../../../preload/api/preflight/preflight-api'
 
-export type GhStatus = 'checking' | 'connected' | 'not-installed' | 'not-authenticated'
-export type GlabStatus = GhStatus
+export type GlabStatus = 'checking' | 'connected' | 'not-installed' | 'not-authenticated'
+export type GhStatus = GlabStatus | 'installed'
 export type BitbucketStatus = 'checking' | 'connected' | 'not-configured' | 'not-authenticated'
 export type AzureDevOpsStatus = 'checking' | 'configured' | 'not-configured' | 'not-authenticated'
 export type GiteaStatus = 'checking' | 'configured' | 'not-configured' | 'not-authenticated'
@@ -67,6 +67,9 @@ export function giteaStatusFromPreflight(status: GiteaPreflightStatus | undefine
 function ghStatusFromPreflight(status: PreflightStatus['gh']): GhStatus {
   if (!status.installed) {
     return 'not-installed'
+  }
+  if (status.authDeferred) {
+    return 'installed'
   }
   return status.authenticated ? 'connected' : 'not-authenticated'
 }

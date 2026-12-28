@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -179,6 +180,9 @@ export async function readClaudeOAuthCredentials(
   options?: ClaudeOAuthCredentialReadOptions,
   signal?: AbortSignal
 ): Promise<ClaudeOAuthCredentialReadResult> {
+  if (isSelfHostedBuild()) {
+    return { ...emptyClaudeOAuthCredentialReadResult(), unavailable: true }
+  }
   const keychain =
     process.platform === 'darwin'
       ? await readClaudeKeychainCredentials(options)

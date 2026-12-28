@@ -1,3 +1,5 @@
+import { selfHosted } from '@/lib/self-hosted'
+import { buildEnvironmentSetupAgentPrompt } from '../../../../../../shared/workspace-setup/environment-doctor/environment-setup-agent-prompt'
 import { ArrowRight, Bot, Check, Copy, Loader2, RefreshCw, Server } from 'lucide-react'
 import { useUserManagedRepos } from '@/store/repos/user-managed-repos'
 import type React from 'react'
@@ -31,8 +33,9 @@ type RecipeCatalogEntry = Awaited<
 >[number]
 
 // Keep the nudge short; the skill owns provider choice, setup, authentication and validation.
-const AGENT_PROMPT =
-  'Use the orca-per-workspace-env skill to set up a per-workspace environment for this repo.'
+const AGENT_PROMPT = selfHosted
+  ? buildEnvironmentSetupAgentPrompt({})
+  : 'Use the orca-per-workspace-env skill to set up a per-workspace environment for this repo.'
 
 export function EphemeralVmsPane(): React.JSX.Element {
   const t = useTranslate()
@@ -64,6 +67,7 @@ export function EphemeralVmsPane(): React.JSX.Element {
     error: skillError,
     refresh: refreshSkill
   } = useInstalledAgentSkill(EPHEMERAL_VMS_SKILL_NAME, {
+    enabled: !selfHosted,
     discoveryTarget: activeSkillRuntime.discoveryTarget,
     sourceKinds: GLOBAL_AGENT_SKILL_SOURCE_KINDS
   })
@@ -175,54 +179,60 @@ export function EphemeralVmsPane(): React.JSX.Element {
 
   return (
     <div className="space-y-6" data-settings-section="ephemeral-vms">
-      <AgentSkillSetupPanel
-        title={t(
-          'auto.components.settings.EphemeralVmsPane.cloudVmSkillTitle',
-          'Cloud VM setup skill'
-        )}
-        description={t(
-          'auto.components.settings.EphemeralVmsPane.skillDescription',
-          'Sets up, builds, authenticates, and validates repo-owned environment recipes.'
-        )}
-        skillNames={[EPHEMERAL_VMS_SKILL_NAME]}
-        installed={skillDetected}
-        loading={skillLoading}
-        error={activeSkillRuntime.installDisabledReason ?? skillError}
-        installDisabled={Boolean(activeSkillRuntime.installDisabledReason)}
-        icon={<Server className="size-5" />}
-        onRecheck={refreshSkill}
-        freshnessSkillName={
-          activeSkillRuntime.canUseSkillFreshness ? EPHEMERAL_VMS_SKILL_NAME : undefined
-        }
-      />
+      {!selfHosted && (
+        <AgentSkillSetupPanel
+          title={t(
+            'auto.components.settings.EphemeralVmsPane.cloudVmSkillTitle',
+            'Cloud VM setup skill'
+          )}
+          description={t(
+            'auto.components.settings.EphemeralVmsPane.skillDescription',
+            'Sets up, builds, authenticates, and validates repo-owned environment recipes.'
+          )}
+          skillNames={[EPHEMERAL_VMS_SKILL_NAME]}
+          installed={skillDetected}
+          loading={skillLoading}
+          error={activeSkillRuntime.installDisabledReason ?? skillError}
+          installDisabled={Boolean(activeSkillRuntime.installDisabledReason)}
+          icon={<Server className="size-5" />}
+          onRecheck={refreshSkill}
+          freshnessSkillName={
+            activeSkillRuntime.canUseSkillFreshness ? EPHEMERAL_VMS_SKILL_NAME : undefined
+          }
+        />
+      )}
 
       <div className="space-y-3 rounded-lg border border-border/60 bg-card/30 p-4">
-        <div className="text-sm font-medium">
-          {t(
-            'auto.components.settings.EphemeralVmsPane.whatTitle',
-            'What the skill does, with you'
-          )}
-        </div>
-        <ul className="space-y-2">
-          <WhatItem
-            text={t(
-              'auto.components.settings.EphemeralVmsPane.whatScaffold',
-              'Writes the recipe & scripts for your provider — connected over an Orca server or SSH.'
-            )}
-          />
-          <WhatItem
-            text={t(
-              'auto.components.settings.EphemeralVmsPane.whatBuild',
-              'Builds a reusable base image and signs your agent in.'
-            )}
-          />
-          <WhatItem
-            text={t(
-              'auto.components.settings.EphemeralVmsPane.whatValidate',
-              'Validates it so you can create a workspace on it.'
-            )}
-          />
-        </ul>
+        {!selfHosted && (
+          <>
+            <div className="text-sm font-medium">
+              {t(
+                'auto.components.settings.EphemeralVmsPane.whatTitle',
+                'What the skill does, with you'
+              )}
+            </div>
+            <ul className="space-y-2">
+              <WhatItem
+                text={t(
+                  'auto.components.settings.EphemeralVmsPane.whatScaffold',
+                  'Writes the recipe & scripts for your provider — connected over an Orca server or SSH.'
+                )}
+              />
+              <WhatItem
+                text={t(
+                  'auto.components.settings.EphemeralVmsPane.whatBuild',
+                  'Builds a reusable base image and signs your agent in.'
+                )}
+              />
+              <WhatItem
+                text={t(
+                  'auto.components.settings.EphemeralVmsPane.whatValidate',
+                  'Validates it so you can create a workspace on it.'
+                )}
+              />
+            </ul>
+          </>
+        )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
           <Button
             type="button"

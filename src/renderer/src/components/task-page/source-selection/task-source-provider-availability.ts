@@ -44,7 +44,7 @@ function getProviderReason(
   if (!status.installed) {
     return 'unavailable-source-tool'
   }
-  if (status.fromWslCache || status.authTimedOut) {
+  if (status.authDeferred || status.fromWslCache || status.authTimedOut) {
     return null
   }
   if (!status.authenticated) {

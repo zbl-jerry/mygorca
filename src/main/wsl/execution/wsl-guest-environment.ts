@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
 import { runProcess } from '@orca/process-host'
 import { PROXY_ENVIRONMENT_KEYS } from '../../../shared/network/network-proxy'
 import {
@@ -113,7 +114,7 @@ async function probeGuestEnvironment(
     program: resolveWslExecutablePath(),
     args: buildWslExecArgs(distro, ['sh', '-c', captured.command]),
     // This path spawns wsl.exe directly; request UTF-8 or its UTF-16 errors corrupt the NUL-delimited payload (#9010).
-    env: { ...process.env, WSL_UTF8: '1' },
+    env: { ...snapshotGhEnv(), WSL_UTF8: '1' },
     cwd: resolveWslInteropSpawnCwd(),
     timeoutMs: Math.min(PROBE_TIMEOUT_MS, budgetMs),
     maxOutputBytes: PROBE_MAX_OUTPUT_BYTES,

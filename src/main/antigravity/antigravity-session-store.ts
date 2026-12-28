@@ -2,6 +2,8 @@
 // settings, plugin data, MCP credentials and installation identity, plus recoverable lazy migration
 // from canonical stores.
 
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { assertIsolatedAgySlot } from './native-account-access'
 import { randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import * as fs from 'node:fs/promises'
@@ -199,11 +201,8 @@ export async function prepareAntigravitySessionStore(input: {
   discardMigration?: () => Promise<void>
 }> {
   const plat = input.platform ?? process.platform
-  const { slotDir } = resolveAntigravitySessionSlot(
-    input.dataDirectory,
-    input.sessionId,
-    input.geminiDir
-  )
+  const { dataDirectory, sessionId, geminiDir } = input
+  const { slotDir } = resolveAntigravitySessionSlot(dataDirectory, sessionId, geminiDir)
   const isOwnedElsewhere =
     input.isConversationOwnedByOtherChat ??
     ((id: string) =>
@@ -227,6 +226,7 @@ export async function prepareAntigravitySessionStore(input: {
     if (plat !== 'win32') {
       await fs.chmod(slotDir, 0o700)
     }
+    await assertIsolatedAgySlot(slotDir, input.clearOverrideAuthState)
     const canon = input.canonicalAppDataDir
     const canonExists = (await statSafe(fs.stat(canon)))?.isDirectory() === true
     if (input.isOrcaOwnedHome) {
@@ -254,31 +254,32 @@ export async function prepareAntigravitySessionStore(input: {
       .catch((e: unknown) => {
         console.warn('[antigravity] shared mcp not unlinked from the session slot:', slotDir, e)
       })
-    const mcp = 'mcp_oauth_tokens.json'
-    await linkSharedFile(
-      join(canon, mcp),
-      join(slotDir, mcp),
-      plat,
-      input.isOrcaOwnedHome,
-      canonExists
-    )
     await shareAntigravityInstallationId(canon, slotDir, (source, target) =>
       linkSharedFile(source, target, plat, false, false)
     )
-    await syncCopy(join(canon, 'settings.json'), join(slotDir, 'settings.json'), plat)
-    const login = await copyAgyLoginIntoAppDataDir(
-      slotDir,
-      input.userHome,
-      input.isGoogleLogin,
-      input.env
-    )
-    if (login === 'pending') {
-      throw new Error('Antigravity is switching accounts; try again in a moment.')
-    }
-    if (!login || !(await keepAgySessionKeyringFallback(input, slotDir).catch(() => false))) {
-      await syncCopy(join(canon, KEYRING_MARKER), join(slotDir, KEYRING_MARKER), plat, true).catch(
-        () => undefined
+    if (!isSelfHostedBuild()) {
+      await syncCopy(join(canon, 'settings.json'), join(slotDir, 'settings.json'), plat)
+      const mcp = 'mcp_oauth_tokens.json'
+      await linkSharedFile(
+        join(canon, mcp),
+        join(slotDir, mcp),
+        plat,
+        input.isOrcaOwnedHome,
+        canonExists
       )
+      const login = await copyAgyLoginIntoAppDataDir(
+        slotDir,
+        input.userHome,
+        input.isGoogleLogin,
+        input.env
+      )
+      if (login === 'pending') {
+        throw new Error('Antigravity is switching accounts; try again in a moment.')
+      }
+      if (!login || !(await keepAgySessionKeyringFallback(input, slotDir).catch(() => false))) {
+        const marker = join(slotDir, KEYRING_MARKER)
+        await syncCopy(join(canon, KEYRING_MARKER), marker, plat, true).catch(() => undefined)
+      }
     }
     if (input.clearOverrideAuthState) {
       await clearStaleAgyOverrideAuthStateAt(join(slotDir, 'cache', 'acp-auth-state.json'))

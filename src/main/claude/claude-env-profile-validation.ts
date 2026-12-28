@@ -1,18 +1,12 @@
 import { createHash } from 'node:crypto'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
 import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { z } from 'zod'
-import type { SecretStore } from '../../shared/secure-storage/secret-store'
-import { PROXY_ENVIRONMENT_KEYS } from '../../shared/network/network-proxy'
-import {
-  catalog,
-  proxy,
-  token,
-  route,
-  type Catalog,
-  type Profile
-} from './claude-env-profile-schema'
+import { dirname, join } from 'node:path'
+import { isPrivateSetting } from '../claude-accounts/profiles/setup/claude-profile-private-settings'
+import { route } from '../../shared/self-hosted/claude-profile'
+import { catalog, legacyCatalog, type Catalog, type Profile } from './claude-env-profile-schema'
+
+const legacyFile = 'claude-env-profiles.json'
 
 export class ClaudeProfileRouteError extends Error {}
 
@@ -23,16 +17,17 @@ export function readJson(path: string): unknown {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
       return undefined
     }
-    throw new Error('Cannot read Claude profile or settings file')
+    throw new Error('Cannot read Claude profile registry')
   }
 }
 
 export function readCatalog(file: string): Catalog | undefined {
-  const raw = readJson(file)
+  const current = readJson(file)
+  const raw = current === undefined ? readJson(join(dirname(file), legacyFile)) : current
   if (raw === undefined) {
     return undefined
   }
-  const decoded = catalog.safeParse(raw)
+  const decoded = current === undefined ? legacyCatalog.safeParse(raw) : catalog.safeParse(raw)
   if (!decoded.success) {
     throw new Error('Invalid Claude profile registry')
   }
@@ -47,39 +42,46 @@ export function requireProfile(state: Catalog, profileId: string): Profile {
   return profile
 }
 
-export function checkSettings(home: string): void {
-  const value = readJson(join(home, '.claude', 'settings.json'))
-  if (value === undefined) {
-    return
-  }
-  const parsed = z.object({ env: z.record(z.string(), z.unknown()).optional() }).safeParse(value)
-  if (!parsed.success) {
-    throw new Error('Invalid ~/.claude/settings.json')
-  }
-  const conflicts = Object.keys(parsed.data.env ?? {}).filter(
-    (key) => managedKeys.has(key) || PROXY_ENVIRONMENT_KEYS.includes(key)
-  )
-  if (conflicts.length) {
-    throw new Error(`Conflicting ~/.claude/settings.json env: ${conflicts.join(', ')}`)
+export function clearClaudeRouteEnv(env: NodeJS.ProcessEnv): void {
+  for (const key of Object.keys(env)) {
+    if (
+      isPrivateSetting(key) ||
+      key === 'CLAUDE_SECURESTORAGE_CONFIG_DIR' ||
+      Object.hasOwn(route.shape, key)
+    ) {
+      delete env[key]
+    }
   }
 }
-export const managedKeys = new Set([
-  ...Object.keys(route.shape),
-  'ANTHROPIC_API_KEY',
-  'ANTHROPIC_AUTH_TOKEN',
-  'CLAUDE_CODE_OAUTH_TOKEN',
-  'CLAUDE_CONFIG_DIR',
-  'CLAUDE_CODE_USE_BEDROCK',
-  'CLAUDE_CODE_USE_VERTEX',
-  'CLAUDE_CODE_USE_FOUNDRY',
-  'ANTHROPIC_CUSTOM_HEADERS'
-])
+
+export function copyRoute(state: Catalog, id: string) {
+  const result = route.safeParse(requireProfile(state, id).route)
+  if (!result.success) {
+    throw new ClaudeProfileRouteError('Create a new profile with a valid gateway and model names.')
+  }
+  return result.data
+}
+
+export function requireCliProfile(state: Catalog, id: string): Profile {
+  const profile = requireProfile(state, id)
+  if (profile.auth !== 'cli') {
+    throw new ClaudeProfileRouteError(
+      'Legacy Claude profile. Copy the route and confirm the new binding before use.'
+    )
+  }
+  return profile
+}
+
+export function requireEnabledProfile(state: Catalog, id: string): Profile {
+  const profile = requireCliProfile(state, id)
+  if (!profile.enabled) {
+    throw new ClaudeProfileRouteError('Claude profile disabled')
+  }
+  return profile
+}
 
 export function routeStamp(state: Catalog, id: string, revision: number) {
-  const profile = requireProfile(state, id)
-  if (!profile.enabled || !profile.sealed) {
-    throw new ClaudeProfileRouteError('Claude profile disabled or missing credentials')
-  }
+  const profile = requireEnabledProfile(state, id)
   if (profile.routeRevision !== revision) {
     throw new ClaudeProfileRouteError(
       'Claude route changed. Confirm the new route before resuming.'
@@ -89,7 +91,7 @@ export function routeStamp(state: Catalog, id: string, revision: number) {
 }
 
 function markerFile(file: string, key: string): string {
-  return join(`${file}.routes`, createHash('sha256').update(key).digest('hex'))
+  return join(dirname(file), `${legacyFile}.routes`, createHash('sha256').update(key).digest('hex'))
 }
 
 export function saveCatalog(file: string, state: Catalog, binding?: string): void {
@@ -209,27 +211,5 @@ export function inheritChatRoute(
       createdBy
     }
     saveCatalog(file, state, targetKey)
-  }
-}
-
-export function readCredential(
-  secrets: SecretStore,
-  executionHostId: string,
-  profile: Profile,
-  sealed: string
-) {
-  try {
-    return z
-      .object({
-        id: z.literal(profile.id),
-        host: z.literal(executionHostId),
-        version: z.literal(profile.credentialVersion),
-        base: z.literal(profile.route.ANTHROPIC_BASE_URL),
-        token,
-        proxy: proxy.optional()
-      })
-      .parse(JSON.parse(secrets.decryptString(Buffer.from(sealed, 'base64'))))
-  } catch {
-    throw new Error('Claude profile credential unavailable')
   }
 }

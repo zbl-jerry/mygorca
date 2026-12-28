@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { refuseManagedClaudeResume } from '../../claude-terminal-route'
 import { managedClaudeSpawn, type ClaudeProfileSpawn } from './claude-profile-spawn'
@@ -65,7 +66,7 @@ export async function claudeUsesHostCredentials(
   home: string,
   env: Record<string, string>
 ): Promise<boolean> {
-  if (claudeAccountAuthOverridden(env)) {
+  if (isSelfHostedBuild() || claudeAccountAuthOverridden(env)) {
     return false
   }
   const { user, managed, hasKey } = await readClaudeAuthSources(home, env)
@@ -293,7 +294,8 @@ export async function resolveClaudeAcquisitionLaunch(args: {
         : {}),
       releaseProfile: () => release?.(),
       checkProfile: () => profiles?.checkLive(sessionId, spawned ? profileStamp : undefined),
-      options: sdkOptions,
+      // User or workspace settings must not replace a confirmed gateway or inject their own keys.
+      options: prepare ? { ...sdkOptions, settingSources: [] } : sdkOptions,
       savedOptions: { ...savedOptions, cliFlag: launch.cliFlag, flagSettingsControl }
     }
   })

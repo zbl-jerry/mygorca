@@ -1,5 +1,11 @@
-import { expect, it } from 'vitest'
-import { parseClaudeOAuthCredentialsJson } from './claude-oauth-credentials'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, it, vi } from 'vitest'
+import {
+  parseClaudeOAuthCredentialsJson,
+  readClaudeOAuthCredentials
+} from './claude-oauth-credentials'
 
 it('marks cleared subscription records separately from empty credentials', () => {
   const clearedSubscription = parseClaudeOAuthCredentialsJson(
@@ -50,4 +56,31 @@ it('keeps only signed-in mcpOAuth server identities and never their secrets', ()
   ])
   expect(result.unavailable).toBeUndefined()
   expect(JSON.stringify(result)).not.toMatch(/secret-/)
+})
+
+// Keep this fixture isolated even on a Mac with a real Claude login.
+vi.mock('../../../claude-accounts/runtime-auth/keychain', () => ({
+  readActiveClaudeKeychainCredentialsStrict: async () => null
+}))
+
+it('does not import a Claude login from the credentials file in self-hosted mode', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'claude-private-'))
+  vi.stubEnv('ORCA_SELF_HOSTED', '1')
+  try {
+    await writeFile(
+      join(dir, '.credentials.json'),
+      JSON.stringify({
+        claudeAiOauth: { accessToken: 'fixture', refreshToken: 'private' }
+      })
+    )
+    expect(await readClaudeOAuthCredentials({ credentialsFileConfigDir: dir })).toEqual({
+      source: 'none',
+      token: null,
+      hasRefreshableCredentials: false,
+      unavailable: true
+    })
+  } finally {
+    vi.unstubAllEnvs()
+    await rm(dir, { recursive: true, force: true })
+  }
 })

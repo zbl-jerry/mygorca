@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { hkdfSync, pbkdf2Sync } from 'node:crypto'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'
@@ -37,6 +38,9 @@ export async function getEncryptionKey(
   keychainAccount: string,
   browser?: Pick<DetectedBrowser, 'family'>
 ): Promise<EncryptionKeyResult | null> {
+  if (isSelfHostedBuild()) {
+    return null
+  }
   if (process.platform === 'darwin') {
     return getMacEncryptionKey(keychainService, keychainAccount)
   }
@@ -59,7 +63,7 @@ export async function getEncryptionKey(
   return null
 }
 
-export async function getMacEncryptionKey(
+async function getMacEncryptionKey(
   keychainService: string,
   keychainAccount: string
 ): Promise<EncryptionKeyResult | null> {
@@ -80,7 +84,7 @@ export async function getMacEncryptionKey(
   }
 }
 
-export async function getLinuxEncryptionKey(
+async function getLinuxEncryptionKey(
   keychainService: string,
   keychainAccount: string,
   applications: readonly string[],
@@ -124,7 +128,7 @@ export async function getLinuxEncryptionKey(
   }
 }
 
-export async function getWindowsEncryptionKey(
+async function getWindowsEncryptionKey(
   browser: Pick<DetectedBrowser, 'family'>
 ): Promise<EncryptionKeyResult | null> {
   const browserDef = CHROMIUM_BROWSERS.find((b) => b.family === browser.family)

@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { hasClaudeSecureStorageOverride } from '../../../claude-accounts/runtime-auth/environment'
 import type { ClaudeOverridingCredential } from '../../../claude-accounts/runtime-auth/claude-account-override'
 import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
@@ -71,6 +72,9 @@ export function claudeLaunchExternalAuth(
   env: Readonly<Record<string, string | undefined>> | undefined,
   platform: NodeJS.Platform = process.platform
 ): ClaudeLaunchExternalAuth {
+  if (isSelfHostedBuild()) {
+    return {}
+  }
   const result: ClaudeLaunchExternalAuth = {}
   const caseInsensitive = platform === 'win32'
   for (const [rawKey, value] of Object.entries(env ?? {})) {
@@ -85,7 +89,7 @@ export function claudeLaunchExternalAuth(
 export function claudeSettingsExternalAuthSnapshot(
   settings: unknown
 ): ClaudeExternalAuthSettingsSnapshot | null {
-  if (!isPlainRecord(settings)) {
+  if (isSelfHostedBuild() || !isPlainRecord(settings)) {
     return null
   }
   const settingsEnv =
@@ -257,6 +261,9 @@ export async function verifyClaudeStartupAuth(input: {
   launchSendsCustomAuthHeader: boolean
   readSettings: () => Promise<unknown>
 }): Promise<ClaudeExternalAuthSettingsSnapshot | null | undefined> {
+  if (isSelfHostedBuild()) {
+    return undefined
+  }
   const authError = claudeInitializationAuthError(input.result, input.account)
   if (!authError) {
     return undefined

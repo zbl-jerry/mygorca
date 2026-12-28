@@ -1,89 +1,14 @@
 import { z } from 'zod'
-const name = z.string().trim().min(1).max(100)
-const id = z.string().uuid()
-const model = z.string().trim().min(1).max(256).optional()
-export const route = z
-  .object({
-    ANTHROPIC_BASE_URL: z
-      .string()
-      .url()
-      .refine((value) => {
-        if (!URL.canParse(value)) {
-          return false
-        }
-        const u = new URL(value)
-        return (
-          !u.username &&
-          !u.password &&
-          !u.search &&
-          !u.hash &&
-          (u.protocol === 'https:' ||
-            (u.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(u.hostname)))
-        )
-      }),
-    ANTHROPIC_MODEL: model,
-    ANTHROPIC_DEFAULT_SONNET_MODEL: model,
-    ANTHROPIC_DEFAULT_OPUS_MODEL: model,
-    ANTHROPIC_DEFAULT_HAIKU_MODEL: model
-  })
-  .strict()
-export const token = z
-  .string()
-  .trim()
-  .min(1)
-  .max(8192)
-  .regex(/^[^\s\0]+$/)
-const endpoint = z
-  .string()
-  .max(2048)
-  .refine((raw) => {
-    if (!/^https?:\/\//i.test(raw) || /[\s\0\\?#]/.test(raw) || !URL.canParse(raw)) {
-      return false
-    }
-    const url = new URL(raw)
-    return url.port !== '0' && url.pathname === '/'
-  })
-  .optional()
-export const proxy = z
-  .object({
-    HTTP_PROXY: endpoint,
-    HTTPS_PROXY: endpoint,
-    ALL_PROXY: endpoint,
-    http_proxy: endpoint,
-    https_proxy: endpoint,
-    all_proxy: endpoint,
-    NO_PROXY: z
-      .string()
-      .max(4096)
-      .regex(/^[^\r\n\0@]*$/)
-      .optional(),
-    no_proxy: z
-      .string()
-      .max(4096)
-      .regex(/^[^\r\n\0@]*$/)
-      .optional()
-  })
-  .strict()
-  .refine(
-    (env) =>
-      !!(
-        env.HTTP_PROXY ||
-        env.HTTPS_PROXY ||
-        env.ALL_PROXY ||
-        env.http_proxy ||
-        env.https_proxy ||
-        env.all_proxy
-      )
-  )
+import { recordedRoute, route } from '../../shared/self-hosted/claude-profile'
+
+const id = z.uuid()
 const profileSchema = z.object({
   id,
-  name,
+  name: z.string().trim().min(1).max(100),
   enabled: z.boolean(),
   order: z.number().int(),
-  route,
-  routeRevision: z.number().int().positive(),
-  credentialVersion: z.number().int().nonnegative(),
-  sealed: z.string().nullable()
+  route: recordedRoute,
+  routeRevision: z.number().int().positive()
 })
 const binding = z.object({
   executionHostId: id,
@@ -96,47 +21,28 @@ const binding = z.object({
     .optional()
 })
 export const catalog = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   executionHostId: id,
   defaultId: id.nullable(),
-  profiles: z.array(profileSchema),
-  previousRoutes: z.record(z.string(), route).optional(),
+  profiles: z.array(
+    z.discriminatedUnion('auth', [
+      profileSchema.extend({ auth: z.literal('cli'), route }).strict(),
+      profileSchema.extend({ auth: z.literal('legacy') }).strict()
+    ])
+  ),
+  previousRoutes: z.record(z.string(), recordedRoute).optional(),
   bindings: z.record(z.string(), binding)
 })
+// Read only the old routing metadata. Sealed credentials never enter the new registry.
+export const legacyCatalog = catalog
+  .extend({
+    version: z.literal(1),
+    profiles: z.array(profileSchema)
+  })
+  .transform((state) => ({
+    ...state,
+    version: 2 as const,
+    profiles: state.profiles.map((profile) => ({ ...profile, auth: 'legacy' as const }))
+  }))
 export type Catalog = z.infer<typeof catalog>
-export type Profile = z.infer<typeof profileSchema>
-export const edit = z.discriminatedUnion('op', [
-  z
-    .object({
-      op: z.literal('bind'),
-      id,
-      target: z.enum(['chat', 'automation']),
-      terminalId: id.optional(),
-      targetId: z.string().trim().min(1).max(256),
-      routeRevision: z.number().int().positive(),
-      confirm: z.literal(true)
-    })
-    .strict(),
-  z.object({ op: z.literal('create'), name, route, token, proxy: proxy.optional() }).strict(),
-  z.object({ op: z.literal('copy'), id, name }).strict(),
-  z
-    .object({
-      op: z.literal('update'),
-      id,
-      name: name.optional(),
-      enabled: z.boolean().optional(),
-      order: z.number().int().optional(),
-      route: route.optional(),
-      token: token.optional(),
-      proxy: proxy.nullish()
-    })
-    .strict(),
-  z
-    .object({
-      op: z.literal('default'),
-      id: id.nullable(),
-      routeRevision: z.number().int().positive().optional()
-    })
-    .strict(),
-  z.object({ op: z.literal('delete'), id, confirm: z.literal(true) }).strict()
-])
+export type Profile = Catalog['profiles'][number]

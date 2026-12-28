@@ -209,6 +209,8 @@ function writeAgentModelCatalogSuccess(
       }
       if ((settled && accountKnown) || success.unavailable) {
         state.failures.listed(fingerprint, agent, success.origin, success.unavailable)
+      } else if (settled && success.origin === 'probe') {
+        state.failures.clearUnavailable(fingerprint, 'cliMissing')
       }
     }
   }

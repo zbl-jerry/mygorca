@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { PROTECTED_SECRET_SLOT } from '../../credentials/protected-secret-persistence'
 import { retireAtRestCommandSettings } from '../../native-chat/agent-session-wire/options/at-rest-command-context'
@@ -12,7 +13,11 @@ export function publishSettingsUpdate(
   previousSettings: GlobalSettings,
   options: { notifyListeners?: boolean; originWebContentsId?: number }
 ): void {
-  if ('opencodeSessionCookie' in updates && !updates.opencodeSessionCookie) {
+  if (
+    !isSelfHostedBuild() &&
+    'opencodeSessionCookie' in updates &&
+    !updates.opencodeSessionCookie
+  ) {
     operations.removeRetainedBlob(PROTECTED_SECRET_SLOT.opencodeSessionCookie)
   }
   if ('httpProxyUrl' in updates && !updates.httpProxyUrl) {

@@ -83,6 +83,7 @@ export function classifyPRRefreshError(err: unknown): PRRefreshErrorType {
   }
   // Full auth phrases avoid matching author/authored.
   if (
+    lower.includes('not logged in') ||
     lower.includes('http 401') ||
     lower.includes('unauthorized') ||
     lower.includes('authorization') ||

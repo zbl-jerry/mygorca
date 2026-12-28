@@ -31,19 +31,9 @@ const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(() => ({
     title: translate('web.mygo.claudeProfilesTitle', 'Claude Code profiles'),
     description: translate(
       'web.mygo.claudeProfilesDescription',
-      'Configure Claude gateways and credentials for this host.'
+      'Configure Claude gateways and models for this host. Claude CLI handles authentication.'
     ),
-    keywords: [
-      'claude',
-      'claude code',
-      'profile',
-      'profiles',
-      'gateway',
-      'token',
-      'model',
-      '配置',
-      '网关'
-    ]
+    keywords: ['claude', 'claude code', 'profile', 'profiles', 'gateway', 'model', '配置', '网关']
   },
   desktopUpdates: {
     title: translate('web.mygo.updatesTitle', 'Desktop updates & recovery'),

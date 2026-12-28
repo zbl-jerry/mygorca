@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { isClaudeQueryClosed } from '../../sdk-transport/claude-agent-sdk-control-requests'
 import { claudeStartFailure } from '../../sdk-transport/claude-startup-failure'
 import {
@@ -56,9 +57,7 @@ import type {
 
 export type ClaudeOpenFacts = Pick<StructuredAgentSessionProviderOpenResult, 'reportedOptions'>
 
-export type ClaudeStartupReport = {
-  type: 'options-reported'
-} & ClaudeOpenFacts
+export type ClaudeStartupReport = { type: 'options-reported' } & ClaudeOpenFacts
 
 export type ClaudeInitializeFacts = {
   init: ClaudeInitObservation | null
@@ -310,7 +309,9 @@ async function settleClaudeStartupSettings(
       initialization: initialized.initialization
     })
   }
-  input.diagnose(claudeAuthDiagnostic(facts.initialization, facts.init, settings))
+  if (!isSelfHostedBuild()) {
+    input.diagnose(claudeAuthDiagnostic(facts.initialization, facts.init, settings))
+  }
   const writtenSinceRead = sequence !== session.optionMutationSequence
   applyClaudeSettingsFacts(session, facts, writtenSinceRead)
   input.report({

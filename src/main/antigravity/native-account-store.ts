@@ -1,3 +1,4 @@
+import { assertAntigravityAccountAccess } from './native-account-access'
 import {
   credentialFileExists,
   inCredentialFileOrder,
@@ -166,6 +167,7 @@ export function createEncryptedAntigravityAccountStore(
   parseCredential = parseAntigravityNativeCredential,
   cryptoTimeoutMs = ASYNC_VAULT_CRYPTO_TIMEOUT_MS
 ): AntigravityAccountStore {
+  assertAntigravityAccountAccess()
   return {
     async read() {
       return inCredentialFileOrder(`${path}.mutation`, async () => {

@@ -1,4 +1,5 @@
 // Seal legacy integration credentials after key loading; gh/glab own their tokens separately.
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SecretStore } from '../../../shared/secure-storage/secret-store'
@@ -116,11 +117,14 @@ async function sealTarget(store: SecretStore, target: PlaintextCredentialTarget)
 /** Never log credential contents or replace bytes when sealing fails. */
 export async function migratePlaintextCredentials(
   store: SecretStore,
-  targets: readonly PlaintextCredentialTarget[] = listPlaintextCredentialTargets(),
+  targets?: readonly PlaintextCredentialTarget[],
   log: (message: string) => void = (message) => console.warn(message)
 ): Promise<PlaintextCredentialMigrationResult> {
   const result: PlaintextCredentialMigrationResult = { sealed: 0, failed: 0 }
-  for (const target of targets) {
+  if (isSelfHostedBuild()) {
+    return result
+  }
+  for (const target of targets ?? listPlaintextCredentialTargets()) {
     if (!existsSync(target.path)) {
       continue
     }

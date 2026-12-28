@@ -123,11 +123,11 @@ function shouldAttemptWslDirectGit(args: string[], options: GitExecOptions): boo
     // Known reads need no login environment; explicit callers may also opt in.
     (options.preferWslDirectGit || isWslDirectGitReadCommand(args)) &&
     !options.useConfiguredSshCommandForNetwork &&
-    !Object.entries(options.env ?? {}).some(
-      ([key, value]) =>
+    !Object.keys(options.env ?? {}).some(
+      (key) =>
         key.startsWith('GIT_') &&
         !WSL_DIRECT_GIT_FORWARDED_ENV.includes(key) &&
-        value !== process.env[key]
+        options.env?.[key] !== process.env[key]
     )
   )
 }

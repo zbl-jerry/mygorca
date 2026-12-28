@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { RepoWorkspaceCleanupPolicyUpdate } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { isRepoHidden } from '../../../shared/project/catalog/hidden-projects'
@@ -130,6 +131,9 @@ export class RuntimeRepositorySettingsController {
     const store = this.requireStore()
     const repo = await this.deps.resolveRepo(repoSelector)
     assertWslMoveRepoWritable(store, repo)
+    if (updates.ghAccount && isSelfHostedBuild()) {
+      throw new Error('Per-project GitHub accounts are unavailable in self-hosted builds.')
+    }
     const { setupAgentStartupPolicy, ...rowUpdates } = updates
     const sanitizedUpdates = omitUndefined(rowUpdates)
     if ('worktreeBasePath' in updates && updates.worktreeBasePath === undefined) {

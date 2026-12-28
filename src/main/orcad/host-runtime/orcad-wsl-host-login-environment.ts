@@ -1,3 +1,5 @@
+import { GH_TOKEN_ENV_KEYS, snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 // WSL exec skips shell setup; hydrate login-shell credentials/proxies before git and daemon startup.
 import { isWslHostOrcadProcess } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 import { PROBE_MARKER_ENV_VAR } from '../../startup/shell-environment/hydrate-shell-path'
@@ -26,11 +28,8 @@ const WSL_HOST_LOGIN_ENV_NAMES: readonly string[] = [
   'GIT_SSL_CAINFO',
   'CURL_CA_BUNDLE',
   'REQUESTS_CA_BUNDLE',
-  'GH_TOKEN',
-  'GITHUB_TOKEN',
   'GH_HOST',
-  'GH_ENTERPRISE_TOKEN',
-  'GITHUB_ENTERPRISE_TOKEN',
+  ...GH_TOKEN_ENV_KEYS,
   'GH_CONFIG_DIR',
   'GITLAB_TOKEN',
   'GITLAB_ACCESS_TOKEN',
@@ -50,6 +49,9 @@ export function wslHostLoginEnvironmentOverlay(
 ): Record<string, string> {
   const overlay: Record<string, string> = {}
   for (const name of WSL_HOST_LOGIN_ENV_NAMES) {
+    if (isSelfHostedBuild() && GH_TOKEN_ENV_KEYS.includes(name)) {
+      continue
+    }
     const value = shellEnv[name]
     if (value !== undefined && value !== current[name]) {
       overlay[name] = value
@@ -64,7 +66,7 @@ export async function adoptWslHostLoginEnvironment(
   // Reuse PATH probe markers to suppress interactive rc behavior within its startup budget.
   resolveShellEnv: () => Promise<NodeJS.ProcessEnv> = () =>
     resolveLoginShellEnvironment({
-      env: { ...env, [PROBE_MARKER_ENV_VAR]: '1' },
+      env: { ...snapshotGhEnv(env), [PROBE_MARKER_ENV_VAR]: '1' },
       timeoutMs: 10_000
     }),
   isWslHost: () => boolean = () => isWslHostOrcadProcess(env)

@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import {
   withGitHubRepoExecution,
   getOwnerRepoForRemote,
@@ -12,12 +13,16 @@ import { parseGitRemoteFetchUrls } from '../../../shared/git/remotes/git-remote-
 import { githubRepoIdentityKey } from '../../../shared/github/repositories/repository-identity-key'
 
 import {
+  isGitHubHostAuthenticated,
   getEnterpriseGitHubRepoSlug,
   getEnterpriseGitHubRepoSlugForRemote,
   getEnterpriseGitHubRepoSlugForRemoteUrl
 } from './github-enterprise-repository'
 import { classifyGitHubOwnerRepoFromRemoteUrl } from './github-ssh-host-alias-resolution'
-import { parseGitHubRemoteIdentity } from './github-remote-identity-parsing'
+import {
+  gitHubSshConfigHostAlias,
+  parseGitHubRemoteIdentity
+} from './github-remote-identity-parsing'
 import {
   githubApiRepositoryProbeCacheKey,
   resolveGitHubApiRepositoryProbe
@@ -190,7 +195,8 @@ export async function getGitHubApiRepositoryForRemoteUrl(
   repoPath: string,
   remoteUrl: string,
   connectionId?: string | null,
-  localGitOptions: LocalGitExecOptions = {}
+  localGitOptions: LocalGitExecOptions = {},
+  probeOptions: GitHubRemoteIdentityProbeOptions = {}
 ): Promise<GitHubApiRepository | null> {
   const github = await classifyGitHubOwnerRepoFromRemoteUrl(remoteUrl, {
     repoPath,
@@ -205,7 +211,36 @@ export async function getGitHubApiRepositoryForRemoteUrl(
       repoPath,
       remoteUrl,
       connectionId,
-      localGitOptions
+      localGitOptions,
+      probeOptions
     )) ?? null
   )
+}
+
+/** An SSH alias may hide the API host, but only the repository's own fetch URLs can prove it. */
+export async function isTrustedGitHubPushTargetHost(
+  host: string,
+  fetchUrls: Iterable<string>,
+  repoPath: string,
+  localGitOptions: LocalGitExecOptions
+): Promise<boolean> {
+  if (!isSelfHostedBuild()) {
+    return isGitHubHostAuthenticated(host, repoPath, null, localGitOptions)
+  }
+  for (const url of fetchUrls) {
+    if (!gitHubSshConfigHostAlias(url)) {
+      continue
+    }
+    const repository = await getEnterpriseGitHubRepoSlugForRemoteUrl(
+      repoPath,
+      url,
+      null,
+      localGitOptions,
+      { requireVerifiedProbe: true }
+    ).catch(() => null)
+    if (repository?.host === host) {
+      return true
+    }
+  }
+  return false
 }

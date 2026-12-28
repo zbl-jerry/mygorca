@@ -49,7 +49,7 @@ export function structuredAgentLaunchEnv(
   const scopedAccountEnv = scopeHostAccountLaunchEnv(agent, accountEnv)
   if (process.env.ORCA_SELF_HOSTED === '1') {
     const env = overlayEnvironmentVariables(agentEnv, scopedAccountEnv, platform)
-    // Managed Claude resolves the proxy with its sealed credentials immediately before spawn.
+    // Profile launches apply the host proxy immediately before spawn.
     if (agent !== 'claude' || !sessionId || !hostClaudeProfiles()?.resolve(sessionId)) {
       applyHostProxy(env, settings, [scopedAccountEnv, agentEnv])
     }

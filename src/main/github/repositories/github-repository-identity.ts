@@ -1,6 +1,7 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { assertWslBridgePathOnline } from '../../wsl/host-lifecycle/wsl-bridge-offline'
 import type { GitHubRepositoryIdentity as OwnerRepo } from '../../../shared/github/repositories/repository-identity'
-import { AsyncLocalStorage } from 'node:async_hooks'
+import { ghRepoScope as operations } from '../../git/command-runner/hosted-cli/gh-bound-account-env'
 import { runCoalescedProbe, type CoalescedProbes } from '../../git/remotes/coalesced-probe'
 import { readRemoteUrl } from '../../git/remotes/remote-url-probe'
 import {
@@ -49,8 +50,6 @@ export function requiresVerifiedGitHubRemote(
     (!!connectionId && options.requireVerifiedSshProbe === true)
   )
 }
-
-const operations = new AsyncLocalStorage<GitHubRepoContext>()
 
 export async function withGitHubRepoExecution<T>(
   repoPath: string,
@@ -111,10 +110,10 @@ export function githubRepoContext(
       : null
   const project = pinned ? null : resolveGitHubProjectAccount(context)
   const account = pinned ?? project ?? context
-  const binding = account.ghAccount ? Object.freeze({ ...account.ghAccount }) : undefined
+  const binding = account.ghAccount ?? (isSelfHostedBuild() ? context.ghAccount : undefined)
   return Object.freeze({
     ...context,
-    ghAccount: binding,
+    ghAccount: binding ? Object.freeze({ ...binding }) : undefined,
     ghAccountFromProject: pinned ? pinned.ghAccountFromProject === true : project !== null
   })
 }

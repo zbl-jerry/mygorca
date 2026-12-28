@@ -15,7 +15,7 @@ import type {
 import type { WorktreeMeta } from '../../../shared/worktree/meta-types'
 import type { WorkspaceLineage } from '../../../shared/worktree/lineage-types'
 import type { GitPushTarget, Worktree } from '../../../shared/worktree/types'
-import { isGitHubHostAuthenticated } from '../../github/repositories/github-enterprise-repository'
+import { isTrustedGitHubPushTargetHost } from '../../github/repositories/github-api-repository-remote-probe'
 import type { PreparationRearmHolder } from '../../workspaces/creation/preparation/worktree-create-preparation'
 import { validateGitPushTarget } from '../../git/remotes/push-target-validation'
 import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
@@ -325,7 +325,7 @@ export async function prepareWorktreePushTarget(
             hostId
           )
         : false,
-    (host) => isGitHubHostAuthenticated(host, repoPath, null, gitOptions)
+    (host, urls) => isTrustedGitHubPushTargetHost(host, urls, repoPath, gitOptions)
   )
   // Narrow legacy fork remotes opportunistically without adding migration latency to creation.
   if (store && repoId) {

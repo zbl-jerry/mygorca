@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { ghExecFileWithScopeAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'
 
 // Use ambient gh auth to avoid the shared per-IP quota; missing login falls back to unauthenticated.
@@ -33,6 +34,9 @@ async function readGhToken(): Promise<ReleaseApiToken | null> {
 export async function resolveReleaseApiToken(
   now: number = Date.now()
 ): Promise<ReleaseApiToken | null> {
+  if (isSelfHostedBuild()) {
+    return null
+  }
   if (cached && cached.expiresAt > now) {
     return cached.token
   }

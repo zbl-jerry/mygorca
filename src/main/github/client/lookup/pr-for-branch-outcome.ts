@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import {
   withGitHubRepoExecution,
   captureGitHubRepoExecution,
@@ -22,6 +23,7 @@ import {
   startPRLookup
 } from './pr-last-outcome'
 import {
+  reusablePROutcome,
   prLookupScope,
   lastOutcomeKey,
   completeReadKey,
@@ -57,7 +59,7 @@ export async function readRecentPhonePROutcome(
   fallbackPRNumber: number | null,
   options: GitHubPRBranchLookupOptions
 ): Promise<PRRefreshOutcome | null> {
-  if (options.userRefresh === true) {
+  if (isSelfHostedBuild() || options.userRefresh === true) {
     return null
   }
   return withGitHubRepoExecution(
@@ -278,7 +280,7 @@ export async function preparePRBranchRead(
         key,
         matchesRequest,
         reprepare,
-        cached: () => readTimedPROutcome(ownerKey, key),
+        cached: () => reusablePROutcome(ownerKey, key),
         isCurrent,
         accepts: (outcome) => readTimedPROutcome(ownerKey, key)?.outcome === outcome,
         didRead: () => didRead,

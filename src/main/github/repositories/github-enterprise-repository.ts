@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { codeHostReadExecutionScope as githubReadExecutionScope } from '../../source-control/code-host-read-execution-scope'
 import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../shared/github/repositories/repository-identity'
 import {
@@ -27,6 +28,7 @@ import { requireReachableGitRoute } from '../../providers/execution-host-provide
 import { getConnectionExecutionHostId } from '../../../shared/execution-host/execution-host'
 import { getPublicForgeProviderForHost } from '../../../shared/git/remotes/public-forge-host'
 import {
+  canDelegateGitHubHost,
   authenticatedHostFromInventory,
   normalizeGitHubHost,
   readGitHubHostAuthInventory
@@ -139,7 +141,7 @@ function createGitHubHostAuthLookup(
   }
 }
 
-async function resolveAuthenticatedGitHubHost(
+async function resolveGitHubRemoteHost(
   host: string,
   repoPath: string,
   connectionId?: string | null,
@@ -149,6 +151,21 @@ async function resolveAuthenticatedGitHubHost(
   const owner = getPublicForgeProviderForHost(host)
   if (owner && owner !== 'github') {
     return null
+  }
+  if (isSelfHostedBuild()) {
+    // Only explicitly configured or GitHub-owned hosts identify an implicit Enterprise remote.
+    const requested = normalizeGitHubHost(host)
+    const configured =
+      localGitOptions.wslDistro || parseWslPath(repoPath)
+        ? null
+        : normalizeGitHubHost(process.env.GH_HOST ?? '')
+    if (!requested || !canDelegateGitHubHost(host)) {
+      return null
+    }
+    if (owner === 'github') {
+      return requested.authority
+    }
+    return configured ? authenticatedHostFromInventory(host, [configured]) : null
   }
   const result = await createGitHubHostAuthLookup(
     repoPath,
@@ -168,6 +185,9 @@ export async function hasPossibleGitHubEnterpriseHost(
   if (hosts.size === 0) {
     return false
   }
+  if (isSelfHostedBuild()) {
+    return true
+  }
   const lookup = createGitHubHostAuthLookup(repoPath, null, localGitOptions)
   for (const host of hosts) {
     const entry = await lookup(host)
@@ -185,9 +205,10 @@ export async function isGitHubHostAuthenticated(
   connectionId?: string | null,
   localGitOptions: LocalGitExecOptions = {}
 ): Promise<boolean> {
-  return Boolean(
-    await resolveAuthenticatedGitHubHost(host, repoPath, connectionId, localGitOptions)
-  )
+  if (isSelfHostedBuild()) {
+    return false
+  }
+  return Boolean(await resolveGitHubRemoteHost(host, repoPath, connectionId, localGitOptions))
 }
 
 /** Safely validate a project-selected host without giving the untrusted host
@@ -259,7 +280,7 @@ export async function getEnterpriseGitHubRepoSlugForRemoteUrl(
       if (requiresVerifiedGitHubRemote(probeOptions, connectionId)) {
         throw new Error('Remote repository identity is unverifiable.')
       }
-      const authenticatedLiteralHost = await resolveAuthenticatedGitHubHost(
+      const authenticatedLiteralHost = await resolveGitHubRemoteHost(
         identity.host,
         repoPath,
         connectionId,
@@ -275,7 +296,7 @@ export async function getEnterpriseGitHubRepoSlugForRemoteUrl(
   if (effectiveHost === 'github.com') {
     return null
   }
-  const authenticatedHost = await resolveAuthenticatedGitHubHost(
+  const authenticatedHost = await resolveGitHubRemoteHost(
     effectiveHost,
     repoPath,
     connectionId,

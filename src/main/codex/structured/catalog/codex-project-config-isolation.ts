@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { createHash } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -90,6 +91,26 @@ export async function createCodexCatalogInputStamper(input: {
   accountKind?: string
 }) {
   const { accountHomePath } = input
+  const source = {
+    command: input.command,
+    prefixArgs: input.prefixArgs,
+    cwd: input.listIn ?? process.cwd(),
+    env: input.launchDirectory
+      ? envWithPathRelativeTo(input.env, input.launchDirectory)
+      : input.env,
+    inspectInstallPackage: true
+  }
+  if (isSelfHostedBuild()) {
+    return {
+      isManagedAccount: false,
+      initialStamp: await agentModelCatalogInputStamp({
+        ...source,
+        configFiles: [join(accountHomePath, 'config.toml')],
+        credentialFiles: [join(accountHomePath, 'auth.json')]
+      }),
+      stampAfterPrepare: async () => null
+    }
+  }
   const isSharedMirror =
     normalizeRuntimePathForComparison(accountHomePath) ===
     normalizeRuntimePathForComparison(resolveOrcaManagedCodexHomePath())
@@ -102,19 +123,13 @@ export async function createCodexCatalogInputStamper(input: {
   const configFiles = isManagedAccount
     ? [...new Set([systemConfigPath, join(accountHomePath, 'config.toml')])]
     : [systemConfigPath]
-  const stampEnv = input.launchDirectory
-    ? envWithPathRelativeTo(input.env, input.launchDirectory)
-    : input.env
   const credentialFiles = (
     isSharedMirror ? [...new Set([systemHome, accountHomePath])] : [accountHomePath]
   ).map((home) => join(home, 'auth.json'))
   const compute = async (): Promise<{ stamp: string; systemConfig: Buffer | null }> => {
     let systemConfig: Buffer | null = null
     const stamp = await agentModelCatalogInputStamp({
-      command: input.command,
-      prefixArgs: input.prefixArgs,
-      cwd: input.listIn ?? process.cwd(),
-      env: stampEnv,
+      ...source,
       configFiles,
       ...(input.cwd && input.listIn === input.cwd
         ? { configDigest: isolatedCatalogConfigDigest }
@@ -131,8 +146,7 @@ export async function createCodexCatalogInputStamper(input: {
           process.platform === 'win32' ? homedir() : (input.environment?.HOME ?? homedir())
         return path ? resolvePath(dirname(file), expandLeadingHomePath(path, home)) : undefined
       },
-      credentialFiles,
-      inspectInstallPackage: true
+      credentialFiles
     })
     return { stamp, systemConfig }
   }

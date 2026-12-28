@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { blockedWslDistroForExec } from '../../../wsl/discovery/wsl-background-exec-gate'
 import {
   runAsWslUserAct,
@@ -44,5 +45,8 @@ export async function resolveDefaultWslCliFallback(
  * cwd-less gh/glab call would fall back to, so it may start that distro when it is stopped.
  */
 export function runAsDefaultWslCliUserAct<T>(act: () => Promise<T>): Promise<T> {
+  if (isSelfHostedBuild()) {
+    return act()
+  }
   return runAsWslUserAct(process.platform === 'win32' ? defaultWslCliDistro() : null, act)
 }

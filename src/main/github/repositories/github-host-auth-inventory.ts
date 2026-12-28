@@ -1,8 +1,10 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import {
   ghExecFileAsync,
   type GhExecOptions
 } from '../../git/command-runner/hosted-cli/gh-exec-file'
 import { parseAuthStatus } from '../accounts/auth-diagnose'
+import { getPublicForgeProviderForHost } from '../../../shared/git/remotes/public-forge-host'
 
 type NormalizedGitHubHost = {
   hostname: string
@@ -26,9 +28,25 @@ export function normalizeGitHubHost(host: string): NormalizedGitHubHost | null {
   return { hostname, port, authority: port ? `${hostname}:${port}` : hostname }
 }
 
+// Explicit GitHub requests are host-pinned and run without ambient token overrides.
+export function canDelegateGitHubHost(host: string): boolean {
+  if (!isSelfHostedBuild()) {
+    return false
+  }
+  const target = normalizeGitHubHost(host)
+  if (!target || (target.port && (Number(target.port) < 1 || Number(target.port) > 65535))) {
+    return false
+  }
+  const provider = getPublicForgeProviderForHost(target.authority)
+  return !provider || provider === 'github'
+}
+
 export async function readGitHubHostAuthInventory(
   options: GhExecOptions
 ): Promise<GitHubHostAuthInventory | undefined> {
+  if (isSelfHostedBuild()) {
+    return undefined
+  }
   let output: string
   let complete = true
   try {

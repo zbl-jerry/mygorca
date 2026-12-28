@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import type { PtyHookSelection } from '../../../agent-hooks/installation/agent-hook-host-settings'
 import { delimiter } from 'node:path'
 import { CLAUDE_HOOK_PLUGIN_DIR_ENV } from '../../../../shared/agent-hook-listener/providers/claude/claude-hook-plugin'
@@ -31,6 +32,7 @@ export function applyClaudeAgentViewEnv(
   delete env.ORCA_CLAUDE_AGENT_VIEW_PLUGIN_DIR
   delete env.ORCA_CLAUDE_CONFIG_DIR
   if (
+    (isSelfHostedBuild() && opts.launchCommand?.includes('--claude-profile-run')) ||
     (!opts.agentStatusHooksEnabled && !opts.awaitingHookDecision) ||
     opts.claudeSubagentNavigationEnabled === false ||
     opts.claudeSideloadRefused === true ||

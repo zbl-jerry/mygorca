@@ -1,9 +1,10 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import type { StructuredAgentLaunchBasis } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import type { NamedPreparation } from '../../../codex-accounts/runtime-home/routing/named-codex-launch-home'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
 import { fileStatSignature } from '../../../filesystem/file-stat-signature'
 import { join } from 'node:path'
-import { open, type FileHandle } from 'node:fs/promises'
+import { open, stat } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import type { RuntimeConstructionDependencies } from '../../../runtime/construction/runtime-construction-dependencies'
 import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
@@ -122,29 +123,25 @@ export function codexRunAccount(
 }
 
 async function replayFileVersion(path: string): Promise<string | null> {
-  let handle: FileHandle | undefined
-  let version: string | null = null
   try {
-    handle = await open(
+    // Fence CLI login changes by file metadata without opening the credential file.
+    if (isSelfHostedBuild()) {
+      const file = await stat(path, { bigint: true })
+      return file.isFile() ? fileStatSignature(file) : null
+    }
+    const handle = await open(
       path,
       constants.O_RDONLY | (constants.O_NONBLOCK ?? 0) | (constants.O_NOCTTY ?? 0)
     )
-    const file = await handle.stat({ bigint: true })
-    if (file.isFile()) {
-      version = fileStatSignature(file)
+    try {
+      const file = await handle.stat({ bigint: true })
+      return file.isFile() ? fileStatSignature(file) : null
+    } finally {
+      await handle.close()
     }
   } catch (error) {
-    version = isDefinitiveAbsence(error) ? 'absent' : null
-  } finally {
-    if (handle !== undefined) {
-      try {
-        await handle.close()
-      } catch {
-        version = null
-      }
-    }
+    return isDefinitiveAbsence(error) ? 'absent' : null
   }
-  return version
 }
 
 type ReplayLaunch = { codexHome: string | null; env?: NodeJS.ProcessEnv; cwd?: string }

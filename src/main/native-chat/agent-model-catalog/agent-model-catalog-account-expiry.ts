@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { catalogOverlay } from './agent-model-catalog-input-policy'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import type { AgentModelCatalogStore } from './agent-model-catalog-store'
 
@@ -81,7 +83,9 @@ function launchKeys(settings: AgentLaunchSettings): Map<string, string> {
     ...envs.keys(),
     ...Object.keys(settings.agentDefaultArgs ?? {})
   ])) {
-    const env = Object.entries(envs.get(agent) ?? {}).sort(([a], [b]) => a.localeCompare(b, 'en'))
+    const env = isSelfHostedBuild()
+      ? catalogOverlay(envs.get(agent))
+      : Object.entries(envs.get(agent) ?? {}).sort(([a], [b]) => a.localeCompare(b, 'en'))
     keys.set(
       agent,
       JSON.stringify([commands.get(agent) ?? null, env, settings.agentDefaultArgs?.[agent]])
@@ -125,7 +129,16 @@ export function createAgentModelCatalogSettingsExpiry(
       store.expireLaunchScopes()
     }
     const next = settings
-    for (const agent of agentsWithChangedLaunchSettings(launch, next)) {
+    const changed = new Set(agentsWithChangedLaunchSettings(launch, next))
+    if (isSelfHostedBuild() && 'agentDefaultEnv' in updates) {
+      // Endpoint URLs can contain secrets. Invalidate edited environments without fingerprinting them.
+      for (const env of [launch.agentDefaultEnv, next.agentDefaultEnv]) {
+        for (const agent of Object.keys(env ?? {})) {
+          changed.add(agent)
+        }
+      }
+    }
+    for (const agent of changed) {
       store.expireAgent(agent)
     }
     launch = next

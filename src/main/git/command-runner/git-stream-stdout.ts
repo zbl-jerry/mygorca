@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { SpawnOptions } from 'node:child_process'
 import { StringDecoder } from 'node:string_decoder'
 import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
@@ -109,18 +110,17 @@ function streamInSpan(
         }
         const stdio: SpawnOptions['stdio'] = ['ignore', 'pipe', 'pipe']
         const gitEnvRecipe: GitEnvRecipe | undefined =
-          gitOptions.env === undefined
+          gitOptions.env === undefined && !isSelfHostedBuild()
             ? {
                 nonInteractive: true,
                 ...(disableOptionalLocks ? { optionalLocksDisabled: true } : {})
               }
             : undefined
-        const env =
-          gitOptions.env === undefined
-            ? undefined
-            : disableOptionalLocks
-              ? gitOptionalLocksDisabledEnv(nonInteractiveGitEnv(gitOptions.env))
-              : nonInteractiveGitEnv(gitOptions.env)
+        const env = gitEnvRecipe
+          ? undefined
+          : disableOptionalLocks
+            ? gitOptionalLocksDisabledEnv(nonInteractiveGitEnv(gitOptions.env))
+            : nonInteractiveGitEnv(gitOptions.env)
         const spawnOptions = {
           ...(gitOptions.admissionTier ? { admissionTier: gitOptions.admissionTier } : {}),
           cwd: options.cwd,

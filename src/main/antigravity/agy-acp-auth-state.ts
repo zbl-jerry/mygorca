@@ -1,6 +1,7 @@
 // agy persists an ACP `authenticate` method in cache/acp-auth-state.json and every later session on
 // its home reuses it, so a key or Agent Platform choice outlives a switch back to Google (#56912).
 
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { lstat, unlink } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { AntigravityChatAuthConfig } from '../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
@@ -36,6 +37,9 @@ async function readPersistedMethodId(filePath: string): Promise<unknown> {
 
 /** Removes `filePath` when it persists a key or Agent Platform ACP auth override. */
 export async function clearStaleAgyOverrideAuthStateAt(filePath: string): Promise<void> {
+  if (isSelfHostedBuild()) {
+    return
+  }
   const methodId = await lstat(filePath)
     .then((stats) => (stats.isFile() ? readPersistedMethodId(filePath) : undefined))
     .catch(() => undefined)
@@ -55,7 +59,7 @@ export async function clearStaleAgyOverrideAuthState(
   config: AntigravityChatAuthConfig | undefined,
   envToDelete?: readonly string[]
 ): Promise<void> {
-  if (!savedChatAuthUsesAgyLogin(config)) {
+  if (isSelfHostedBuild() || !savedChatAuthUsesAgyLogin(config)) {
     return
   }
   const childEnv = resolveProviderChildEnv({ env, envToDelete }, process.env)

@@ -12,7 +12,12 @@ import { useTranslate } from '@/i18n/use-translate'
 import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { appStoreActions } from '@/store/actions'
 
-type GitHubSetupState = 'checking' | 'connected' | 'not-installed' | 'not-authenticated'
+type GitHubSetupState =
+  | 'installed'
+  | 'checking'
+  | 'connected'
+  | 'not-installed'
+  | 'not-authenticated'
 
 function getGitHubSetupState(
   status: ReturnType<typeof useAppStore.getState>['preflightStatus']
@@ -22,6 +27,9 @@ function getGitHubSetupState(
   }
   if (!status.gh.installed) {
     return 'not-installed'
+  }
+  if (status.gh.authDeferred) {
+    return 'installed'
   }
   return status.gh.authenticated ? 'connected' : 'not-authenticated'
 }
@@ -50,7 +58,11 @@ export function GitHubRow(props: { compact?: boolean } = {}): React.JSX.Element 
               <h3 className="text-[15px] font-semibold leading-tight text-foreground">
                 {t('auto.components.onboarding.IntegrationsStep.217beb0658', 'GitHub')}
               </h3>
-              {state === 'connected' ? (
+              {state === 'installed' ? (
+                <IntegrationStatusPill tone="neutral">
+                  {t('auto.components.skills.skillPlanOpCopy.installed', 'Installed')}
+                </IntegrationStatusPill>
+              ) : state === 'connected' ? (
                 <IntegrationStatusPill tone="connected">
                   {t('auto.components.onboarding.IntegrationsStep.c91a5782f1', 'Connected')}
                 </IntegrationStatusPill>

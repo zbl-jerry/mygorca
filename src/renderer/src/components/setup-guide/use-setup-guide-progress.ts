@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -193,7 +194,7 @@ export function useSetupGuideProgress(
     refreshEnabled: shouldRefreshCoreState,
     settingsLoaded: settings !== null,
     // Any usable task provider settles this capability group; unrelated stale checks must not hide progress.
-    preflightStatusChecked: !taskSourceStatus.checking,
+    preflightStatusChecked: !taskSourceStatus.checking || (selfHosted && !preflightStatusLoading),
     linearStatusChecked: true,
     jiraStatusChecked: true,
     browserUseSkillDiscoveryLoading: !browserUseBlocked && detectedBrowserUseSkillLoading,

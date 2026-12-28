@@ -1,18 +1,35 @@
+import { z } from 'zod'
 import { hasMygo, isMygoLocalEndpoint, invokeMygo } from '@/web/preload-api/mygo'
 import { getActiveWebEnvironmentOrNull } from '@/web/runtime/client/web-active-environment-ref'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 
-export type ClaudeProfile = {
-  id: string
-  name: string
-  enabled: boolean
-  isDefault: boolean
-  configured: boolean
-  routeRevision: number
-  route: Record<string, string>
-  references: string[]
-  running: string[]
+import {
+  route as routeSchema,
+  recordedRoute,
+  edit as commandSchema
+} from '../../../../../shared/self-hosted/claude-profile'
+
+export const ROUTE_FIELDS = routeSchema.keyof().options
+
+const profileSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  enabled: z.boolean(),
+  isDefault: z.boolean(),
+  configured: z.boolean(),
+  routeRevision: z.number(),
+  route: recordedRoute,
+  references: z.array(z.string()),
+  running: z.array(z.string())
+})
+export type ClaudeProfile = z.infer<typeof profileSchema>
+
+export type ClaudeProfileCommand = z.infer<typeof commandSchema>
+
+export function parseClaudeRoute(route: unknown) {
+  return routeSchema.safeParse(route).data
 }
+
 export function isDesktopClaudeHost(environmentId: string) {
   if (!hasMygo()) {
     return false
@@ -46,17 +63,15 @@ export async function readDesktopClaudePages<T>(sessionIds?: readonly string[]):
   return JSON.parse(chunks.join(''))
 }
 
-export function readProfiles(environmentId: string) {
-  return isDesktopClaudeHost(environmentId)
-    ? readDesktopClaudePages<ClaudeProfile>()
-    : callRuntimeRpc<ClaudeProfile[]>(
-        { kind: 'environment', environmentId },
-        'claude.profiles.list'
-      )
+export async function readProfiles(environmentId: string) {
+  const profiles = isDesktopClaudeHost(environmentId)
+    ? await readDesktopClaudePages<unknown>()
+    : await callRuntimeRpc<unknown>({ kind: 'environment', environmentId }, 'claude.profiles.list')
+  return z.array(profileSchema).parse(profiles)
 }
-export async function editProfile(environmentId: string, command: unknown) {
+export async function editProfile(environmentId: string, command: ClaudeProfileCommand) {
   if (!isDesktopClaudeHost(environmentId)) {
     throw new Error('Local desktop required')
   }
-  await invokeMygo('claude.edit', JSON.stringify(command))
+  await invokeMygo('claude.edit', JSON.stringify(commandSchema.parse(command)))
 }

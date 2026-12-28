@@ -1,3 +1,5 @@
+import { assertAntigravityAccountAccess } from './native-account-access'
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import type { AntigravityAccountTarget } from '../../shared/agent-accounts/antigravity/antigravity-account-types'
@@ -82,7 +84,7 @@ function notingSelection(store: AntigravityAccountStore): AntigravityAccountStor
 
 // A chat start reads the selection before any account work did.
 AGY_HOST_SELECTION.readWith(async () => {
-  if (await credentialFileExists(getAntigravityAccountVaultPath())) {
+  if (!isSelfHostedBuild() && (await credentialFileExists(getAntigravityAccountVaultPath()))) {
     await (await getAntigravityAccountService({ runtime: 'host' })).readSelection()
   } else {
     AGY_HOST_SELECTION.note({ selectedAccountId: null, accounts: [] })
@@ -103,6 +105,7 @@ async function resolveWslAccountDistro(wslDistro: string | null | undefined): Pr
 export async function getAntigravityAccountService(
   target: AntigravityAccountTarget
 ): Promise<AntigravityAccountService> {
+  assertAntigravityAccountAccess()
   if (target.runtime === 'wsl') {
     const distro = await resolveWslAccountDistro(target.wslDistro)
     const key = distro.toLowerCase()

@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { applySidebarIntroUpdate } from '../../../shared/settings/sidebar-sections-intro'
 import { publishSettingsUpdate } from './settings-update-effects'
 import { legacyChatPermissionWrite } from './legacy-chat-permission-write'
@@ -62,6 +63,9 @@ export function updateSettings(
   options: { notifyListeners?: boolean; originWebContentsId?: number } = {}
 ): GlobalSettings {
   const sanitizedUpdates = normalizeWorkspaceDirSetting(stripRetiredGlobalSettings(updates))
+  if (isSelfHostedBuild()) {
+    delete sanitizedUpdates.opencodeSessionCookie
+  }
   applySidebarIntroUpdate(operations.state.settings, sanitizedUpdates)
   applyProviderAccountOrderUpdate(operations.state.settings, sanitizedUpdates)
   applyAutomaticAccountSwitchSettingsUpdate(operations.state.settings, updates, sanitizedUpdates)

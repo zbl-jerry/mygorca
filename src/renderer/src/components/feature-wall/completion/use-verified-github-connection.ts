@@ -10,7 +10,9 @@ export function useVerifiedGithubConnection(verifyReview: boolean, verifyTasks: 
   const retryAt = gh?.authRetryAt
   const verifyGitlab = verifyTasks && preflightStatus?.glab?.fromWslCache === true
   const verifyGithub =
-    (verifyReview || verifyTasks) && (gh?.fromWslCache === true || retryAt !== undefined)
+    !gh?.authDeferred &&
+    (verifyReview || verifyTasks) &&
+    (gh?.fromWslCache === true || retryAt !== undefined)
   const timedOut =
     ((verifyReview || verifyTasks) && gh?.authTimedOut === true) ||
     (verifyTasks && preflightStatus?.glab?.authTimedOut === true)

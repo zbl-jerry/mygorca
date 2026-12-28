@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environment'
 import { z } from 'zod'
 import type { ParsedTaskQuery } from '../../../../shared/work-items/task-query'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
@@ -50,7 +51,7 @@ export async function listIssueWorkItemPage(args: {
 }): Promise<MainWorkItem[]> {
   const preferGraphql = usesGraphqlWorkItemSearch(args.ownerRepo, args.options)
   const options = preferGraphql
-    ? { ...args.options, env: { ...(args.options.env ?? process.env) } }
+    ? { ...args.options, env: snapshotGhEnv(args.options.env) }
     : args.options
   if (preferGraphql) {
     try {

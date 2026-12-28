@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { join } from 'node:path'
 import { GROK_ACP_DIALECT } from '../acp-dialects/grok-dialect'
 import { OMP_ACP_DIALECT } from '../acp-dialects/omp-dialect'
@@ -71,13 +72,22 @@ const GROK_LAUNCH_SPEC: AcpLaunchSpec = {
   dialect: GROK_ACP_DIALECT,
   historyCatchUp: 'prompt-id',
   loginCommand: agentSessionSetupFor('grok')?.loginCommand ?? [],
-  // Prefer the launch environment's API key, then cached sign-in; never prompt interactively.
-  authMethod: ({ advertised, env }) =>
-    readEnvironmentVariable(env, 'XAI_API_KEY')?.trim() && advertised.includes('xai.api_key')
-      ? 'xai.api_key'
-      : advertised.includes('cached_token')
-        ? 'cached_token'
-        : undefined,
+  authMethod: ({ advertised, env }) => {
+    if (isSelfHostedBuild()) {
+      const hasKey = Object.keys(env).some(
+        (name) => (process.platform === 'win32' ? name.toUpperCase() : name) === 'XAI_API_KEY'
+      )
+      if (hasKey) {
+        return advertised.includes('xai.api_key') ? 'xai.api_key' : undefined
+      }
+    } else if (
+      readEnvironmentVariable(env, 'XAI_API_KEY')?.trim() &&
+      advertised.includes('xai.api_key')
+    ) {
+      return 'xai.api_key'
+    }
+    return advertised.includes('cached_token') ? 'cached_token' : undefined
+  },
   account: directoryAccountBinding('GROK_HOME', (homePath) => join(homePath, '.grok')),
   installDirectories: ({ env }) => {
     const grokHome = readEnvironmentVariable(env, 'GROK_HOME')

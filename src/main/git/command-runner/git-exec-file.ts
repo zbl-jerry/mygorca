@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
 import { withGitSpan } from '../../observability/instrumentation'
 import {
@@ -112,7 +113,7 @@ async function gitExecFileAsyncUnlocked(
               ? { ...networkPolicy, env: gitOptionalLocksDisabledEnv(networkPolicy.env) }
               : networkPolicy
           )
-        : effectiveOptions.env === undefined
+        : effectiveOptions.env === undefined && !isSelfHostedBuild()
           ? {
               gitEnvRecipe: {
                 nonInteractive: true,

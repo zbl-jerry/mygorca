@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
@@ -11,11 +12,15 @@ export function withoutInheritedClaudeConfigDir(
   platform: NodeJS.Platform = process.platform
 ): Record<string, string> {
   const next: Record<string, string> = {}
-  for (const [key, value] of Object.entries(env)) {
-    if (
-      value !== undefined &&
-      (platform === 'win32' ? key.toUpperCase() : key) !== 'CLAUDE_CONFIG_DIR'
-    ) {
+  // Do not bill an ambient key the user may have declined in the TUI. Explicit launch env wins later.
+  const selfHosted = isSelfHostedBuild()
+  for (const key of Object.keys(env)) {
+    const name = platform === 'win32' ? key.toUpperCase() : key
+    if (name === 'CLAUDE_CONFIG_DIR' || (selfHosted && name === 'ANTHROPIC_API_KEY')) {
+      continue
+    }
+    const value = env[key]
+    if (value !== undefined) {
       next[key] = value
     }
   }

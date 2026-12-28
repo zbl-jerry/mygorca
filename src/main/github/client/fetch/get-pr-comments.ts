@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { GITHUB_BODY_MEDIA_TYPE } from '../../attachments/body-image-urls'
 import type { PRComment } from '../../../../shared/github/comments/comment-types'
 import { runCoalescedProbe, type CoalescedProbes } from '../../../git/remotes/coalesced-probe'
@@ -23,11 +24,18 @@ import {
   IncompletePRConversationError
 } from './pr-conversation-pagination'
 import { readViewerLogin } from './authenticated-viewer'
+
+type PRCommentOptions = {
+  noCache?: boolean
+  userRefresh?: boolean
+  prRepo?: GitHubApiRepository | null
+}
+
 /** Combine conversation comments, review summaries and GraphQL threads with resolution metadata. */
 async function readPRComments(
   repoPath: string,
   prNumber: number,
-  options?: { noCache?: boolean; prRepo?: GitHubApiRepository | null },
+  options?: PRCommentOptions,
   connectionId?: string | null,
   localGitOptions: LocalGitExecOptions = {}
 ): Promise<PRComment[]> {
@@ -145,22 +153,22 @@ async function readPRComments(
             if (restFailure) {
               throw restFailure
             }
-            const needsViewer = !restViewer
-            restViewer ??= readViewerLogin(ghOptions)
-            noteRepositoryRateLimitSpend(ownerRepo, 'core', needsViewer ? 2 : 1, ghOptions)
-            const [{ stdout }, viewer] = await Promise.all([
-              ghExecFileAsync(
-                [
-                  'api',
-                  '-H',
-                  GITHUB_BODY_MEDIA_TYPE,
-                  page === 1 ? endpoint : `${endpoint}&page=${page}`
-                ],
-                ghOptions
-              ),
-              restViewer
-            ])
-            const result = await parseRestPRCommentPage(stdout, reviews, viewer)
+            noteRepositoryRateLimitSpend(ownerRepo, 'core', 1, ghOptions)
+            const { stdout } = await ghExecFileAsync(
+              [
+                'api',
+                '-H',
+                GITHUB_BODY_MEDIA_TYPE,
+                page === 1 ? endpoint : `${endpoint}&page=${page}`
+              ],
+              ghOptions
+            )
+            const result = await parseRestPRCommentPage(stdout, reviews, async () => {
+              if (reviews && isSelfHostedBuild()) {
+                return null
+              }
+              return (restViewer ??= readViewerLogin(ghOptions, options?.userRefresh))
+            })
             const advanced = result.rawIds.some((id) => !rawIds.has(id))
             for (const id of result.rawIds) {
               rawIds.add(id)
@@ -261,12 +269,12 @@ const commentReads: CoalescedProbes<PRComment[]> = new Map()
 export function getPRComments(
   repoPath: string,
   prNumber: number,
-  options?: { noCache?: boolean; prRepo?: GitHubApiRepository | null },
+  options?: PRCommentOptions,
   connectionId?: string | null,
   localGitOptions: LocalGitExecOptions = {}
 ): Promise<PRComment[]> {
   // Forced refreshes often follow a mutation, so they must not join a read that started before it.
-  if (options?.noCache) {
+  if (options?.noCache || options?.userRefresh) {
     return readPRComments(repoPath, prNumber, options, connectionId, localGitOptions)
   }
   const key = JSON.stringify([

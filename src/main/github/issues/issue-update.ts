@@ -4,10 +4,7 @@ import type {
 } from '../../../shared/work-items/issue-mutation-types'
 import type { IssueSourcePreference } from '../../../shared/repository/repo-types'
 import type { LocalGitExecOptions } from '../repositories/github-repository-identity'
-import {
-  resolveGitHubRepoExecution,
-  resolveIssueGitHubApiRepositorySource
-} from '../repositories/github-api-repository'
+import { resolveIssueWriteExecution } from '../repositories/github-api-repository'
 import type { GitHubRepositoryIdentity as GitHubApiRepository } from '../../../shared/github/repositories/repository-identity'
 import { acquire, release } from '../execution/github-operation-slots'
 import { classifyGhError } from '../api/gh-error-classification'
@@ -107,20 +104,12 @@ export async function updateIssue(
   if (duplicateOf !== undefined && (!Number.isSafeInteger(duplicateOf) || duplicateOf < 1)) {
     return codeHostFailure('invalidUpdate', 'duplicateOf must be a positive integer.')
   }
-  const { ownerRepo, ghOptions } = await resolveGitHubRepoExecution(
+  const { ownerRepo, ghOptions } = await resolveIssueWriteExecution(
     repoPath,
-    ownerRepoOverride ??
-      (async () =>
-        (
-          await resolveIssueGitHubApiRepositorySource(
-            repoPath,
-            preference,
-            connectionId,
-            localGitOptions
-          )
-        ).source),
+    preference,
     connectionId,
-    localGitOptions
+    localGitOptions,
+    ownerRepoOverride
   )
   if (!ownerRepo) {
     return codeHostFailure('github.repoUnresolved')

@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../self-hosted/feature-policy'
+import { GH_TOKEN_ENV_KEYS, snapshotGhEnv } from '../../self-hosted/github-environment'
 // Recipe scripts run locally and inherit Orca's environment. These helpers let a recipe opt into a
 // narrower environment (`passEnv`) and let the UI name the credential-like variables a recipe sees.
 
@@ -69,6 +71,9 @@ export function isRecipeEnvNamePassed(
   passEnv: readonly string[] | undefined,
   platform: NodeJS.Platform = process.platform
 ): boolean {
+  if (isSelfHostedBuild() && GH_TOKEN_ENV_KEYS.includes(name.toUpperCase())) {
+    return false
+  }
   if (!passEnv) {
     return true
   }
@@ -90,10 +95,12 @@ export function buildRecipeInheritedEnv(
   platform: NodeJS.Platform = process.platform
 ): NodeJS.ProcessEnv {
   if (!passEnv) {
-    return { ...source }
+    return snapshotGhEnv(source)
   }
   const env: NodeJS.ProcessEnv = {}
-  for (const [name, value] of Object.entries(source)) {
+  for (const [name, value] of Object.entries(
+    isSelfHostedBuild() ? snapshotGhEnv(source) : source
+  )) {
     if (value !== undefined && isRecipeEnvNamePassed(name, passEnv, platform)) {
       env[name] = value
     }
@@ -103,7 +110,7 @@ export function buildRecipeInheritedEnv(
 
 /** Sorted credential-like names with a non-empty value in `source`. Never returns values. */
 export function listCredentialLikeEnvNames(source: NodeJS.ProcessEnv): string[] {
-  return Object.entries(source)
+  return Object.entries(isSelfHostedBuild() ? snapshotGhEnv(source) : source)
     .filter(([name, value]) => Boolean(value) && isCredentialLikeEnvName(name))
     .map(([name]) => name)
     .sort((a, b) => a.localeCompare(b))

@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../self-hosted/github-environment'
 import { quoteCmdDoubleQuoted, quotePosixShell } from '../../shell/launch/shell-argument-quoting'
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
 import { StringDecoder } from 'node:string_decoder'
@@ -262,7 +263,7 @@ function buildRecipeEnv(
   return {
     // Why: without passEnv recipes keep inheriting everything; provider CLIs and git auth rely on it.
     ...buildRecipeInheritedEnv(process.env, passEnv),
-    ...env,
+    ...(env && snapshotGhEnv(env)),
     ORCA_VM_MODE: mode,
     ORCA_VM_INSTANCE_ID: context.instanceId ?? '',
     ORCA_RECIPE_ID: context.recipeId,

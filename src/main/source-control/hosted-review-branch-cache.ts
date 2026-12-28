@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import type {
   CacheEntry,
   HostedReviewBranchCacheIdentity,
@@ -104,6 +105,10 @@ function isFresh(entry: CacheEntry, headOid: string | null, active: boolean): bo
 
 function storeEntry(key: string, entry: CacheEntry): void {
   entries.delete(key)
+  // An external gh auth switch changes viewer permissions without changing this cache key.
+  if (isSelfHostedBuild() && entry.review?.provider === 'github') {
+    return
+  }
   entries.set(key, entry)
   while (entries.size > MAX_ENTRIES) {
     const oldest = entries.keys().next().value

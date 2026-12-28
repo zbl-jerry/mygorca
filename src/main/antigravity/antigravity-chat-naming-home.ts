@@ -1,6 +1,7 @@
 // Chat naming on agy runs each time on a home of its own, never agy's ~/.gemini or Orca's chat home,
 // so its session lands in no history anyone reads; Orca removes the home once agy exits.
 
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { stat } from 'node:fs/promises'
 import type { AcpLaunchSpec, AcpTextTaskHome } from '../acp/launch/acp-launch-contract'
 import {
@@ -65,6 +66,9 @@ export async function admitsAntigravityNaming(
   chatOnAgyHome: boolean,
   launch: Parameters<AcpTextTaskHome['admits']>[0]
 ): Promise<boolean> {
+  if (isSelfHostedBuild()) {
+    return false
+  }
   const user = antigravityUserHome(launch.env)
   const { method } = resolveAntigravityChatAuthConfig(launch.antigravityChatAuth)
   // Personal chats follow agy's own settings/gateway on both homes; naming runs must not fall back to Google.

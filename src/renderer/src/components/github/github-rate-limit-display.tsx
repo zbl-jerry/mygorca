@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { Gauge, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/class-names'
@@ -88,7 +89,7 @@ export function useGitHubRateLimitSnapshot(
   const [isFetching, setIsFetching] = useState(false)
   const latestToken = useRef(0)
   const hasSnapshot = useRef(false)
-  const autoRefresh = options?.autoRefresh ?? true
+  const autoRefresh = !selfHosted && (options?.autoRefresh ?? true)
 
   const refresh = useCallback(
     async (force = false): Promise<void> => {
@@ -228,7 +229,7 @@ export function GitHubRateLimitPanel({
         </div>
       ) : snapshot ? (
         <GitHubRateLimitRows snapshot={snapshot} />
-      ) : (
+      ) : selfHosted && !isFetching ? null : (
         <div className="text-xs text-muted-foreground">
           {t(
             'auto.components.github.github.rate.limit.display.5509443543',

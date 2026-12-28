@@ -9,6 +9,7 @@ import { getBranchPrefixIssue } from '../../../shared/git/branches/branch-prefix
 import { parseGitRemoteFetchUrls } from '../../../shared/git/remotes/git-remote-url-index'
 import { resolveDefaultBaseRefViaExec } from '../../../shared/git/refs/git-default-base-ref'
 import { createGitConfigSnapshotRunner } from '../../../shared/git/commands/git-config-snapshot-runner'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 
 type GitUsernameRunner = ReturnType<typeof createGitConfigSnapshotRunner>
 
@@ -282,7 +283,7 @@ async function resolveGitUsernameWith(runGit: GitUsernameRunner): Promise<Resolv
       }
     } catch {}
   }
-  if (await localRepoHasEffectiveGitHubRemote(runGit)) {
+  if (!isSelfHostedBuild() && (await localRepoHasEffectiveGitHubRemote(runGit))) {
     const outcome = await getGhLoginOutcome()
     if (outcome.login || outcome.timedOut) {
       return { username: outcome.login, authoritative: !outcome.timedOut }

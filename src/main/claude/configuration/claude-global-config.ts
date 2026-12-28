@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { resolveClaudeGlobalConfigFileAsync } from './claude-folder-trust-file-async'
@@ -10,6 +11,9 @@ export async function readClaudeGlobalConfig(
   env: Record<string, string>,
   platform: NodeJS.Platform = process.platform
 ): Promise<Record<string, unknown> | null> {
+  if (isSelfHostedBuild()) {
+    return null
+  }
   const style = platform === 'win32' ? 'win32' : 'posix'
   const configFile = await resolveClaudeGlobalConfigFileAsync({
     env,

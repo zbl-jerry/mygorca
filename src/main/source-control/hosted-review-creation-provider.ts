@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import type { ExecutionHostId } from '../../shared/execution-host/execution-host'
 import type { HostedReviewProvider } from '../../shared/source-control/hosted-review/hosted-review-contracts'
 import type { HostedReviewCreationProvider } from '../../shared/source-control/hosted-review/hosted-review-creation-providers'
@@ -16,7 +17,10 @@ async function isGitHubAuthenticated(
   repoPath: string,
   connectionId: string | null,
   options: HostedReviewExecutionOptions = {}
-): Promise<boolean> {
+): Promise<boolean | null> {
+  if (isSelfHostedBuild()) {
+    return null
+  }
   // Enterprise resolution already proved host authentication; avoid a redundant probe (#8312).
   if (await getEnterpriseGitHubRepoSlug(repoPath, connectionId, options)) {
     return true
@@ -129,7 +133,7 @@ export async function isProviderAuthenticated(
   repoPath: string,
   executionHostId: ExecutionHostId,
   options: HostedReviewExecutionOptions = {}
-): Promise<boolean> {
+): Promise<boolean | null> {
   if (provider === 'azure-devops') {
     return (
       await import('../azure-devops/pull-request-creation')

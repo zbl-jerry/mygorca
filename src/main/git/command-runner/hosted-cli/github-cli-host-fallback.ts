@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import type { ResolvedCommand } from '../host-routing/wsl-command-resolution'
 
 function hasExplicitRepoArg(args: string[]): boolean {
@@ -59,6 +60,7 @@ export function canFallBackToHostGitHubCli(
   stderr: string
 ): boolean {
   return (
+    !isSelfHostedBuild() &&
     process.platform === 'win32' &&
     resolved.wsl !== null &&
     isMissingCommandInWsl(stderr, command) &&

@@ -61,6 +61,10 @@ export function useTaskSourceProviderReadiness(
     reviewReadyForConnection &&
     preflightStatus?.gh?.installed === true &&
     preflightStatus.gh.authenticated === true
+  const githubInstalled =
+    reviewReadyForConnection &&
+    preflightStatus?.gh?.installed === true &&
+    preflightStatus.gh.authDeferred === true
   const gitlabConnected =
     reviewReadyForConnection &&
     preflightStatus?.glab?.installed === true &&
@@ -77,6 +81,7 @@ export function useTaskSourceProviderReadiness(
     return {
       github: {
         connected: githubConnected,
+        installed: githubInstalled,
         checking: reviewChecking,
         unavailable: reviewUnavailable,
         visible: visible.has('github')
@@ -103,6 +108,7 @@ export function useTaskSourceProviderReadiness(
     }
   }, [
     githubConnected,
+    githubInstalled,
     gitlabConnected,
     jiraChecking,
     jiraConnected,

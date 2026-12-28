@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { readProjectModelConfig } from './agent-model-catalog-input-policy'
 import type { Dirent } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
@@ -124,7 +126,7 @@ async function fileMayPickModel(
 ): Promise<boolean> {
   let text: string
   try {
-    text = await readFile(path, 'utf8')
+    text = isSelfHostedBuild() ? await readProjectModelConfig(path) : await readFile(path, 'utf8')
   } catch (error) {
     return !isDefinitiveAbsence(error)
   }

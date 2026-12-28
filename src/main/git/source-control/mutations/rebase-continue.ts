@@ -1,3 +1,4 @@
+import { gitNoEditorEnv } from '../../command-runner/git-environment/git-process-env'
 import { readFile } from 'node:fs/promises'
 import * as path from 'node:path'
 import type {
@@ -89,7 +90,7 @@ async function continueRebaseUnlocked(
     return { outcome: 'not_rebasing' }
   }
   // Why: picks open the commit-message editor and Orca has no TTY; this keeps Git's prepared message.
-  const env: NodeJS.ProcessEnv = { ...process.env, GIT_EDITOR: 'true' }
+  const env: NodeJS.ProcessEnv = gitNoEditorEnv()
   if (process.platform === 'win32') {
     addWslEnvKeys(env, ['GIT_EDITOR'])
   }

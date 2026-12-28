@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { AgentSessionAccountKind } from '../../../shared/agent-session/failures/agent-session-availability'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { getClaudeProfileRouter } from '../profiles/routing/claude-profile-installed-router'
@@ -20,6 +21,9 @@ export function claudeStructuredAuthPolicyForSettings(
     >
   >
 ): ClaudeStructuredAuthPolicy {
+  if (isSelfHostedBuild()) {
+    return { account: 'system' }
+  }
   // Use the same fallback decision as terminals when the router is installed.
   const router = getClaudeProfileRouter()
   const managed = router

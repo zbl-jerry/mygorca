@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environment'
 import { normalizeGhAccountBinding } from '../../../../shared/github/accounts/account-binding'
 import { parseWslPath } from '../../../wsl/filesystem/unc-path-access'
 import { codeHostReadExecutionScope as githubReadExecutionScope } from '../../../source-control/code-host-read-execution-scope'
@@ -32,7 +34,7 @@ export function snapshotCheckJobLogExecution(
   }
   const binding = normalizeGhAccountBinding(options.ghAccount)
   const env: NodeJS.ProcessEnv = Object.freeze({
-    ...(options.env ?? process.env),
+    ...snapshotGhEnv(options.env),
     GH_PROMPT_DISABLED: (options.env ?? process.env).GH_PROMPT_DISABLED ?? '1'
   })
   const ghAccount = binding
@@ -41,6 +43,9 @@ export function snapshotCheckJobLogExecution(
       ? Object.freeze({ ...options.ghAccount })
       : undefined
   const ghOptions = Object.freeze({ ...options, host, env, ...(ghAccount ? { ghAccount } : {}) })
+  if (isSelfHostedBuild()) {
+    return { ghOptions, executionScope: null }
+  }
   const native =
     process.platform !== 'win32' ||
     Boolean(options.cwd && !options.wslDistro && !parseWslPath(options.cwd))

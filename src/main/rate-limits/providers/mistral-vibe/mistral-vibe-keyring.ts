@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { runProcess } from '@orca/process-host'
 import { secretServiceProcessEnvironment } from '../../../linux-secret-service/session-bus-environment'
 import { loadWindowsSecurityAsync } from '../../../../shared/secure-storage/windows-security-addon'
@@ -66,6 +67,9 @@ export async function readMacOSKeychain(
   attributesOnly = false,
   signal?: AbortSignal
 ): Promise<KeyringLookupResult> {
+  if (isSelfHostedBuild()) {
+    return { status: 'missing' }
+  }
   if (signal?.aborted) {
     return { status: 'aborted' }
   }
@@ -142,6 +146,9 @@ export function readMistralVibeKeyring(
   username: string,
   signal?: AbortSignal
 ): Promise<KeyringLookupResult> {
+  if (isSelfHostedBuild()) {
+    return Promise.resolve({ status: 'missing' })
+  }
   if (process.platform === 'win32') {
     return readWindowsKeyring(service, username, signal)
   }

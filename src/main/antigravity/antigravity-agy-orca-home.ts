@@ -1,6 +1,7 @@
 // Chats on any method but a Google account run agy in a home Orca owns (`--gemini-dir`), whose
 // settings.json picks the method, so the person's own ~/.gemini login and settings stay untouched.
 
+import { assertAntigravityAccountAccess } from './native-account-access'
 import { basename, join } from 'node:path'
 import { resolveProviderChildEnv } from '../provider-process/provider-process-launch'
 import type { AntigravityChatAuthConfig } from '../../shared/agent-accounts/antigravity/antigravity-chat-auth-config'
@@ -103,6 +104,7 @@ export async function prepareAntigravityOverrideAuth(
   auth: AntigravityChatAuthConfig,
   purpose: 'chat' | 'listing' = 'chat'
 ): Promise<void> {
+  assertAntigravityAccountAccess()
   if (auth.method === 'gemini-api-key' && !envHasGeminiApiKey(env)) {
     throw refusal(await missingKey(), purpose)
   }
@@ -140,6 +142,7 @@ function orcaHomeAccount(folderName: string, role: 'chat' | 'naming' = 'chat'): 
   return {
     ...folder,
     prepare: async (env, config, assertCurrent, purpose = 'chat', envToDelete, invocation) => {
+      assertAntigravityAccountAccess()
       const auth = resolveAntigravityChatAuthConfig(config)
       const home = env[VARIABLE]
       if (!home) {

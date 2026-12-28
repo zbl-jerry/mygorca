@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import type { WslPreflightTarget } from './preflight-wsl-agent-detection'
 import { execCommandInWslOrThrow, execLocalPreflightCommandOrThrow } from './preflight-command-exec'
 import { quotePosixShell } from '../../shared/shell/launch/shell-argument-quoting'
@@ -23,7 +24,11 @@ export type HostedCliAuthProbeTarget = {
 const STORED_TOKEN_READ_TIMEOUT_MS = 2_000
 
 function isTimeout(error: unknown): boolean {
-  return error instanceof Error && 'timedOut' in error && error.timedOut === true
+  return (
+    error instanceof Error &&
+    (('timedOut' in error && error.timedOut === true) ||
+      ('code' in error && error.code === 'ETIMEDOUT'))
+  )
 }
 
 function readLocally(binary: string, args: string[], extraEnv?: Record<string, string>) {
@@ -64,7 +69,14 @@ export async function isGhAuthenticated(
 export async function probeGhAuthentication(
   probe: HostedCliAuthProbeTarget,
   previousAuthenticated?: boolean
-): Promise<boolean | { authenticated: boolean; authRetryAt: number }> {
+): Promise<
+  | boolean
+  | { authenticated: boolean; authRetryAt: number }
+  | { authenticated: false; authDeferred: true }
+> {
+  if (isSelfHostedBuild()) {
+    return { authenticated: false, authDeferred: true }
+  }
   const ghHost = process.env.GH_HOST?.trim() || 'github.com'
   const wslDistro = probe.wslTarget?.distro
   const scope = probe.wslTarget
@@ -74,7 +86,10 @@ export async function probeGhAuthentication(
     : ghRateLimitScopeKey('native', ghHost)
   const blockedUntil = scope && getGhRateLimitBlockedUntilMs('core', Date.now(), scope)
   if (blockedUntil) {
-    return { authenticated: previousAuthenticated ?? true, authRetryAt: blockedUntil }
+    return {
+      authenticated: previousAuthenticated ?? true,
+      authRetryAt: blockedUntil
+    }
   }
   try {
     await (probe.wslTarget
@@ -167,7 +182,7 @@ export async function isGlabAuthenticated(probe: HostedCliAuthProbeTarget): Prom
         return false
       }
       // glab gets no previous answer; undecided reads as signed out.
-      return hasGlabStoredToken(probe.binary ?? 'glab')
+      return !isSelfHostedBuild() && hasGlabStoredToken(probe.binary ?? 'glab')
     }
     const stdout = (error as { stdout?: string }).stdout ?? ''
     const stderr = (error as { stderr?: string }).stderr ?? ''

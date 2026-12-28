@@ -1,5 +1,7 @@
 // The Gemini API key a person pasted for Orca's Antigravity chat, sealed by the host's OS keyring.
 
+import { assertAntigravityAccountAccess } from './native-account-access'
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { mkdir, readFile, rm, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { getSecretStore } from '../../shared/secure-storage/secret-store'
@@ -13,11 +15,17 @@ const keyPath = (): string => join(getProfileUserDataPath(), ANTIGRAVITY_CHAT_HO
 
 /** Existence only, so status reads never ask the keychain to decrypt. */
 export async function hasAntigravityChatApiKey(): Promise<boolean> {
+  if (isSelfHostedBuild()) {
+    return false
+  }
   return (await stat(keyPath()).catch(() => null)) !== null
 }
 
 /** Null when none is saved or it no longer decrypts, so the environment's key can serve instead. */
 export async function readAntigravityChatApiKey(): Promise<string | null> {
+  if (isSelfHostedBuild()) {
+    return null
+  }
   const sealed = await readFile(keyPath(), 'utf8').catch(() => null)
   if (!sealed) {
     return null
@@ -31,6 +39,7 @@ export async function readAntigravityChatApiKey(): Promise<string | null> {
 }
 
 export async function saveAntigravityChatApiKey(apiKey: string): Promise<void> {
+  assertAntigravityAccountAccess()
   const trimmed = apiKey.trim()
   if (!trimmed) {
     throw new Error('Enter a Gemini API key.')
@@ -54,5 +63,6 @@ export async function saveAntigravityChatApiKey(apiKey: string): Promise<void> {
 }
 
 export async function clearAntigravityChatApiKey(): Promise<void> {
+  assertAntigravityAccountAccess()
   await rm(keyPath(), { force: true })
 }

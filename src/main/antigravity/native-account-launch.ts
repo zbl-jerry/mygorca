@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { UNNAMED_LOGIN } from './agy-login-key'
 import { credentialFileExists } from '../credentials/credential-file-io'
 import { recognizeAgentProcessFromCommandLine } from '../../shared/agent-status/process/agent-process-recognition'
@@ -75,7 +76,7 @@ export async function prepareAntigravityAccountForLaunch(args: {
   authorityVerified?: boolean
 }): Promise<string | null | undefined> {
   // Client snapshots never select accounts for a relay or a client-selected distro.
-  if (args.connectionId || args.isWsl) {
+  if (isSelfHostedBuild() || args.connectionId || args.isWsl) {
     return undefined
   }
   const paneKey = args.env ? envValue(args.env, 'ORCA_PANE_KEY') : undefined
@@ -164,6 +165,9 @@ export async function restoreSelectedAntigravityAccount(
     explicitCommand?: boolean
   }
 ): Promise<AgyPreparedLogin | { foreign: true }> {
+  if (isSelfHostedBuild()) {
+    return { foreign: true }
+  }
   if (!options?.authorityVerified) {
     const launchEnv = mergeLaunchEnv({ env, envIsComplete: options?.envIsComplete, envToDelete })
     // Decided first: whether saved accounts name this launch's login at all.
@@ -216,7 +220,7 @@ export async function prepareAntigravityAccountForTerminalLaunch(args: {
   envToDelete?: readonly string[]
 }): Promise<AgyPreparedLogin | { foreign: true } | undefined> {
   // Client snapshots never select accounts for a relay or a client-selected distro.
-  if (args.connectionId || args.isWsl) {
+  if (isSelfHostedBuild() || args.connectionId || args.isWsl) {
     return undefined
   }
   const paneKey = args.env ? envValue(args.env, 'ORCA_PANE_KEY') : undefined

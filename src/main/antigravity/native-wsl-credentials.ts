@@ -1,3 +1,4 @@
+import { assertAntigravityAccountAccess } from './native-account-access'
 import { createHash } from 'node:crypto'
 import { decodeWslBase64Payload } from '../codex-accounts/runtime-home/wsl/wsl-codex-auth-batch-reader'
 import { readWslDistroRunningState } from '../wsl/discovery/wsl-background-distro-gate'
@@ -175,6 +176,7 @@ export function createAntigravityWslCredentialBackend(
   distro: string,
   deps: WslCredentialDeps = defaultDeps
 ): AntigravityCredentialBackend {
+  assertAntigravityAccountAccess()
   const label = `WSL (${distro})`
   async function guest(
     spec: Pick<WslSpec, 'args' | 'input' | 'maxOutputBytes' | 'signal'> & { script: string },

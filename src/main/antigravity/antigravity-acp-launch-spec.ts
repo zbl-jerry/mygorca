@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 // Every Antigravity chat runs `agy acp`: on agy's own home and login for a Google account, or on a
 // home Orca owns (`--gemini-dir`) for any other method, and for chats Orca's retired server started.
 
@@ -229,7 +230,7 @@ const ANTIGRAVITY_AGY_LAUNCH_SPEC = {
   launchAccount: {
     atLaunch: async () => {
       const selected = await AGY_HOST_SELECTION.atLaunch()
-      if (selected === '') {
+      if (!isSelfHostedBuild() && selected === '') {
         await reconcileAgyDirectLoginFromDisk()
       }
       return selected

@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
 import { isWindowsAbsolutePathLike } from '../../../shared/file-access/cross-platform-path'
 import type { GitAdmissionTier } from '../../../shared/rpc-contract/source-control/git-admission-tier-params'
 import {
@@ -104,7 +105,7 @@ export function createLocalGitObjectQuarantine(
       // missing object makes each fetch start another. The WSL runner injects these in the command.
       quarantine.run((env, observeTermination) =>
         command(
-          offlineGitEnv(env ? { ...process.env, ...env } : process.env),
+          offlineGitEnv(env ? { ...snapshotGhEnv(), ...env } : process.env),
           treeTerminationProven ? observeTermination : () => {}
         )
       )

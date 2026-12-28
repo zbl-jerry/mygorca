@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environment'
 import type {
   GitHubPRRefreshCandidate,
   PRRefreshOutcome
@@ -13,17 +14,18 @@ let cwd = ''
 // Called once at a report boundary, never from a per-row policy decision.
 export function refreshPRPolicyContext(): number {
   const next = githubPRPolicyProjects()
-  const keys = Object.keys(process.env)
+  const current = snapshotGhEnv()
+  const keys = Object.keys(current)
   if (
     next.source !== projects?.source ||
     next.selection !== projects?.selection ||
     cwd !== process.cwd() ||
     keys.length !== Object.keys(environment).length ||
-    keys.some((key) => process.env[key] !== environment[key])
+    keys.some((key) => current[key] !== environment[key])
   ) {
     revision += 1
     projects = next
-    environment = { ...process.env }
+    environment = current
     cwd = process.cwd()
   }
   return revision

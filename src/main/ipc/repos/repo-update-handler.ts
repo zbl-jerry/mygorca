@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { BrowserWindow } from 'electron'
 import type { IpcHandleRegistrar } from '../lazy-ipc-handle-group'
 import type { Store } from '../../persistence/loading-store/store'
@@ -112,6 +113,8 @@ export function registerRepoUpdateHandler(
       if ('ghAccount' in updates) {
         if (updates.ghAccount == null) {
           updates.ghAccount = null
+        } else if (isSelfHostedBuild()) {
+          throw new Error('Per-project GitHub accounts are unavailable in self-hosted builds.')
         } else {
           const normalized = normalizeGhAccountBinding(updates.ghAccount)
           if (!normalized) {

@@ -1,4 +1,4 @@
-export const SELF_HOSTED_POLICY_VERSION = 3
+export const SELF_HOSTED_POLICY_VERSION = 4
 
 declare const MYGORCA_SELF_HOSTED: boolean
 export function isSelfHostedBuild(): boolean {
@@ -13,7 +13,9 @@ const omittedSkills = new Set([
   'computer-use',
   'browser-use',
   'orca-browser-use',
-  'agent-browser'
+  'agent-browser',
+  // The upstream recipe exports the host's GitHub token to the new machine.
+  'orca-per-workspace-env'
 ])
 export function bundledSkillAvailable({ name }: { name: string }): boolean {
   return !isSelfHostedBuild() || !omittedSkills.has(name)

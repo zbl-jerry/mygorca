@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { diagnoseGhAuth } from './auth-diagnose'
 import {
   getGhMultiAccountCapability,
@@ -26,6 +27,9 @@ export async function listGhAccountBindingInventory(
   localGitOptions: LocalGitExecOptions = {},
   options: { refreshCapability?: boolean; requiredHost?: string } = {}
 ): Promise<GhAccountBindingInventory> {
+  if (isSelfHostedBuild()) {
+    return { capability: 'unsupported', accounts: [] }
+  }
   const target = capabilityTargetFromLocalGitOptions(localGitOptions)
   if (options.refreshCapability) {
     invalidateGhMultiAccountCapability(target)

@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
 import { homedir } from 'node:os'
 import { expandWindowsEnvironmentVariables } from '../../../shared/shell/launch/windows-environment-expansion'
 import { getWindowsAppendOnlySeedDirectories } from '../../../shared/shell/command-resolution/windows-append-only-seed-dirs'
@@ -52,8 +53,8 @@ export function createWindowsAppPathSnapshot(
   ) {
     if (record.path !== undefined && snapshot[record.pathKey] === undefined) {
       snapshot[record.pathKey] = expandWindowsEnvironmentVariables(record.path, {
-        ...sourceEnv,
-        ...snapshot
+        ...snapshotGhEnv(sourceEnv),
+        ...snapshotGhEnv(snapshot)
       })
     }
     seedRecovery.set(snapshot, {
@@ -142,7 +143,7 @@ export function applyWindowsAppPath(
   ) {
     fitted = true
     const effective = Object.fromEntries(
-      Object.entries({ ...sourceEnv, ...env }).filter(
+      Object.entries({ ...snapshotGhEnv(sourceEnv), ...snapshotGhEnv(env) }).filter(
         (entry): entry is [string, string] => entry[1] !== undefined
       )
     )

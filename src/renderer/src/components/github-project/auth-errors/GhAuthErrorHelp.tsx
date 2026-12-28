@@ -1,5 +1,6 @@
 /** Diagnose gh auth failures because environment tokens override keyring credentials and make auth refresh ineffective. */
 import { useEffect, useState } from 'react'
+import { selfHosted } from '@/lib/self-hosted'
 import { ExternalLink, RotateCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { CopyTextButton } from '@/components/clipboard/CopyTextButton'
@@ -102,7 +103,7 @@ export function buildRemediation(
   t: Translate = translate
 ): Remediation {
   // Keep the original guidance usable while diagnosis loads or is unavailable.
-  if (!diag) {
+  if (!diag || typeof diag.ghAvailable !== 'boolean' || (diag.authDeferred && diag.ghAvailable)) {
     return {
       summary: errorMessage,
       commands: [
@@ -296,6 +297,9 @@ export function GhAuthErrorHelp({
   const t = useTranslate()
   const [diag, setDiag] = useState<GhAuthDiagnostic | null>(null)
   useEffect(() => {
+    if (selfHosted) {
+      return
+    }
     let cancelled = false
     window.api.gh
       .diagnoseAuth(host ? { host } : undefined)

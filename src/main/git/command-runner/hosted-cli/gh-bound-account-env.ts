@@ -1,8 +1,13 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import type { GitHubRepoContext } from '../../../github/repositories/github-repository-identity'
 import { normalizeGhAccountBinding } from '../../../../shared/github/accounts/account-binding'
 import type { GhExecOptions } from './gh-exec-file'
 import { collectGhArgvHostSignals } from './gh-host-args'
 import type { ResolvedCommand } from '../host-routing/wsl-command-resolution'
 import type { GhCaptureLifetimeHooks } from './gh-capture-lifetime'
+
+// Forge discovery also runs inside this scope; only gh must refuse a legacy binding.
+export const ghRepoScope = new AsyncLocalStorage<GitHubRepoContext>()
 
 const GH_BOUND_ACCOUNT_ERROR_CODES = new Set([
   'gh_bound_account_unavailable',

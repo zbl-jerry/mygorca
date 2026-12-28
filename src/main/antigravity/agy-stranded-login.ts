@@ -4,6 +4,7 @@
 // other agy reads. Orca publishes that login to agy's own token file, where the fallback of an agy
 // run outside Orca leaves it and every agy finds it.
 
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import type { Dirent } from 'node:fs'
 import { readdir, rm, stat, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -36,7 +37,9 @@ type Outcome = 'published' | 'none' | 'unpublished'
 
 // Elsewhere agy's keyring writes don't race, and on a file-store host a slot's login is Orca's copy.
 const strandsLoginsHere = async (env: NodeJS.ProcessEnv): Promise<boolean> =>
-  process.platform === 'darwin' && !(await antigravityUsesFileStoreAsync(env))
+  !isSelfHostedBuild() &&
+  process.platform === 'darwin' &&
+  !(await antigravityUsesFileStoreAsync(env))
 
 const mtimeMs = (path: string): Promise<number | null> =>
   stat(path).then(
@@ -66,7 +69,7 @@ export async function markAgyLoginAbsent(
 /** For a `folder` whose later login isn't to be recovered: a copy Orca is about to make, or what
  *  agy on its unified login strands there. */
 export async function unmarkAgyLoginAbsent(folder: string): Promise<void> {
-  if (process.platform === 'darwin') {
+  if (!isSelfHostedBuild() && process.platform === 'darwin') {
     await rm(marker(folder), { force: true, maxRetries: 3 })
   }
 }

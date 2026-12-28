@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 // Require gh >=2.40 multi-account support per execution runtime before offering bindings.
 import { ghExecFileAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'
 import { parseWslUncPath } from '../../../shared/file-access/wsl-paths'
@@ -94,6 +95,9 @@ export async function getGhMultiAccountCapability(
   nowMs = Date.now(),
   hooks?: GhCaptureLifetimeHooks
 ): Promise<GhMultiAccountCapability> {
+  if (isSelfHostedBuild()) {
+    return 'unsupported'
+  }
   const normalized = normalizeGhCapabilityTarget(target)
   const key = getGhExecutionHostKey(normalized)
   const cached = capabilityByExecutionHost.get(key)
@@ -171,8 +175,9 @@ export function createGhMultiAccountUnsupportedError(): Error & {
   code: 'gh_multi_account_unsupported'
   stderr: string
 } {
-  const message =
-    'This GitHub CLI is too old for per-project account binding (needs gh ≥ 2.40 with `gh auth token --user`).'
+  const message = isSelfHostedBuild()
+    ? 'Per-project GitHub accounts are unavailable in self-hosted builds. Remove the binding to use gh.'
+    : 'This GitHub CLI is too old for per-project account binding (needs gh ≥ 2.40 with `gh auth token --user`).'
   return Object.assign(new Error(message), {
     code: 'gh_multi_account_unsupported' as const,
     stderr: message

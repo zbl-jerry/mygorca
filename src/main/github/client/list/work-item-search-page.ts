@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environment'
 import { BoundedMap } from '../../../../shared/collections/bounded-map'
 import { isDefaultGitHubHost } from '../../../../shared/github/repositories/repository-identity-key'
 import type { GitHubRepositoryIdentity as OwnerRepo } from '../../../../shared/github/repositories/repository-identity'
@@ -54,8 +56,9 @@ export async function searchWorkItemPage<T>(args: {
   noCache?: boolean
   cacheResults?: boolean
 }): Promise<T[]> {
-  const { options, noCache } = args
-  const environment = { ...(options.env ?? process.env) }
+  const { options } = args
+  const noCache = args.noCache || isSelfHostedBuild()
+  const environment = snapshotGhEnv(options.env)
   if (!Number.isSafeInteger(args.limit) || args.limit < 1) {
     throw new Error('Invalid GitHub search page limit')
   }

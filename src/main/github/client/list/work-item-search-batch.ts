@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environment'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import { codeHostReadExecutionScope as workItemSearchScope } from '../../../source-control/code-host-read-execution-scope'
@@ -122,13 +124,15 @@ function rememberCount(
 }
 
 export function requestWorkItemSearch<T>(request: SearchRequest): Promise<SearchResponse<T>> {
-  const environment = { ...(request.environment ?? request.options.env ?? process.env) }
+  const environment = snapshotGhEnv(request.environment ?? request.options.env)
   const scope = workItemSearchScope(request.options, environment)
   const key = responseKey(scope, request)
   const carrier = countCarriers.get(key)
+  // gh can switch accounts without changing the execution environment.
+  const reuseCompleted = !isSelfHostedBuild()
   // A forced list's count is fresher than a cached one.
   const cached =
-    carrier?.noCache || request.noCache || request.cacheResults === false
+    !reuseCompleted || carrier?.noCache || request.noCache || request.cacheResults === false
       ? undefined
       : responses.get(key)
   if (cached && Date.now() - cached.at < WORK_ITEM_SEARCH_CACHE_MS) {
@@ -141,7 +145,7 @@ export function requestWorkItemSearch<T>(request: SearchRequest): Promise<Search
     const carried = await carrier?.value.then(countFromResponse, () => undefined)
     const value = carried ?? (await enqueueSearch(request, environment, scope))
     const response = { at: Date.now(), value }
-    if (ownsKey()) {
+    if (reuseCompleted && ownsKey()) {
       if (!request.noCache && request.cacheResults !== false) {
         rememberResponse(key, response)
       }

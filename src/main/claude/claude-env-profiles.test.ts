@@ -16,49 +16,49 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { it, expect } from 'vitest'
-import { createOrcadSecretStore } from '../orcad/credentials/orcad-secret-store'
 import { ClaudeEnvProfiles } from './claude-env-profiles'
 
-it('keeps sealed chat bindings through default changes, rotation and restart and fences changed routes', async () => {
+const direct = { settings: { hostProxyMode: 'disabled' as const } }
+
+it('keeps CLI-only chat bindings through default changes and restart and fences changed routes', async () => {
   const home = mkdtempSync(join(tmpdir(), 'claude-profiles-'))
   try {
     const file = join(home, 'private', 'profiles.json')
-    const load = async () => {
-      const store = createOrcadSecretStore(() => {})
-      await store.prepare({
-        keyDir: home,
-        machineIdentity: () => 'test-execution-host',
-        legacyKeyring: null,
-        env: {}
-      })
-      return new ClaudeEnvProfiles(file, store, home)
-    }
-    const profiles = await load()
+    const load = () => new ClaudeEnvProfiles(file, home)
+    const profiles = load()
     const route = { ANTHROPIC_BASE_URL: 'https://a.invalid' }
     const [first] = await profiles.edit({
       op: 'create',
       name: 'A',
-      token: 'synthetic-secret-a',
       route
     })
     await profiles.edit({ op: 'default', id: first.id })
     await profiles.bindNewChat('one')
     const [, second] = await profiles.edit({ op: 'copy', id: first.id, name: 'B' })
-    expect(second.configured).toBe(false)
+    expect(second.configured).toBe(true)
     await profiles.edit({
       op: 'update',
       id: second.id,
-      route: { ANTHROPIC_BASE_URL: 'https://b.invalid' },
-      token: 'synthetic-secret-b'
+      route: { ANTHROPIC_BASE_URL: 'https://b.invalid' }
     })
     await profiles.edit({ op: 'default', id: second.id })
     await profiles.bindNewChat('two')
-    const terminalEnv = {}
-    const terminal = await profiles.startTerminal(first.id, terminalEnv, {})
-    expect(terminalEnv).toMatchObject({
-      ANTHROPIC_BASE_URL: 'https://a.invalid',
-      ANTHROPIC_AUTH_TOKEN: 'synthetic-secret-a'
-    })
+    const terminalEnv = {
+      ANTHROPIC_AUTH_TOKEN: 'ambient',
+      ANTHROPIC_CUSTOM_HEADERS: 'private',
+      CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR: '3',
+      CLAUDE_CODE_API_KEY_FILE_DESCRIPTOR: '4',
+      CLAUDE_CODE_SESSION_ACCESS_TOKEN: 'private',
+      CLAUDE_CODE_CLIENT_KEY: 'private',
+      CLAUDE_CODE_CLIENT_KEY_PASSPHRASE: 'private',
+      ANTHROPIC_FOUNDRY_API_KEY: 'private',
+      ANTHROPIC_AWS_API_KEY: 'private',
+      CLAUDE_CODE_USE_MANTLE: '1',
+      CLAUDE_CODE_USE_ANTHROPIC_AWS: '1',
+      CLAUDE_SECURESTORAGE_CONFIG_DIR: '/example'
+    }
+    const terminal = await profiles.startTerminal(first.id, terminalEnv, direct)
+    expect(terminalEnv).toEqual(route)
     expect(() => refuseManagedClaudeResume(terminal.toUpperCase(), home)).toThrow('profile-bound')
     expect(() => refuseManagedClaudeResume(`/history/${terminal}.jsonl`, home)).toThrow(
       'profile-bound'
@@ -66,7 +66,7 @@ it('keeps sealed chat bindings through default changes, rotation and restart and
     expect(() => refuseManagedClaudeResume(null, home)).toThrow('profile-bound')
     refuseManagedClaudeResume('00000000-0000-4000-8000-000000000000', home)
     await profiles.bindNewChat('pending', first.id, 'a'.repeat(64))
-    await (await load()).bindNewChat('pending', first.id, 'a'.repeat(64))
+    await load().bindNewChat('pending', first.id, 'a'.repeat(64))
     await expect(profiles.bindNewChat('pending', undefined, 'b'.repeat(64))).rejects.toThrow(
       'another create operation'
     )
@@ -82,8 +82,7 @@ it('keeps sealed chat bindings through default changes, rotation and restart and
     await profiles.bindNewChat('explicit', first.id)
     await profiles.bindNewChat('explicit', first.id)
     await expect(profiles.bindNewChat('explicit', second.id)).rejects.toThrow('already bound')
-    await profiles.edit({ op: 'update', id: first.id, token: 'synthetic-secret-rotated' })
-    const restarted = await load()
+    const restarted = load()
     const a = { ANTHROPIC_API_KEY: 'stale', CLAUDE_CONFIG_DIR: 'wrong' }
     const b = {}
     const initialStamp = restarted.resolve('one', a)
@@ -92,31 +91,23 @@ it('keeps sealed chat bindings through default changes, rotation and restart and
     expect(() => restarted.terminals.checkAdoption(terminal, 'two')).toThrow('authorized route')
     expect(() => restarted.terminals.checkAdoption(terminal, 'legacy')).toThrow('authorized route')
     await restarted.terminals.adopt(terminal, 'adopted', initialStamp!, 'a'.repeat(64))
-    const adopted = await load()
+    const adopted = load()
     adopted.terminals.checkAdoption(terminal, 'adopted')
     const resumed = {}
     expect(adopted.resolve('adopted', resumed)).toEqual(initialStamp)
     expect(resumed).toEqual(a)
     expect(restarted.resolve('explicit')).toBe(initialStamp)
     await restarted.inheritChat('one', 'fork', initialStamp)
-    expect((await load()).resolve('fork')).toBe(initialStamp)
+    expect(load().resolve('fork')).toBe(initialStamp)
     await expect(restarted.inheritChat('one', 'two', initialStamp)).rejects.toThrow('route changed')
     await restarted.inheritChat('legacy', 'old-fork', undefined)
     expect(restarted.resolve('old-fork')).toBeUndefined()
-    expect(a).toEqual({
-      ANTHROPIC_BASE_URL: 'https://a.invalid',
-      ANTHROPIC_AUTH_TOKEN: 'synthetic-secret-rotated'
-    })
-    expect(b).toEqual({
-      ANTHROPIC_BASE_URL: 'https://b.invalid',
-      ANTHROPIC_AUTH_TOKEN: 'synthetic-secret-b'
-    })
+    expect(a).toEqual(route)
+    expect(b).toEqual({ ANTHROPIC_BASE_URL: 'https://b.invalid' })
     expect(restarted.choices()).toEqual([
       { id: first.id, name: 'A', enabled: true, order: 0 },
       { id: second.id, name: 'B', enabled: true, order: 1 }
     ])
-    expect(JSON.stringify(restarted.list())).not.toContain('synthetic-secret')
-    expect(readFileSync(file, 'utf8')).not.toContain('synthetic-secret')
     await restarted.edit({
       op: 'update',
       id: first.id,
@@ -146,18 +137,18 @@ it('keeps sealed chat bindings through default changes, rotation and restart and
     await expect(restarted.bindRun('job', 'bad', 'two', false)).rejects.toThrow('routes differ')
     await restarted.bindRun('job', 'good', 'one', false)
     await restarted.bindRun('job', 'fresh', 'three', true)
-    expect((await load()).automationRoute('job', 'three')).toEqual(newStamp)
+    expect(load().automationRoute('job', 'three')).toEqual(newStamp)
     expect(restarted.list()[0].references).toContain('run:good')
     await restarted.bindTerminalRun('job', 'pty1', newStamp!)
-    await (await load()).bindTerminalRun('job', 'pty2', newStamp!, 'pty1')
+    await load().bindTerminalRun('job', 'pty2', newStamp!, 'pty1')
     const child = {}
     const automated = await restarted.startTerminal(
       { automationId: 'job', runId: 'pty2' },
       child,
-      {}
+      direct
     )
-    expect((await load()).terminals.route(automated)).toEqual(newStamp)
-    expect(child).toMatchObject({ ANTHROPIC_AUTH_TOKEN: 'synthetic-secret-rotated' })
+    expect(load().terminals.route(automated)).toEqual(newStamp)
+    expect(child).toEqual({ ...route, ANTHROPIC_MODEL: 'new' })
     await restarted.edit({ ...binding, target: 'automation', targetId: 'job', id: second.id })
     expect(() => restarted.checkTerminalRun('job', 'pty2')).toThrow('route changed')
     await expect(
@@ -168,12 +159,12 @@ it('keeps sealed chat bindings through default changes, rotation and restart and
     const damaged = JSON.parse(original)
     delete damaged.bindings['chat:one']
     writeFileSync(file, JSON.stringify(damaged))
-    const incomplete = await load()
+    const incomplete = load()
     expect(() => incomplete.resolve('one', {})).toThrow('binding missing')
     await expect(incomplete.bindNewChat('one')).rejects.toThrow('binding missing')
     expect(incomplete.resolve('legacy', {})).toBeUndefined()
     rmSync(file)
-    const missing = await load()
+    const missing = load()
     expect(() => missing.terminals.route(terminal)).toThrow('binding missing')
     await expect(missing.bindNewChat('new', first.id)).rejects.toThrow('Unknown')
     await expect(missing.bindNewChat('one')).rejects.toThrow('binding missing')
@@ -181,18 +172,18 @@ it('keeps sealed chat bindings through default changes, rotation and restart and
     expect(() => missing.automationRoute('job')).toThrow('binding missing')
     expect(missing.resolve('legacy', {})).toBeUndefined()
     writeFileSync(file, original)
-    expect((await load()).resolve('one')).toEqual(newStamp)
-    mkdirSync(join(home, '.claude'))
-    writeFileSync(
-      join(home, '.claude', 'settings.json'),
-      JSON.stringify({ env: { ANTHROPIC_AUTH_TOKEN: 'private' } })
-    )
-    expect(() => restarted.resolve('two', {})).toThrow(
-      'Conflicting ~/.claude/settings.json env: ANTHROPIC_AUTH_TOKEN'
-    )
+    expect(load().resolve('one')).toEqual(newStamp)
+    mkdirSync(join(home, '.claude', 'settings.json'), { recursive: true })
+    const cliEnv = { CLAUDE_CODE_OAUTH_TOKEN: 'ambient' }
+    restarted.resolve('two', cliEnv)
+    expect(cliEnv).toEqual({ ANTHROPIC_BASE_URL: 'https://b.invalid' })
     const release = restarted.track('chat:two', second.id, process.pid)
     await restarted.edit({ op: 'update', id: second.id, enabled: false })
-    expect((await load()).list().find((p) => p.id === second.id)?.running).toEqual(['chat:two'])
+    expect(
+      load()
+        .list()
+        .find((p) => p.id === second.id)?.running
+    ).toEqual(['chat:two'])
     release()
     expect(restarted.list().find((p) => p.id === second.id)?.running).toEqual([])
     expect(() => restarted.resolve('two')).toThrow('disabled')
@@ -201,75 +192,76 @@ it('keeps sealed chat bindings through default changes, rotation and restart and
     expect(restarted.recovery(['two'])).toMatchObject([
       { sessionId: 'two', route: { ANTHROPIC_BASE_URL: 'https://b.invalid' } }
     ])
-    await (await load()).bindNewChat('after-default-deletion')
+    await load().bindNewChat('after-default-deletion')
     expect(restarted.resolve('after-default-deletion')).toBeUndefined()
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
 })
 
-it('isolates sealed profile proxies, respects overrides and fences changed proxy routes', async () => {
-  const home = mkdtempSync(join(tmpdir(), 'claude-proxies-'))
+it('rejects secret-bearing profile commands and never reuses a legacy credential or route', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'claude-legacy-'))
   try {
-    const file = join(home, 'private', 'profiles.json')
-    const store = createOrcadSecretStore(() => {})
-    await store.prepare({
-      keyDir: home,
-      machineIdentity: () => 'test-host',
-      legacyKeyring: null,
-      env: {}
+    const file = join(home, 'claude-env-routes.json')
+    const legacy = join(home, 'claude-env-profiles.json')
+    const profiles = new ClaudeEnvProfiles(file, home)
+    const id = '00000000-0000-4000-8000-000000000001'
+    const route = { ANTHROPIC_BASE_URL: 'https://gateway.invalid' }
+    const old = JSON.stringify({
+      version: 1,
+      executionHostId: id,
+      defaultId: id,
+      previousRoutes: { archived: { ANTHROPIC_BASE_URL: 'https://a.invalid/path name?' } },
+      bindings: { 'chat:old': { executionHostId: id, claudeEnvProfileId: id, routeRevision: 1 } },
+      profiles: [
+        {
+          id,
+          name: 'old',
+          enabled: true,
+          order: 0,
+          routeRevision: 1,
+          route,
+          credentialVersion: 1,
+          sealed: 'old-opaque-ciphertext'
+        }
+      ]
     })
-    const profiles = new ClaudeEnvProfiles(file, store, home)
-    const settings = { hostProxyMode: 'manual' as const, httpProxyUrl: 'http://host.invalid' }
-    for (const name of ['one', 'two']) {
-      const list = await profiles.edit({
-        op: 'create',
-        name,
-        token: name,
-        route: { ANTHROPIC_BASE_URL: 'https://gateway.invalid' },
-        proxy: { ALL_PROXY: `http://user:synthetic-password@${name}.invalid` }
-      })
-      await profiles.bindNewChat(name, list.at(-1)!.id)
+    writeFileSync(legacy, old)
+    const create = { op: 'create', name: 'A', route }
+    for (const input of [
+      { ...create, token: 'private' },
+      { ...create, route: { ...route, ANTHROPIC_API_KEY: 'private' } },
+      { ...create, route: { ANTHROPIC_BASE_URL: 'https://user:private@gateway.invalid' } },
+      { op: 'update', id, token: 'private' },
+      { op: 'update', id, proxy: { HTTPS_PROXY: 'https://user:private@gateway.invalid' } }
+    ]) {
+      await expect(profiles.edit(input)).rejects.toThrow('Invalid Claude profile command')
+      expect(() => previewDesktopClaude(JSON.stringify(input), profiles)).toThrow(
+        'Invalid Claude profile fields'
+      )
     }
-    const [first] = profiles.list()
-    expect(JSON.stringify(profiles.list()) + readFileSync(file, 'utf8')).not.toContain(
-      'synthetic-password'
-    )
-    await expect(
-      profiles.edit({
-        op: 'update',
-        id: first.id,
-        route: { ANTHROPIC_BASE_URL: 'https://different.invalid' },
-        token: 'changed'
-      })
-    ).rejects.toThrow('Specify the proxy')
-    await profiles.edit({ op: 'update', id: first.id, token: 'rotated' })
-    const a = { HTTP_PROXY: 'stale' },
-      b = { HTTP_PROXY: 'stale' }
-    profiles.resolve('one', a, {
-      settings,
-      overrides: { https_proxy: 'http://explicit.invalid' }
-    })
-    profiles.resolve('two', b, { settings })
-    expect(a).toMatchObject({
-      http_proxy: 'http://user:synthetic-password@one.invalid',
-      HTTPS_PROXY: 'http://explicit.invalid',
-      ANTHROPIC_AUTH_TOKEN: 'rotated'
-    })
-    expect(b).toMatchObject({ HTTPS_PROXY: 'http://user:synthetic-password@two.invalid' })
-    profiles.resolve('two', b, { settings: { hostProxyMode: 'disabled' } })
-    expect(b).toEqual({
-      ANTHROPIC_BASE_URL: 'https://gateway.invalid',
-      ANTHROPIC_AUTH_TOKEN: 'two'
-    })
+    expect(profiles.choices()).toEqual([{ id, name: 'old', enabled: false, order: 0 }])
+    expect(() => profiles.resolve('old', {})).toThrow('Legacy Claude profile')
+    await expect(profiles.bindNewChat('new')).rejects.toThrow('Legacy Claude profile')
+    await expect(profiles.startTerminal(id, {}, direct)).rejects.toThrow('Legacy Claude profile')
+    await profiles.edit({ op: 'default', id: null })
+    await profiles.bindNewChat('unbound')
+    expect(profiles.resolve('unbound')).toBeUndefined()
+    const [, copy] = await profiles.edit({ op: 'copy', id, name: 'trusted' })
+    expect(readFileSync(legacy, 'utf8')).toBe(old)
+    expect(readFileSync(file, 'utf8')).not.toMatch(/sealed|credentialVersion|old-opaque-ciphertext/)
+    expect(() => profiles.resolve('old', {})).toThrow('Legacy Claude profile')
     await profiles.edit({
-      op: 'update',
-      id: first.id,
-      proxy: { ALL_PROXY: 'http://user:rotated@one.invalid' }
+      op: 'bind',
+      id: copy.id,
+      target: 'chat',
+      targetId: 'old',
+      routeRevision: 1,
+      confirm: true
     })
-    expect(profiles.resolve('one')).toBeDefined()
-    await profiles.edit({ op: 'update', id: first.id, proxy: null })
-    expect(() => profiles.resolve('one')).toThrow('route changed')
+    const env = { ANTHROPIC_AUTH_TOKEN: 'ambient', HTTP_PROXY: 'stale' }
+    profiles.resolve('old', env, direct)
+    expect(env).toEqual(route)
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -279,26 +271,18 @@ it('recovers only the confirmed adopted chat after its terminal profile is remov
   const home = mkdtempSync(join(tmpdir(), 'claude-adoption-'))
   try {
     const file = join(home, 'private', 'profiles.json')
-    const store = createOrcadSecretStore(() => {})
-    await store.prepare({
-      keyDir: home,
-      machineIdentity: () => 'test-host',
-      legacyKeyring: null,
-      env: {}
-    })
-    const load = () => new ClaudeEnvProfiles(file, store, home)
+    const load = () => new ClaudeEnvProfiles(file, home)
     const profiles = load()
     const create = (name: string) =>
       profiles.edit({
         op: 'create',
         name,
-        token: 'synthetic',
         route: { ANTHROPIC_BASE_URL: `https://${name}.invalid` }
       })
     const [first] = await create('first')
     const [, second] = await create('second')
-    const terminal = await profiles.startTerminal(first.id, {}, {})
-    const other = await profiles.startTerminal(first.id, {}, {})
+    const terminal = await profiles.startTerminal(first.id, {}, direct)
+    const other = await profiles.startTerminal(first.id, {}, direct)
     const stamp = profiles.terminals.route(terminal)!
     await profiles.terminals.adopt(terminal, 'chat', stamp, 'a'.repeat(64))
     await profiles.terminals.adopt(terminal, 'sibling', stamp, 'b'.repeat(64))
@@ -353,28 +337,20 @@ it('recovers only the confirmed adopted chat after its terminal profile is remov
   }
 })
 
-it('rejects a queued desktop token rotation after a gateway change and a disconnect before save', async () => {
+it('rejects a queued desktop rename after a gateway change', async () => {
   const home = mkdtempSync(join(tmpdir(), 'claude-approval-'))
   try {
     const file = join(home, 'private', 'profiles.json')
-    const store = createOrcadSecretStore(() => {})
-    await store.prepare({
-      keyDir: home,
-      machineIdentity: () => 'host',
-      legacyKeyring: null,
-      env: {}
-    })
-    const profiles = new ClaudeEnvProfiles(file, store, home)
+    const profiles = new ClaudeEnvProfiles(file, home)
     const [{ id }] = await profiles.edit({
       op: 'create',
       name: 'A',
-      token: 'initial',
       route: { ANTHROPIC_BASE_URL: 'https://a.invalid' }
     })
-    const rotation = { op: 'update', id, token: 'approved-for-a' }
-    const arg = JSON.stringify(rotation)
+    const rename = { op: 'update', id, name: 'approved-for-a' }
+    const arg = JSON.stringify(rename)
     const approved = previewDesktopClaude(arg, profiles)
-    const queued = profiles.edit(rotation, () => {
+    const queued = profiles.edit(rename, () => {
       if (previewDesktopClaude(arg, profiles).revision !== approved.revision) {
         throw new Error('Stale approval')
       }
@@ -382,22 +358,8 @@ it('rejects a queued desktop token rotation after a gateway change and a disconn
     const state = JSON.parse(readFileSync(file, 'utf8'))
     state.profiles[0].route.ANTHROPIC_BASE_URL = 'https://b.invalid'
     state.profiles[0].routeRevision++
-    state.profiles[0].sealed = null
     writeFileSync(file, JSON.stringify(state))
     await expect(queued).rejects.toThrow('Stale approval')
-    let connected = true
-    const encrypt = store.encryptString.bind(store)
-    store.encryptString = (value) => {
-      connected = false
-      return encrypt(value)
-    }
-    await expect(
-      profiles.edit(rotation, () => {
-        if (!connected) {
-          throw new Error('Disconnected')
-        }
-      })
-    ).rejects.toThrow('Disconnected')
     expect(readFileSync(file, 'utf8')).toBe(JSON.stringify(state))
   } finally {
     rmSync(home, { recursive: true, force: true })
@@ -408,11 +370,7 @@ it('pages a large profile without splitting Unicode or emitting oversized deskto
   const home = mkdtempSync(join(tmpdir(), 'claude-pages-'))
   try {
     const file = join(home, 'profiles.json')
-    const profiles = new ClaudeEnvProfiles(
-      file,
-      createOrcadSecretStore(() => {}),
-      home
-    )
+    const profiles = new ClaudeEnvProfiles(file, home)
     const id = '00000000-0000-4000-8000-000000000001'
     const binding = { executionHostId: id, claudeEnvProfileId: id, routeRevision: 1 }
     const bindings = Object.fromEntries(
@@ -421,7 +379,7 @@ it('pages a large profile without splitting Unicode or emitting oversized deskto
     writeFileSync(
       file,
       JSON.stringify({
-        version: 1,
+        version: 2,
         executionHostId: id,
         defaultId: null,
         bindings,
@@ -432,8 +390,7 @@ it('pages a large profile without splitting Unicode or emitting oversized deskto
             enabled: true,
             order: 0,
             routeRevision: 1,
-            credentialVersion: 0,
-            sealed: null,
+            auth: 'cli',
             route: { ANTHROPIC_BASE_URL: 'https://a.invalid' }
           }
         ]

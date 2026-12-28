@@ -1,3 +1,5 @@
+import { snapshotGhEnv } from '../../shared/self-hosted/github-environment'
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import {
   cachedPersistedWindowsPathSegments,
   mergePersistedWindowsPathAsync
@@ -23,18 +25,19 @@ export async function buildLocalPreflightEnv(
   guestWindowsDriveMounts: readonly string[] = readGuestWindowsDriveMounts(),
   options?: { useCachedWindowsPathOnly?: boolean }
 ): Promise<Record<string, string> | undefined> {
+  const source = isSelfHostedBuild() ? snapshotGhEnv() : process.env
   if (process.platform !== 'win32') {
     if (guestWindowsDriveMounts.length === 0) {
-      return undefined
+      return isSelfHostedBuild() ? stringOnlyProcessEnv(source) : undefined
     }
     // In a WSL guest, detection must find the Linux CLI, not a Windows shim on /mnt/<drive>.
-    const env = stringOnlyProcessEnv(process.env)
+    const env = stringOnlyProcessEnv(source)
     env.PATH = withoutWindowsDriveMountDirs(env.PATH ?? '', guestWindowsDriveMounts)
     return env
   }
-  const env = createWindowsAppPathSnapshot(process.env)
+  const env = createWindowsAppPathSnapshot(source, process.env)
   if (options?.useCachedWindowsPathOnly) {
-    mergeWindowsPathSegments(env, cachedPersistedWindowsPathSegments(), 'win32', process.env)
+    mergeWindowsPathSegments(env, cachedPersistedWindowsPathSegments(), 'win32', source)
   } else {
     // Repopulate once if cold/invalidated (e.g. WM_SETTINGCHANGE), otherwise merge persisted Windows PATH.
     await mergePersistedWindowsPathAsync(env)

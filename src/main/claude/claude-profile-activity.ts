@@ -91,14 +91,14 @@ export function listProfiles(file: string) {
   const live = runningClaudeProcesses(file)
   return state.profiles
     .sort((a, b) => a.order - b.order)
-    .map(({ id, name, enabled, order, routeRevision, route, sealed }) => ({
+    .map(({ id, name, enabled, order, routeRevision, route, auth }) => ({
       id,
       name,
       enabled,
       order,
       routeRevision,
       route,
-      configured: !!sealed,
+      configured: auth === 'cli',
       isDefault: state.defaultId === id,
       running: live.get(id) ?? [],
       references: Object.keys(state.bindings).filter(
@@ -116,11 +116,11 @@ export function approvalRevision(file: string) {
 export function profileChoices(file: string, includeTerminal: boolean) {
   const terminal = includeTerminal && process.platform !== 'win32' && isBunCompiledExecutable()
   return (readCatalog(file)?.profiles ?? [])
-    .map(({ id, name, enabled, sealed, order, routeRevision }) => ({
+    .map(({ id, name, enabled, auth, order, routeRevision }) => ({
       ...(terminal ? { revision: routeRevision } : {}),
       id,
       name,
-      enabled: enabled && !!sealed,
+      enabled: enabled && auth === 'cli',
       order
     }))
     .sort((a, b) => a.order - b.order)

@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 // Which installed agent can make an avatar right now: Codex, Grok, then Antigravity.
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -76,6 +77,9 @@ async function probeCodex(env: NodeJS.ProcessEnv | undefined): Promise<AgentProb
   if (features === null || !codexImageGenerationEnabled(features)) {
     return 'unavailable'
   }
+  if (isSelfHostedBuild()) {
+    return 'ready'
+  }
   // Codex's own check covers keyring logins too, which keep no auth.json.
   return (await quickOutput('codex', ['login', 'status'], env)) === null ? 'signed-out' : 'ready'
 }
@@ -83,6 +87,9 @@ async function probeCodex(env: NodeJS.ProcessEnv | undefined): Promise<AgentProb
 async function probeGrok(env: NodeJS.ProcessEnv | undefined): Promise<AgentProbe> {
   if ((await quickOutput('grok', ['--version'], env)) === null) {
     return 'unavailable'
+  }
+  if (isSelfHostedBuild()) {
+    return 'ready'
   }
   const launchEnv = env ?? process.env
   if (readEnvironmentVariable(launchEnv, 'XAI_API_KEY')) {
@@ -101,7 +108,10 @@ export type AvatarAgentEnv = (
 
 /** Only that agy runs: whether it is signed in is asked later, by `antigravityAvatarSignIn`. */
 async function probeAntigravity(env: NodeJS.ProcessEnv | undefined): Promise<AgentProbe> {
-  return (await quickOutput('agy', ['--version'], env)) === null ? 'unavailable' : 'checking'
+  if ((await quickOutput('agy', ['--version'], env)) === null) {
+    return 'unavailable'
+  }
+  return isSelfHostedBuild() ? 'ready' : 'checking'
 }
 
 const AGENT_PROBES: Record<

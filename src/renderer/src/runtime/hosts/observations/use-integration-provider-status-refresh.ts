@@ -66,7 +66,7 @@ export function useIntegrationProviderStatusRefresh(
     if (
       usesStorePreflight &&
       status &&
-      (!status.gh.authenticated ||
+      ((!status.gh.authDeferred && !status.gh.authenticated) ||
         (status.glab?.installed && !status.glab.authenticated) ||
         status.gitea?.loginShellPending)
     ) {

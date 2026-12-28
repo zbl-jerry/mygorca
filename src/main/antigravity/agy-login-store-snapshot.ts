@@ -1,17 +1,11 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { createHash } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { getAntigravityWindowsHome } from './native-windows-credentials'
-import {
-  macosCredentialTargetForSlot,
-  readAntigravityMacOSCredentialRevision
-} from './native-macos-credentials'
-import {
-  antigravityUsesFileStoreAsync,
-  forcesAntigravityFileStore,
-  readAntigravityCredentialFile
-} from './native-file-credentials'
+import * as mac from './native-macos-credentials'
+import * as files from './native-file-credentials'
 import { waitForAntigravityCredentialSwitchSettlement } from './native-file-credential-switch-wait'
 import { parseAntigravityNativeCredential } from './native-credential-codec'
 import {
@@ -74,6 +68,9 @@ export const agyLoginHome = (): string =>
     : getAppEnvironment().getPath('home')
 
 export function agyLoginStores(home: string): AgyLoginStore[] {
+  if (isSelfHostedBuild()) {
+    return []
+  }
   const file: AgyLoginStore = {
     dir: join(home, '.gemini', 'antigravity-cli'),
     files: ANTIGRAVITY_LOGIN_FILES,
@@ -81,7 +78,7 @@ export function agyLoginStores(home: string): AgyLoginStore[] {
     home
   }
   // Under SSH_* the keychain's lock state picks the store, so both are watched.
-  return process.platform === 'darwin' && !forcesAntigravityFileStore(process.env)
+  return process.platform === 'darwin' && !files.forcesAntigravityFileStore(process.env)
     ? [
         file,
         {
@@ -96,7 +93,7 @@ export function agyLoginStores(home: string): AgyLoginStore[] {
 
 /** Whether agy keeps off the keyring here, which puts its unified session flag beside its token
  *  files instead of in `~/.gemini`. */
-export const agyKeyringBypassed = (): Promise<boolean> => antigravityUsesFileStoreAsync(process.env)
+export const agyKeyringBypassed = () => files.antigravityUsesFileStoreAsync(process.env)
 
 /** Stable grant identity for file-store credentials: stays unchanged across OAuth access-token
  *  refreshes (which keep the refresh token even when Go drops `id_token`), and changes on sign-in
@@ -126,18 +123,21 @@ export async function readAgyLoginStoreSnapshot(
   store: AgyLoginStore,
   options?: { signal?: AbortSignal }
 ): Promise<AgyLoginStoreSnapshot> {
+  if (isSelfHostedBuild()) {
+    return UNREADABLE
+  }
   const keyringBypassed = await agyKeyringBypassed()
   const slot = await resolveActiveAntigravitySlot({ userHome: store.home, keyringBypassed })
   if (slot === 'unreadable') {
     return UNREADABLE
   }
   if (store.keychain) {
+    const target = mac.macosCredentialTargetForSlot(slot)
     const revision = keyringBypassed
       ? null
-      : await readAntigravityMacOSCredentialRevision(
-          macosCredentialTargetForSlot(slot),
-          options?.signal
-        ).catch(() => undefined)
+      : await mac
+          .readAntigravityMacOSCredentialRevision(target, options?.signal)
+          .catch(() => undefined)
     if (!revision) {
       return revision === null ? NO_LOGIN[slot] : UNREADABLE
     }
@@ -160,7 +160,7 @@ export async function readAgyLoginStoreSnapshot(
     const contents = `${slot}:${file.ino}:${file.size}:${file.mtimeMs}`
     let raw: string | null
     try {
-      raw = await readAntigravityCredentialFile(path)
+      raw = await files.readAntigravityCredentialFile(path)
     } catch {
       return UNREADABLE
     }

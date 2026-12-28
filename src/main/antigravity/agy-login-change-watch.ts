@@ -1,10 +1,8 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { performance } from 'node:perf_hooks'
 import { stat } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import {
-  watchDirectoryEntries,
-  type DirectoryEntryWatch
-} from '../filesystem/directory-entry-watch'
+import * as directory from '../filesystem/directory-entry-watch'
 import {
   agyLoginHome,
   agyLoginStores,
@@ -25,7 +23,7 @@ const KEYCHAIN_READ_MS = 3000
 
 let loginRevision = 0
 // By store folder. A folder agy hasn't created yet is waited for from its nearest existing parent.
-const watchers = new Map<string, DirectoryEntryWatch>()
+const watchers = new Map<string, directory.DirectoryEntryWatch>()
 // Failed watches in a row, by store folder: a host that can't watch it is retried less often.
 const failedWatches = new Map<string, number>()
 // The generation each folder's watch is being set up for.
@@ -84,6 +82,9 @@ const safeLoginTarget = (): { home: string; stores: AgyLoginStore[] } => {
  *  sign-in so the watcher does not report the same write a second time, and reconciles the
  *  direct-login baseline once. */
 export async function reconcileAgyLoginWatchAfterInAppSignIn(): Promise<boolean> {
+  if (isSelfHostedBuild()) {
+    return false
+  }
   await unifiedFlag.syncAgyUnifiedFlagSlot(safeLoginTarget().home)
   // A lingering watch stops rather than keep what it read before the sign-in.
   return reconcileInAppAgyDirectLogin((snapshots) =>
@@ -217,7 +218,7 @@ async function attach(store: AgyLoginStore, home: string): Promise<void> {
 
 /** Watches again from the nearest folder that exists, and reads once in case agy wrote its login
  *  meanwhile; nothing when `watcher` no longer watches the store, and a lingering watch just stops. */
-function rewatch(store: AgyLoginStore, home: string, watcher: DirectoryEntryWatch): void {
+function rewatch(store: AgyLoginStore, home: string, watcher: directory.DirectoryEntryWatch): void {
   if (watchers.get(store.dir) !== watcher || linger) {
     return linger ? stopWatching() : undefined
   }
@@ -227,11 +228,11 @@ function rewatch(store: AgyLoginStore, home: string, watcher: DirectoryEntryWatc
   void attach(store, home).then(() => at === generation && changed(store))
 }
 
-function watchFolder(store: AgyLoginStore, home: string, target: string): DirectoryEntryWatch {
+function watchFolder(store: AgyLoginStore, home: string, target: string) {
   const { dir, files } = store
   // The entries under `target` that lead to the store: its own files once `target` is `dir`.
   const next = target === dir ? files : [relative(target, dir).split(sep)[0]]
-  const watcher = watchDirectoryEntries(
+  const watcher = directory.watchDirectoryEntries(
     target,
     next,
     () => {
@@ -297,10 +298,10 @@ const quiet = (): boolean => idle() && settled === watching && watchers.size ===
 export function followAgyLoginChanges(
   follower: (loginRevision: number) => void,
   lingerMs = 0
-): {
-  ready: Promise<void>
-  release: () => void
-} {
+): { ready: Promise<void>; release: () => void } {
+  if (isSelfHostedBuild()) {
+    return { ready: Promise.resolve(), release: () => {} }
+  }
   followers.add(follower)
   clearTimeout(linger ?? undefined)
   linger = null

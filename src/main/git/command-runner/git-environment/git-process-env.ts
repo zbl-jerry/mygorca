@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../../shared/self-hosted/github-environment'
 import { addWslEnvKeys } from '../../../../shared/shell/wsl/wsl-env'
 import { gitCredentialPromptGuardEnv } from '../../../../shared/git/commands/git-credential-prompt-env'
 import { UNTRANSLATED_GIT_OUTPUT_ENV } from '../../../../shared/git/commands/git-output-locale'
@@ -20,7 +21,7 @@ export function applyGitEnvRecipe(
   } else if (recipe.untranslatedOutput) {
     next = baseGitProcessEnv(baseEnv)
   } else {
-    next = { ...baseEnv }
+    next = snapshotGhEnv(baseEnv)
   }
   if (recipe.optionalLocksDisabled) {
     next.GIT_OPTIONAL_LOCKS = '0'
@@ -28,13 +29,18 @@ export function applyGitEnvRecipe(
   return next
 }
 
+export function gitNoEditorEnv(): NodeJS.ProcessEnv {
+  const env = snapshotGhEnv()
+  env.GIT_EDITOR = 'true'
+  return env
+}
+
 export function gitOptionalLocksDisabledEnv(
   env: NodeJS.ProcessEnv = process.env
 ): NodeJS.ProcessEnv {
-  return {
-    ...env,
-    GIT_OPTIONAL_LOCKS: '0'
-  }
+  const next = snapshotGhEnv(env)
+  next.GIT_OPTIONAL_LOCKS = '0'
+  return next
 }
 
 /** Git 2.45+ skips partial-clone lazy fetches. On any Git an empty allow list names no transport,
@@ -46,7 +52,7 @@ export function offlineGitEnv(
   env: NodeJS.ProcessEnv = process.env,
   platform: NodeJS.Platform = process.platform
 ): NodeJS.ProcessEnv {
-  const next = { ...env, ...OFFLINE_GIT_ENV }
+  const next = Object.assign(snapshotGhEnv(env), OFFLINE_GIT_ENV)
   if (platform === 'win32') {
     addWslEnvKeys(next, Object.keys(OFFLINE_GIT_ENV))
   }
@@ -71,7 +77,7 @@ export const PATHSPEC_MODE_RESET_GIT_ENV = {
 
 /** Base env for every local Git child: English diagnostics for parsers, default pathspec semantics. */
 export function baseGitProcessEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  return { ...env, ...UNTRANSLATED_GIT_OUTPUT_ENV, ...PATHSPEC_MODE_RESET_GIT_ENV }
+  return Object.assign(snapshotGhEnv(env), UNTRANSLATED_GIT_OUTPUT_ENV, PATHSPEC_MODE_RESET_GIT_ENV)
 }
 
 export function promptGuardGitEnv(

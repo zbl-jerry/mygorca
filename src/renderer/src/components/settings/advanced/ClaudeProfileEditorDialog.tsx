@@ -9,20 +9,16 @@ import {
   DialogFooter
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
-import type { ClaudeProfile } from '@/runtime/native-chat/host-capabilities/claude-profile-management'
+import {
+  ROUTE_FIELDS,
+  parseClaudeRoute,
+  type ClaudeProfile,
+  type ClaudeProfileCommand
+} from '@/runtime/native-chat/host-capabilities/claude-profile-management'
 
-const ROUTE_FIELDS = [
-  'ANTHROPIC_BASE_URL',
-  'ANTHROPIC_MODEL',
-  'ANTHROPIC_DEFAULT_SONNET_MODEL',
-  'ANTHROPIC_DEFAULT_OPUS_MODEL',
-  'ANTHROPIC_DEFAULT_HAIKU_MODEL'
-]
-
-export type ClaudeProfileEditorState = {
-  action: 'New' | 'Edit' | 'Copy' | 'Rotate token' | 'Delete'
-  profile?: ClaudeProfile
-}
+export type ClaudeProfileEditorState =
+  | { action: 'New'; profile?: never }
+  | { action: 'Edit' | 'Copy' | 'Delete'; profile: ClaudeProfile }
 
 export function ClaudeProfileEditorDialog({
   editor,
@@ -30,7 +26,6 @@ export function ClaudeProfileEditorDialog({
   busy,
   notice,
   onClose,
-  onNewTokenRequired,
   onApply
 }: {
   editor: ClaudeProfileEditorState
@@ -38,13 +33,11 @@ export function ClaudeProfileEditorDialog({
   busy: boolean
   notice: React.ReactNode
   onClose: () => void
-  onNewTokenRequired: () => void
-  onApply: (command: unknown) => Promise<void>
+  onApply: (command: ClaudeProfileCommand) => Promise<void>
 }) {
   const t = useTranslate()
   const selected = editor.profile
   const action = editor.action
-  const full = action === 'New' || action === 'Edit'
 
   return (
     <Dialog
@@ -67,52 +60,37 @@ export function ClaudeProfileEditorDialog({
                   'web.mygo.claude.deleteDesc',
                   'Bound sessions and automations will require reassignment. Running processes are not stopped.'
                 )
-              : action === 'Copy'
-                ? t(
-                    'web.mygo.claude.copyDesc',
-                    'Only routing is copied. Set a new token separately.'
-                  )
-                : t(
-                    'web.mygo.claude.tokenDesc',
-                    'Tokens are write-only. Changing gateways requires a new token and clears any profile proxy.'
-                  )}
+              : t(
+                  'web.mygo.claude.routeDesc',
+                  'Claude CLI handles authentication. This profile skips user, project and local settings to protect the chosen route. Enter only a trusted gateway URL and model names, never secrets.'
+                )}
           </DialogDescription>
         </DialogHeader>
         <form
           className="space-y-3"
           onSubmit={(event) => {
             event.preventDefault()
+            if (action === 'Delete') {
+              void onApply({ op: 'delete', id: editor.profile.id, confirm: true })
+              return
+            }
             const data = new FormData(event.currentTarget)
             const name = String(data.get('name') ?? '').trim()
-            const token = String(data.get('token') ?? '').trim()
-            const id = selected?.id
-            const route = Object.fromEntries(
-              ROUTE_FIELDS.flatMap((key) => {
-                const value = String(data.get(key) ?? '').trim()
-                return value ? [[key, value]] : []
-              })
+            const route = parseClaudeRoute(
+              Object.fromEntries(
+                ROUTE_FIELDS.flatMap((key) => {
+                  const value = String(data.get(key) ?? '').trim()
+                  return value ? [[key, value]] : []
+                })
+              )
             )
-            const changed =
-              selected && route.ANTHROPIC_BASE_URL !== selected.route.ANTHROPIC_BASE_URL
-            if (full && changed && !token) {
-              onNewTokenRequired()
+            if (!route) {
               return
             }
             void onApply(
-              action === 'Delete'
-                ? { op: 'delete', id, confirm: true }
-                : action === 'Copy'
-                  ? { op: 'copy', id, name }
-                  : action === 'Rotate token'
-                    ? { op: 'update', id, token }
-                    : {
-                        op: selected ? 'update' : 'create',
-                        id,
-                        name,
-                        route,
-                        token: token || undefined,
-                        ...(changed ? { proxy: null } : {})
-                      }
+              action === 'Edit'
+                ? { op: 'update', id: editor.profile.id, name, route }
+                : { op: 'create', name, route }
             )
           }}
         >
@@ -129,7 +107,7 @@ export function ClaudeProfileEditorDialog({
               ))}
             </div>
           )}
-          {(full || action === 'Copy') && (
+          {action !== 'Delete' && (
             <label className="block">
               {t('web.mygo.claude.nameLabel', 'Name')}
               <Input
@@ -146,30 +124,33 @@ export function ClaudeProfileEditorDialog({
               />
             </label>
           )}
-          {full &&
+          {action !== 'Delete' &&
             ROUTE_FIELDS.map((key) => (
               <label key={key} className="block text-xs">
                 {key}
                 <Input
                   name={key}
-                  required={key === ROUTE_FIELDS[0]}
-                  type={key === ROUTE_FIELDS[0] ? 'url' : 'text'}
-                  defaultValue={selected?.route[key]}
+                  required={key === 'ANTHROPIC_BASE_URL'}
+                  onChange={
+                    key === 'ANTHROPIC_BASE_URL'
+                      ? (event) => {
+                          const input = event.currentTarget
+                          input.setCustomValidity(
+                            parseClaudeRoute({ ANTHROPIC_BASE_URL: input.value.trim() })
+                              ? ''
+                              : t(
+                                  'web.mygo.claude.invalidGateway',
+                                  'Use HTTPS or local HTTP without credentials, a query or a fragment.'
+                                )
+                          )
+                        }
+                      : undefined
+                  }
+                  type={key === 'ANTHROPIC_BASE_URL' ? 'url' : 'text'}
+                  defaultValue={parseClaudeRoute(selected?.route)?.[key]}
                 />
               </label>
             ))}
-          {(full || action === 'Rotate token') && (
-            <label className="block">
-              {t('web.mygo.claude.tokenLabel', 'Token')}{' '}
-              {action === 'Edit' ? t('web.mygo.claude.tokenKeepHint', '(leave blank to keep)') : ''}
-              <Input
-                type="password"
-                name="token"
-                autoComplete="new-password"
-                required={action !== 'Edit'}
-              />
-            </label>
-          )}
           {notice}
           <DialogFooter>
             <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>

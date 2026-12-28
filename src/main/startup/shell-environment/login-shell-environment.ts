@@ -1,12 +1,13 @@
+import { START_MARKER, END_MARKER, shellProbe } from './login-shell-environment-probe'
+import { snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { createHash } from 'node:crypto'
 import { createWindowsAppPathSnapshot } from '../../pty/environment/windows-app-path'
-import { win32 as pathWin32 } from 'node:path'
 import {
   windowsDiscovery,
   pendingShellConfiguration,
   shellSelectionGeneration
 } from '../../worker-thread-child-process/windows-discovery'
-import { resolveWindowsShellStartupFamily } from '../../../shared/shell/launch/windows-terminal-shell'
 import {
   PROBE_MARKER_ENV_VAR,
   resolveProfileLoadingFallbackShell,
@@ -19,9 +20,6 @@ import {
   bindShellProbeLifetime,
   spawnShellProbe
 } from './shell-probe-lifetime'
-
-const START_MARKER = '__ORCA_LOGIN_SHELL_ENV_START__'
-const END_MARKER = '__ORCA_LOGIN_SHELL_ENV_END__'
 
 const SPAWN_TIMEOUT_MS = 5000
 
@@ -72,32 +70,11 @@ function cachedEnvironment(key: string): CachedEnvironment {
 }
 
 function processEnvironment(env?: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return createWindowsAppPathSnapshot(env ?? process.env, env ? {} : process.env)
-}
-
-const POWERSHELL_ENVIRONMENT_DUMP =
-  `$values = @{}; [Environment]::GetEnvironmentVariables().GetEnumerator() | ` +
-  `ForEach-Object { $values[[string]$_.Key] = [string]$_.Value }; ` +
-  `[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); ` +
-  `[Console]::Write('${START_MARKER}'); ` +
-  `[Console]::Write(($values | ConvertTo-Json -Compress)); ` +
-  `[Console]::Write('${END_MARKER}')`
-
-function shellProbe(shell: string): string[] | null {
-  if (process.platform !== 'win32') {
-    const command = `printf '\\0${START_MARKER}\\0'; /usr/bin/env -0; printf '\\0${END_MARKER}\\0'`
-    return ['-ilc', command]
-  }
-  if (resolveWindowsShellStartupFamily(shell) === 'posix') {
-    // Git Bash's own env holds MSYS paths (/c/..., TEMP=/tmp); a native child sees the converted values native agents get.
-    const encoded = Buffer.from(POWERSHELL_ENVIRONMENT_DUMP, 'utf16le').toString('base64')
-    return ['-ilc', `powershell.exe -NoLogo -NoProfile -NonInteractive -EncodedCommand ${encoded}`]
-  }
-  const basename = pathWin32.basename(shell).toLowerCase()
-  if (basename !== 'powershell.exe' && basename !== 'pwsh.exe') {
-    return null
-  }
-  return ['-NoLogo', '-Command', POWERSHELL_ENVIRONMENT_DUMP]
+  const source = env ?? process.env
+  return createWindowsAppPathSnapshot(
+    isSelfHostedBuild() ? snapshotGhEnv(source) : source,
+    env ? {} : process.env
+  )
 }
 
 function parsePosixEnvironment(output: Buffer): NodeJS.ProcessEnv | null {
@@ -258,10 +235,11 @@ export function captureLoginShellEnvironment(
         if (!captured) {
           return fellBack
         }
+        const safe = isSelfHostedBuild() ? snapshotGhEnv(captured) : captured
         fromFallbackShell = !environment
         return {
           status: 'captured',
-          env: fromLaunchPath ? keepOrcaPathEntries(captured, env) : captured
+          env: fromLaunchPath ? keepOrcaPathEntries(safe, env) : safe
         }
       })
       .catch(() => {

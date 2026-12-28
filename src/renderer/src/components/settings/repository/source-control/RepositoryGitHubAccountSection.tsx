@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
 import type { GhAccountBinding } from '../../../../../../shared/github/accounts/account-binding'
@@ -88,7 +89,9 @@ export function RepositoryGitHubAccountSection({
   )
 
   useEffect(() => {
-    void loadInventory()
+    if (!selfHosted) {
+      void loadInventory()
+    }
   }, [
     loadInventory,
     repo.executionHostId,
@@ -169,6 +172,55 @@ export function RepositoryGitHubAccountSection({
     } finally {
       setSaving(false)
     }
+  }
+
+  if (selfHosted) {
+    if (!repo.ghAccount) {
+      return null
+    }
+    const title = t(
+      'auto.components.settings.RepositoryGitHubAccountSection.b3249d1abc',
+      'GitHub account'
+    )
+    const useDefault = t(
+      'auto.components.settings.RepositoryGitHubAccountSection.ambient',
+      'Default (ambient gh login)'
+    )
+    return (
+      <SearchableSetting
+        title={title}
+        description={useDefault}
+        forceVisible={forceVisible}
+        className="space-y-3 py-3"
+      >
+        <div className="text-sm font-semibold">{title}</div>
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'auto.components.settings.RepositoryGitHubAccountSection.unavailableOption',
+            '{{user}} @ {{host}} (unavailable)',
+            { user: repo.ghAccount.user, host: repo.ghAccount.host }
+          )}
+        </p>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={saving}
+          onClick={() => void applyBinding(null)}
+        >
+          {useDefault}
+        </Button>
+        {notEnforced && (
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'auto.components.settings.RepositoryGitHubAccountSection.notEnforced',
+              'Saved, but not enforced by this runtime (mixed-version host).'
+            )}
+          </p>
+        )}
+        {error && <p className="text-xs text-destructive">{error}</p>}
+      </SearchableSetting>
+    )
   }
 
   return (

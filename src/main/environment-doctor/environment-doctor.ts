@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { join } from 'node:path'
 import type {
   EnvironmentDoctorCheck,
@@ -119,6 +120,12 @@ async function checkAgents(
       check('agents', 'agent.cli', 'warn', 'No coding-agent CLI was found on PATH.', {
         remediation: 'Install the agent you run here (for example claude or codex).'
       })
+    ]
+  }
+  if (isSelfHostedBuild()) {
+    const names = agents.map((agent) => tuiAgentDisplayName(agent) ?? agent)
+    return [
+      check('agents', 'agent.cli', 'pass', `Installed (sign-in not checked): ${names.join(', ')}.`)
     ]
   }
   const probed = agents.filter((agent) => AGENT_SIGN_IN_PROBES[agent])

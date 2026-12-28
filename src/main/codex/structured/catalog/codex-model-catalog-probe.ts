@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { catalogOverlay } from '../../../native-chat/agent-model-catalog/agent-model-catalog-input-policy'
 import {
   assertStructuredAgentResolutionCurrent,
   type StructuredAgentResolutionOperation
@@ -109,6 +111,7 @@ export function createCodexModelCatalogProbe(
         : definedEnv(environment)),
       CODEX_HOME: accountHomePath
     }
+    const selfHosted = isSelfHostedBuild()
     const stamper = await createCodexCatalogInputStamper({
       command,
       prefixArgs,
@@ -118,11 +121,11 @@ export function createCodexModelCatalogProbe(
       env,
       environment,
       accountHomePath,
-      accountKind: deps.resolveAccountKind?.(accountHomePath)
+      accountKind: selfHosted ? undefined : deps.resolveAccountKind?.(accountHomePath)
     })
     return {
       inputStamp: stamper.initialStamp,
-      identity: { command, args, cwd: listIn, overlay: Object.entries(overlay).sort() },
+      identity: { command, args, cwd: listIn, overlay: catalogOverlay(overlay) },
       run: async (
         signal?: AbortSignal,
         runOperation = operation,
@@ -134,7 +137,8 @@ export function createCodexModelCatalogProbe(
           signal?.throwIfAborted()
         }
         checkActive()
-        let configMirrorIncomplete = (await deps.prepareHome?.(accountHomePath)) === false
+        let configMirrorIncomplete =
+          !selfHosted && (await deps.prepareHome?.(accountHomePath)) === false
         checkActive()
         if (stamper.isManagedAccount && deps.prepareHome && !configMirrorIncomplete) {
           const postPrepareStamp = await stamper.stampAfterPrepare()
@@ -167,7 +171,7 @@ export function createCodexModelCatalogProbe(
           origin: 'probe',
           ...(unavailable ? { unavailable } : {})
         })
-        const cacheBefore = await readCodexModelsCacheStat(accountHomePath)
+        const cacheBefore = selfHosted ? null : await readCodexModelsCacheStat(accountHomePath)
         checkActive()
         const { listing, unavailable, accountKnown, accountRead } = await run(
           {
@@ -194,9 +198,8 @@ export function createCodexModelCatalogProbe(
               // Keep progress incomplete until account/read and models_cache.json settle.
               publish?.({ ...successFromListing(next, unavailable), complete: false }, accountKnown)
             }
-            const account = rpc
-              .request('account/read', { refreshToken: false }, { timeoutMs: null })
-              .then(
+            const readAccount = () =>
+              rpc.request('account/read', { refreshToken: false }, { timeoutMs: null }).then(
                 (response: unknown) => {
                   assertStructuredAgentResolutionCurrent(runOperation)
                   accountRead = classifyCodexAccountRead(response)
@@ -220,7 +223,8 @@ export function createCodexModelCatalogProbe(
                   accountRead = isCodexMethodNotFoundError(error) ? 'unknown' : 'rpcError'
                 }
               )
-            void account.catch(() => {})
+            const account = selfHosted ? undefined : readAccount()
+            void account?.catch(() => {})
             const listing = await fetchCodexModelCatalogListing({
               connection: rpc,
               cwd,
@@ -249,6 +253,9 @@ export function createCodexModelCatalogProbe(
             throw new AgentModelCatalogUnavailableError(unavailable)
           }
           throw new Error('codex app-server listed no models')
+        }
+        if (selfHosted) {
+          return { ...successFromListing(listing, unavailable), accountKnown }
         }
         const cacheAfter = await readCodexModelsCacheStat(accountHomePath)
         assertStructuredAgentResolutionCurrent(runOperation)

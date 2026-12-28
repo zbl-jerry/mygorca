@@ -35,7 +35,7 @@ function backupDataMetadata(dataDir: string, timestamp: string): string {
     'orca.db',
     'orca.db-wal',
     'orca.db-shm',
-    'claude-env-profiles.json',
+    'claude-env-routes.json',
     'settings.json'
   ]) {
     const src = join(dataDir, name)

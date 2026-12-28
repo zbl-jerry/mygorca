@@ -1,18 +1,28 @@
+import { GH_TOKEN_ENV_KEYS, snapshotGhEnv } from '../../self-hosted/github-environment'
+import { isSelfHostedBuild } from '../../self-hosted/feature-policy'
+
 export function expandWindowsEnvironmentVariables(
   value: string,
   env: Readonly<Record<string, string | undefined>>
 ): string {
   let keysByLowerName: Map<string, string> | undefined
   const lookup = (name: string): string | undefined => {
+    if (isSelfHostedBuild() && GH_TOKEN_ENV_KEYS.includes(name.toUpperCase())) {
+      return undefined
+    }
     const exact = env[name]
     if (typeof exact === 'string') {
       return exact
     }
     if (!keysByLowerName) {
       keysByLowerName = new Map()
-      for (const [key, candidate] of Object.entries(env)) {
+      for (const key of Object.keys(env)) {
         const lower = key.toLowerCase()
-        if (typeof candidate === 'string' && !keysByLowerName.has(lower)) {
+        if (
+          !keysByLowerName.has(lower) &&
+          (!isSelfHostedBuild() || !GH_TOKEN_ENV_KEYS.includes(key.toUpperCase())) &&
+          typeof env[key] === 'string'
+        ) {
           keysByLowerName.set(lower, key)
         }
       }
@@ -51,9 +61,9 @@ export function expandWindowsPathEnvironmentVariables(
   if (platform !== 'win32') {
     return
   }
-  const sourceEnv = { ...env }
+  const sourceEnv = snapshotGhEnv(env)
   for (const key of Object.keys(env)) {
-    const value = env[key]
+    const value = sourceEnv[key]
     if (key.toLowerCase() !== 'path' || typeof value !== 'string') {
       continue
     }

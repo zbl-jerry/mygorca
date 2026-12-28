@@ -20,6 +20,7 @@ export type GhAuthAccount = {
 export type GhAuthDiagnostic = {
   /** False when gh CLI is not installed / not on PATH. */
   ghAvailable: boolean
+  authDeferred?: boolean
   activeAccount: GhAuthAccount | null
   accounts: GhAuthAccount[]
   /** Token visible to Electron itself; gh may report a different environment source inherited through its shell. */

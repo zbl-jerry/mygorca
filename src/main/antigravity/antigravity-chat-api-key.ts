@@ -1,5 +1,7 @@
 // Saving, clearing and reporting the Gemini API key Orca's Antigravity chat uses on this host.
 
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { assertAntigravityAccountAccess } from './native-account-access'
 import type { AntigravityChatApiKeyStatus } from '../../shared/rpc-contract/accounts/antigravity-accounts-params'
 import { getMainHttpClient } from '../network/http-client'
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
@@ -33,11 +35,15 @@ async function assertGoogleAcceptsKey(apiKey: string): Promise<void> {
 export async function readAntigravityChatApiKeyStatus(
   launchEnv: () => Promise<Readonly<Record<string, string>>>
 ): Promise<AntigravityChatApiKeyStatus> {
+  if (isSelfHostedBuild()) {
+    return { saved: false, inEnvironment: false }
+  }
   const [saved, env] = await Promise.all([hasAntigravityChatApiKey(), launchEnv()])
   return { saved, inEnvironment: envHasGeminiApiKey(env) }
 }
 
 export async function storeAntigravityChatApiKey(apiKey: string): Promise<void> {
+  assertAntigravityAccountAccess()
   await assertGoogleAcceptsKey(apiKey.trim())
   await saveAntigravityChatApiKey(apiKey)
 }

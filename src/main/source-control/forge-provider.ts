@@ -116,7 +116,9 @@ function unwrapGitHubPRForBranchOutcome(
   outcome: Awaited<ReturnType<typeof getPRForBranchOutcome>>
 ): HostedReviewInfo | null {
   if (outcome.kind === 'upstream-error') {
-    throw new Error(`GitHub PR lookup failed (${outcome.errorType}): ${outcome.message}`)
+    throw new Error(`GitHub PR lookup failed (${outcome.errorType}): ${outcome.message}`, {
+      cause: outcome.errorType
+    })
   }
   return outcome.kind === 'found' ? mapGitHubReview(outcome.pr) : null
 }

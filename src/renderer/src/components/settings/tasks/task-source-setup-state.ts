@@ -3,6 +3,7 @@ import type { IntegrationStatusTone } from '@/components/integrations/presentati
 
 export type TaskProviderReadiness = {
   connected: boolean
+  installed?: boolean
   checking: boolean
   unavailable?: boolean
   /** Linear only — agent skill install. Other providers leave this undefined. */
@@ -49,7 +50,7 @@ export function getTaskProviderCompletedSteps(readiness: TaskProviderReadiness):
   const skillRequired = readiness.skillInstalled !== undefined
   const total = skillRequired ? 3 : 2
   let completed = 0
-  if (readiness.connected) {
+  if (readiness.connected || readiness.installed) {
     completed += 1
   }
   if (skillRequired && readiness.skillInstalled) {

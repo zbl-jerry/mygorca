@@ -1,5 +1,6 @@
 // Agent Platform needs a Google Cloud project and location; fill them from the host's gcloud setup.
 
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -88,7 +89,7 @@ export async function resolveAgentPlatformProject(
   const project =
     saved.gcpProject ||
     readEnvironmentVariable(env, 'GOOGLE_CLOUD_PROJECT') ||
-    (await readAdcProject(adcFile)) ||
+    (!isSelfHostedBuild() && (await readAdcProject(adcFile))) ||
     readEnvironmentVariable(env, 'CLOUDSDK_CORE_PROJECT') ||
     (await readGcloudProject(configDirectory, env))
   return {
@@ -111,7 +112,10 @@ export async function agentPlatformEnvironment(
     !explicitCredentials && cloudsdkConfig
       ? join(cloudsdkConfig, 'application_default_credentials.json')
       : null
-  const adcExists = adcFile ? (await stat(adcFile).catch(() => null))?.isFile() === true : false
+  const adcExists =
+    !isSelfHostedBuild() && adcFile
+      ? (await stat(adcFile).catch(() => null))?.isFile() === true
+      : false
   return {
     ...(project ? { GOOGLE_CLOUD_PROJECT: project } : {}),
     GOOGLE_CLOUD_LOCATION: location,

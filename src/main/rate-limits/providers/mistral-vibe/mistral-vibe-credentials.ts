@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { readFile, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -185,6 +186,9 @@ async function readKeyringCredential(signal?: AbortSignal): Promise<KeyringCrede
 export async function readMistralVibeCredential(
   options: ReadMistralVibeCredentialOptions = {}
 ): Promise<MistralVibeCredentialRead> {
+  if (isSelfHostedBuild()) {
+    return { status: 'missing' }
+  }
   const env = options.env ?? process.env
   const force = options.force === true
   const signal = options.signal

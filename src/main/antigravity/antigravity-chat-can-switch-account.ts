@@ -2,6 +2,7 @@
 // Google login, so only chats running on that login follow it. Reads Orca's saved accounts only,
 // never agy's login, whose read may raise a keychain dialog.
 
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import { isAntigravityHostAccountHome } from './antigravity-host-acp'
 import { isAntigravityAgyOrcaAccountHome } from './antigravity-agy-orca-home'
@@ -24,7 +25,11 @@ export async function antigravityChatCanSwitchAccount(
   record: Pick<AgentSessionRecord, 'provider' | 'location' | 'accountHome'>,
   sources: AntigravityChatSwitchSources
 ): Promise<boolean> {
-  if (record.provider !== 'antigravity' || record.location.wslDistro !== null) {
+  if (
+    isSelfHostedBuild() ||
+    record.provider !== 'antigravity' ||
+    record.location.wslDistro !== null
+  ) {
     return false
   }
   const home = record.accountHome

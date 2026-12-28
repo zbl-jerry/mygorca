@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { readFile } from 'node:fs/promises'
 import * as z from 'zod'
 import { homedir } from 'node:os'
@@ -52,6 +53,9 @@ const LoadCodeAssistResponseSchema = lazyZodSchema(() =>
 )
 
 export async function readAuthJson(): Promise<AuthJson | null> {
+  if (isSelfHostedBuild()) {
+    return null
+  }
   const candidates = [
     process.env.APPDATA ? path.join(process.env.APPDATA, 'opencode', 'auth.json') : null,
     process.env.XDG_DATA_HOME
@@ -80,6 +84,9 @@ export async function readAuthJson(): Promise<AuthJson | null> {
 export type GeminiCredentialsSnapshot = { credentials: GeminiCredentials; raw: string }
 
 export async function readGeminiCredentials(): Promise<GeminiCredentialsSnapshot | null> {
+  if (isSelfHostedBuild()) {
+    return null
+  }
   try {
     const raw = await readFile(OAUTH_CREDS_PATH, 'utf-8')
     const parsed = GeminiCredentialsSchema.safeParse(JSON.parse(raw))
@@ -99,6 +106,9 @@ export async function saveGeminiCredentials(
   credentials: GeminiCredentials,
   readFrom: string
 ): Promise<GeminiCredentialsSnapshot | null> {
+  if (isSelfHostedBuild()) {
+    return null
+  }
   const raw = JSON.stringify(credentials, null, 2)
   const unchanged = async (): Promise<boolean> =>
     (await readFile(OAUTH_CREDS_PATH, 'utf-8').catch(() => null)) === readFrom

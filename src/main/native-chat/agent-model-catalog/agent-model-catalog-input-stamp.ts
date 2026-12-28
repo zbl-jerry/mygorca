@@ -1,3 +1,5 @@
+import * as policy from './agent-model-catalog-input-policy'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { createHash } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path'
@@ -19,9 +21,6 @@ import {
 export const MAX_HASHED_CONFIG_BYTES = 1024 * 1024
 const MAX_WRAPPER_BYTES = 16384
 const PACKAGE_SUBDIRS = new Set(['bundle', 'dist', 'bin', 'lib', 'cli', 'build', 'out'])
-const CATALOG_ENV =
-  /^(OPENAI|CODEX|ANTHROPIC|CLAUDE|OPENCODE|PI|GROK|XAI|GEMINI|GOOGLE|AWS|AZURE|ANTIGRAVITY|AGY|GOOSE|KIMI|KILO|MIMOCODE)_|_(API_KEY|AUTH_TOKEN|ACCESS_TOKEN|BASE_URL|ENDPOINT)$/i
-
 const wrapperTargetCache = new BoundedMap<string, string | null>({ maxEntries: 64 })
 
 /** Returns `undefined` on open/read failure, `null` when empty, oversized, or binary. */
@@ -230,7 +229,7 @@ async function fileStamp(
   }
   try {
     const target = await realpath(path)
-    const opened = await openLocalRegularFile(target).catch(() => null)
+    const opened = await policy.openCatalogFile(path, target).catch(() => null)
     if (!opened) {
       const info = await stat(target)
       return [target, info.ino, info.size, info.ctimeMs, info.mtimeMs]
@@ -286,9 +285,7 @@ export async function agentModelCatalogInputStamp(input: {
   inspectInstallPackage?: boolean
 }): Promise<string> {
   const { executable, script } = await resolveCommandPaths(input)
-  const env = Object.entries(input.env)
-    .filter(([key]) => CATALOG_ENV.test(key))
-    .sort(([left], [right]) => left.localeCompare(right))
+  const selfHosted = isSelfHostedBuild()
   const executableIdentity = await fileIdentity(executable)
   const scriptIdentity = script ? await fileIdentity(script) : null
   const entryIdentity = script ? scriptIdentity : executableIdentity
@@ -300,25 +297,26 @@ export async function agentModelCatalogInputStamp(input: {
     executableIdentity?.stamp ?? [executable, 'unknown'],
     script ? (scriptIdentity?.stamp ?? [script, 'unknown']) : null,
     input.prefixArgs ?? [],
-    env,
+    policy.catalogEnvironment(input.env, selfHosted),
     await Promise.all(
       (input.configFiles ?? []).map(async (file) => {
         let referenced: string | undefined
         const resolvedFile = resolve(input.cwd, file)
+        if (selfHosted && !policy.canReadCatalogConfig(resolvedFile, !!input.onConfigFileRead)) {
+          return fileStamp(resolvedFile)
+        }
         const stamp = await fileStamp(resolvedFile, true, (bytes) => {
           input.onConfigFileRead?.(file, bytes)
           referenced = input.referencedFileFor?.(bytes, resolvedFile)
           return input.configDigest?.(bytes)
         })
-        return referenced ? [stamp, await fileStamp(referenced, true)] : stamp
+        return referenced ? [stamp, await fileStamp(referenced, !selfHosted)] : stamp
       })
     ),
     await Promise.all(
       (input.credentialFiles ?? []).map((file) => fileStamp(resolve(input.cwd, file)))
-    )
+    ),
+    ...(installPackage.length > 0 ? [installPackage] : [])
   ]
-  if (installPackage.length > 0) {
-    payload.push(installPackage)
-  }
   return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
 }

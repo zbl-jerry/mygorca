@@ -19,7 +19,7 @@ import {
   acquireProfileStateRuntimeAdmission,
   type ProfileStateRuntimeAdmission
 } from '../persistence/profile-state/access/profile-state-access'
-import { createOrcadSecretStore, type OrcadSecretStore } from './credentials/orcad-secret-store'
+import { createOrcadSecretStore } from './credentials/orcad-secret-store'
 import { orcadCredentialRoot } from './credentials/orcad-plaintext-credential-migration'
 import { resolveUserDataPath } from './host-runtime/orcad-app-paths'
 
@@ -41,12 +41,9 @@ async function runAdmittedCommand(
   if (!active) {
     throw new Error('Initialize orcad before managing Claude profiles')
   }
-  const store = createOrcadSecretStore()
-  await store.prepare({ keyDir: orcadCredentialRoot(), userDataPath })
   admission.assertActive()
   const profiles = new ClaudeEnvProfiles(
-    join(getOrcaProfileDirectory(active, userDataPath), 'claude-env-profiles.json'),
-    store
+    join(getOrcaProfileDirectory(active, userDataPath), 'claude-env-routes.json')
   )
   if (process.argv[2] === '--claude-profile-run') {
     const [, , , id, automationId, runId] = process.argv
@@ -54,7 +51,6 @@ async function runAdmittedCommand(
     const executable = managedClaudeExecutable()
     validateManagedClaudeEnv(env)
     const managed = id === '--automation'
-    const launch = { settings: readHostProxy(active, userDataPath, store) }
     if (
       !id ||
       (managed
@@ -68,11 +64,14 @@ async function runAdmittedCommand(
     const providerId = await profiles.startTerminal(
       managed ? { automationId, runId } : id,
       env,
-      launch,
+      { settings: await readHostProxy(active, userDataPath) },
       !managed && automationId ? Number(automationId) : undefined
     )
     admission.assertActive()
-    const child = spawn(executable, ['--session-id', providerId], { env, stdio: 'inherit' })
+    const child = spawn(executable, ['--setting-sources=', '--session-id', providerId], {
+      env,
+      stdio: 'inherit'
+    })
     const release = child.pid
       ? profiles.track(`terminal:${providerId}`, selected, child.pid)
       : undefined
@@ -84,7 +83,7 @@ async function runAdmittedCommand(
     throw new Error('Send profile JSON via stdin only')
   }
   if (process.stdin.isTTY) {
-    throw new Error('Pipe a JSON command from a private input or credential manager')
+    throw new Error('Pipe a JSON command without credentials via stdin')
   }
   let raw = ''
   for await (const chunk of process.stdin) {
@@ -100,7 +99,10 @@ async function runAdmittedCommand(
     throw new Error('Invalid profile command')
   }
   admission.assertActive()
-  const result = request?.op === 'list' ? profiles.list() : await profiles.edit(request)
+  const result =
+    request?.op === 'list' && Object.keys(request).length === 1
+      ? profiles.list()
+      : await profiles.edit(request)
   process.stdout.write(`${JSON.stringify(result)}\n`)
 }
 
@@ -110,7 +112,7 @@ const proxySettings = z.object({
   httpProxyBypassRules: z.string().nullish()
 })
 
-function readHostProxy(profileId: string, userDataPath: string, store: OrcadSecretStore) {
+async function readHostProxy(profileId: string, userDataPath: string) {
   const database = getOrcaProfileStateDatabaseFile(profileId, userDataPath)
   const result = readProfileStateDomain(database, profileId, 'settings')
   const settings = proxySettings.safeParse(result.kind === 'value' ? result.value : undefined)
@@ -124,6 +126,8 @@ function readHostProxy(profileId: string, userDataPath: string, store: OrcadSecr
   // Older profiles may still hold a plaintext URL until their next save.
   if (!normalizeProxyUrl(httpProxyUrl).ok) {
     try {
+      const store = createOrcadSecretStore()
+      await store.prepare({ keyDir: orcadCredentialRoot(), userDataPath })
       settings.data.httpProxyUrl = store.decryptString(Buffer.from(httpProxyUrl, 'base64'))
     } catch {
       throw new Error('Cannot unlock this profile’s host proxy settings')

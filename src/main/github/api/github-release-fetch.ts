@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { BoundedMap } from '../../../shared/collections/bounded-map'
 import {
   getGhRateLimitBlockedUntilMs,
@@ -75,7 +76,11 @@ export async function fetchGitHubPublicApiJson(
 ): Promise<unknown> {
   const { fetch } = getMainHttpClient()
   const cached = releaseJsonByUrl.get(url)
-  const credential = authHooks ? await authHooks.resolveToken() : envTokenFallback()
+  const credential = isSelfHostedBuild()
+    ? null
+    : authHooks
+      ? await authHooks.resolveToken()
+      : envTokenFallback()
   const tokenBucketBlocked =
     credential !== null &&
     getGhRateLimitBlockedUntilMs('core', Date.now(), credential.rateLimitScope) !== null

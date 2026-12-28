@@ -25,13 +25,40 @@ type recovery struct {
 }
 
 var generationPattern = regexp.MustCompile(`^[A-Za-z0-9]{24,}$`)
+var recoverySocketPattern = regexp.MustCompile(`^r-[A-Za-z0-9]{12}$`)
 var differentBuild = errors.New("A different Mygorca host is running. Reopen the matching version and choose Stop and quit before upgrading.")
 
 var secrets = mygo.Secrets.Service("com.mygorca.desktop")
 
 const recoveryAccount = "local-orcad"
 
+func hasRecoverySocket(root string) (bool, error) {
+	if err := privatePath(root, os.ModeDir); os.IsNotExist(err) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return false, err
+	}
+	found := false
+	for _, entry := range entries {
+		if !recoverySocketPattern.MatchString(entry.Name()) {
+			continue
+		}
+		if err := privatePath(filepath.Join(root, entry.Name()), os.ModeSocket); err != nil {
+			return false, err
+		}
+		found = true
+	}
+	return found, nil
+}
+
 func recoverHost(root, assets string) (*host, error) {
+	if found, err := hasRecoverySocket(root); err != nil || !found {
+		return nil, err
+	}
 	raw, err := secrets.Get(recoveryAccount)
 	if errors.Is(err, mygo.ErrSecretNotFound) {
 		return nil, nil

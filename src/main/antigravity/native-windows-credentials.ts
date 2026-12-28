@@ -1,8 +1,6 @@
+import { assertAntigravityAccountAccess } from './native-account-access'
 import { join } from 'node:path'
-import {
-  loadWindowsSecurityAsync,
-  type WindowsSecurityAddon
-} from '../../shared/secure-storage/windows-security-addon'
+import * as win from '../../shared/secure-storage/windows-security-addon'
 import {
   decodeAntigravityWindowsToken,
   parseAntigravityWindowsSnapshot,
@@ -42,7 +40,8 @@ export function getAntigravityWindowsHome(env: NodeJS.ProcessEnv): string {
 }
 
 async function security() {
-  const loaded = await loadWindowsSecurityAsync()
+  assertAntigravityAccountAccess()
+  const loaded = await win.loadWindowsSecurityAsync()
   if ('error' in loaded) {
     throw new Error('The Antigravity Windows credential store is unavailable.')
   }
@@ -65,7 +64,7 @@ export async function hasAntigravityWindowsCredential(target = nativeTarget): Pr
 }
 
 function readNativeBytesWith(
-  addon: Pick<WindowsSecurityAddon, 'readGenericCredential'>,
+  addon: Pick<win.WindowsSecurityAddon, 'readGenericCredential'>,
   target: string
 ): Uint8Array | null {
   let bytes: Uint8Array | null
@@ -104,7 +103,7 @@ export function isAntigravityWindowsFileHost(env: NodeJS.ProcessEnv): boolean {
 }
 
 function compareAndWriteNativeWith(
-  addon: Pick<WindowsSecurityAddon, 'compareAndWriteGenericCredential' | 'hasNativeExport'>,
+  addon: Pick<win.WindowsSecurityAddon, 'compareAndWriteGenericCredential' | 'hasNativeExport'>,
   contents: string,
   expected: string | null,
   { target, user }: ReturnType<typeof windowsCredentialTargetForSlot>,
@@ -153,7 +152,7 @@ export function createAntigravityWindowsCredentialBackend(
   const activeSlot = () =>
     resolveActiveAntigravitySlot({ ...location(), env: process.env, platform: 'win32' })
   function readNativeEffective(
-    addon: Pick<WindowsSecurityAddon, 'readGenericCredential'>,
+    addon: Pick<win.WindowsSecurityAddon, 'readGenericCredential'>,
     slot: AntigravityCredentialSlot
   ) {
     let nativeError: unknown
@@ -180,7 +179,7 @@ export function createAntigravityWindowsCredentialBackend(
   }
   async function effectiveWith(
     slot: AntigravityCredentialSlot,
-    addon?: Pick<WindowsSecurityAddon, 'readGenericCredential'>,
+    addon?: Pick<win.WindowsSecurityAddon, 'readGenericCredential'>,
     fileHost = isFileHost(process.env)
   ) {
     if (fileHost) {

@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { readEnvironmentVariable } from '../../shared/shell/launch/environment-overlay'
 import { isAbsolute, join } from 'node:path'
@@ -122,6 +123,9 @@ export class MimoCodeHookService {
 
   /** Older builds kept MiMo data under Orca's MIMOCODE_HOME; move a login made there over once, then mark it migrated. */
   carryOverLegacyAuth(env: Record<string, string | undefined>): void {
+    if (isSelfHostedBuild()) {
+      return
+    }
     const legacyAuth = join(
       getAppEnvironment().getPath('userData'),
       MIMOCODE_HOOKS_DIR,

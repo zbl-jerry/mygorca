@@ -16,6 +16,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
 import {
   editProfile,
+  type ClaudeProfileCommand,
   isDesktopClaudeHost,
   readProfiles,
   type ClaudeProfile
@@ -69,7 +70,7 @@ function HostProfiles({ host }: { host: string }) {
   const writable = isDesktopClaudeHost(host)
   const [profiles, setProfiles] = useState<ClaudeProfile[]>()
   const [editor, setEditor] = useState<Editor>()
-  const [errorKey, setErrorKey] = useState<'read' | 'apply' | 'newTokenRequired' | null>(null)
+  const [errorKey, setErrorKey] = useState<'read' | 'apply' | null>(null)
   const [loading, setLoading] = useState(true)
   const { begin, finish, pending, feedback } = useManualRefreshFeedback()
   const [submitting, setSubmitting] = useState(false)
@@ -79,7 +80,6 @@ function HostProfiles({ host }: { host: string }) {
     New: t('web.mygo.claude.newProfile', 'New profile'),
     Edit: t('web.mygo.claude.edit', 'Edit'),
     Copy: t('web.mygo.claude.copy', 'Copy'),
-    'Rotate token': t('web.mygo.claude.rotateToken', 'Rotate token'),
     Delete: t('web.mygo.claude.delete', 'Delete')
   }
   useEffect(() => {
@@ -103,7 +103,7 @@ function HostProfiles({ host }: { host: string }) {
       active = false
     }
   }, [host, refresh, finish])
-  async function apply(command: unknown) {
+  async function apply(command: ClaudeProfileCommand) {
     if (submitting) {
       return
     }
@@ -125,11 +125,9 @@ function HostProfiles({ host }: { host: string }) {
       : errorKey === 'apply'
         ? t(
             'web.mygo.claude.applyError',
-            'Change cancelled or refused. Check the gateway, credentials and host connection.'
+            'Change cancelled or refused. Check the gateway and host connection.'
           )
-        : errorKey === 'newTokenRequired'
-          ? t('web.mygo.claude.newTokenRequired', 'Enter a new token for the new gateway.')
-          : ''
+        : ''
   const notice = errorText && (
     <p role="alert" className="text-sm text-destructive">
       {errorText}
@@ -160,6 +158,12 @@ function HostProfiles({ host }: { host: string }) {
           </Button>
         )}
       </div>
+      <p className="text-muted-foreground">
+        {t(
+          'web.mygo.claude.authHint',
+          'Claude CLI handles authentication. Use only trusted gateways. New profiles store no secrets.'
+        )}
+      </p>
       {!writable && (
         <p className="text-muted-foreground">
           {t(
@@ -180,13 +184,15 @@ function HostProfiles({ host }: { host: string }) {
           <div key={p.id} className="space-y-2 rounded-md border p-3 break-all">
             <div className="font-medium">
               {p.name} ·{' '}
-              {p.enabled
-                ? t('web.mygo.claude.enabled', 'Enabled')
-                : t('web.mygo.claude.disabled', 'Disabled')}
-              {p.isDefault ? ` · ${t('web.mygo.claude.defaultBadge', 'Default')}` : ''} ·{' '}
-              {p.configured
-                ? t('web.mygo.claude.credentialSet', 'Credential set')
-                : t('web.mygo.claude.noCredential', 'No credential')}
+              {!p.configured
+                ? t(
+                    'web.mygo.claude.unavailable',
+                    'Cannot launch. Copy the gateway and models into a new profile.'
+                  )
+                : p.enabled
+                  ? t('web.mygo.claude.enabled', 'Enabled')
+                  : t('web.mygo.claude.disabled', 'Disabled')}
+              {p.isDefault ? ` · ${t('web.mygo.claude.defaultBadge', 'Default')}` : ''}
             </div>
             {Object.entries(p.route).map(([key, value]) => (
               <div key={key} className="text-xs text-muted-foreground">
@@ -211,11 +217,12 @@ function HostProfiles({ host }: { host: string }) {
             )}
             {writable && (
               <fieldset disabled={busy} className="flex flex-wrap gap-2">
-                {(['Edit', 'Copy', 'Rotate token', 'Delete'] as const).map((label) => (
+                {(['Edit', 'Copy', 'Delete'] as const).map((label) => (
                   <Button
                     size="xs"
                     variant="outline"
                     key={label}
+                    disabled={label === 'Edit' && !p.configured}
                     onClick={() => {
                       setErrorKey(null)
                       setEditor({ action: label, profile: p })
@@ -243,6 +250,7 @@ function HostProfiles({ host }: { host: string }) {
                 <Button
                   variant="outline"
                   size="xs"
+                  disabled={!p.configured}
                   onClick={() => void apply({ op: 'update', id: p.id, enabled: !p.enabled })}
                 >
                   {p.enabled
@@ -254,7 +262,7 @@ function HostProfiles({ host }: { host: string }) {
                     variant="ghost"
                     size="xs"
                     key={delta}
-                    disabled={!profiles[index + delta]}
+                    disabled={!p.configured || !profiles[index + delta]}
                     onClick={() => void apply({ op: 'update', id: p.id, order: index + delta })}
                   >
                     {delta < 0
@@ -277,7 +285,6 @@ function HostProfiles({ host }: { host: string }) {
             setEditor(undefined)
             setErrorKey(null)
           }}
-          onNewTokenRequired={() => setErrorKey('newTokenRequired')}
           onApply={apply}
         />
       )}

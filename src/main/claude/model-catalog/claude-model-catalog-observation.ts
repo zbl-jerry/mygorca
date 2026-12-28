@@ -1,3 +1,5 @@
+import { CLAUDE_MODEL_LIST_STDIN } from '../../../shared/agent-session/options/model-catalog/claude-model-list-probe'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { AgentSessionAccountKind } from '../../../shared/agent-session/failures/agent-session-availability'
 import type { AgentModelCatalogSuccess } from '../../native-chat/agent-model-catalog/agent-model-catalog-entry'
 import { CLAUDE_AUTH_ENV_VARS } from '../../claude-accounts/runtime-auth/environment'
@@ -13,6 +15,21 @@ import {
 } from '../structured/launch/claude-structured-catalog-listing'
 import { readClaudeSettingsApplied } from '../structured/launch/claude-structured-session-options'
 
+export function claudeCatalogRequests(selfHosted: boolean) {
+  const requests = ['orca-model-discovery']
+  let stdin = CLAUDE_MODEL_LIST_STDIN
+  if (!selfHosted) {
+    for (const [request_id, subtype] of [
+      ['orca-model-settings', 'get_settings'],
+      ['orca-signin-discovery', 'initialize']
+    ]) {
+      requests.push(request_id)
+      stdin += `${JSON.stringify({ type: 'control_request', request_id, request: { subtype } })}\n`
+    }
+  }
+  return { requests, stdin }
+}
+
 export function readClaudeCatalogObservation(
   replies: ReadonlyMap<string, unknown>,
   env: Readonly<Record<string, string>>,
@@ -20,6 +37,19 @@ export function readClaudeCatalogObservation(
 ): AgentModelCatalogSuccess {
   const listing = replies.get('orca-model-discovery')
   const models = listedModels(listing)
+  if (models.length === 0) {
+    throw new Error('claude listed no models')
+  }
+  const fastModeSupport = claudeFastModeSupport(models)
+  const result = {
+    models: wireClaudeModels(models),
+    origin: 'probe' as const,
+    complete: isCompleteClaudeModelListing(listing),
+    ...(fastModeSupport ? { fastModeSupport } : {})
+  }
+  if (isSelfHostedBuild()) {
+    return { ...result, accountKnown: false, canPersistVerification: false }
+  }
   const settings = replies.get('orca-model-settings')
   const applied = record(record(settings)?.applied)
   const configured =
@@ -27,21 +57,15 @@ export function readClaudeCatalogObservation(
     ['model', 'effort'].every((key) => applied[key] == null || typeof applied[key] === 'string')
       ? (readClaudeSettingsApplied(settings) ?? undefined)
       : undefined
-  if (models.length === 0) {
-    throw new Error('claude listed no models')
-  }
-  const fastModeSupport = claudeFastModeSupport(models)
   const usesKeychain =
     process.platform === 'darwin' && !CLAUDE_AUTH_ENV_VARS.some((key) => env[key])
   return {
-    models: wireClaudeModels(models),
-    origin: 'probe',
-    complete: isCompleteClaudeModelListing(listing) && configured !== undefined,
+    ...result,
+    complete: result.complete && configured !== undefined,
     accountKnown:
       record(record(replies.get('orca-signin-discovery'))?.account) !== null &&
       record(record(settings)?.effective) !== null,
     ...(usesKeychain ? { canPersistVerification: false } : {}),
-    ...(fastModeSupport ? { fastModeSupport } : {}),
     ...(configured ? { configured } : {}),
     ...(claudeCatalogSignedOut(replies.get('orca-signin-discovery'), settings, env)
       ? { unavailable: { reason: 'notSignedIn', account } }

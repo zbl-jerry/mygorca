@@ -6,6 +6,7 @@ import {
   type GhExecOptions
 } from '../../git/command-runner/hosted-cli/gh-exec-file'
 import { noteRepositoryRateLimitSpend, repositoryRateLimitGuard } from '../api/rate-limit'
+import { readViewerLogin } from '../client/fetch/authenticated-viewer'
 import { viewerAuthorship } from '../../source-control/comment-viewer-authorship'
 import { GITHUB_BODY_MEDIA_TYPE, githubBodyImageUrls } from '../attachments/body-image-urls'
 
@@ -57,9 +58,9 @@ export async function readRestIssueComments(
   issueNumber: number,
   ghOptions: GhExecOptions,
   issueRead: Promise<{ comments?: number } | null>,
-  viewerLoginRead: Promise<string | null>,
   fresh: boolean
 ): Promise<PRComment[]> {
+  let viewerLogin: string | null | undefined
   const laterOptions = laterCommentPageOptions(ghOptions, fresh)
   const endpoint = `repos/${repository.owner}/${repository.repo}/issues/${issueNumber}/comments?per_page=${PAGE_SIZE}`
   const { comments, add } = collectIssueComments(fresh)
@@ -76,7 +77,9 @@ export async function readRestIssueComments(
         page === 1 ? ghOptions : laterOptions
       )
       const rows: RestIssueComment[] = JSON.parse(stdout)
-      const viewerLogin = await viewerLoginRead
+      if (viewerLogin === undefined && rows.some((row) => row.user?.login)) {
+        viewerLogin = await readViewerLogin(ghOptions, fresh)
+      }
       const hasRoom = add(
         await Promise.all(
           rows.map(async (comment): Promise<PRComment> => ({
@@ -88,7 +91,7 @@ export async function readRestIssueComments(
             createdAt: comment.created_at,
             url: comment.html_url,
             isBot: comment.user?.type === 'Bot',
-            ...viewerAuthorship(comment.user?.login, viewerLogin)
+            ...viewerAuthorship(comment.user?.login, viewerLogin ?? null)
           }))
         )
       )

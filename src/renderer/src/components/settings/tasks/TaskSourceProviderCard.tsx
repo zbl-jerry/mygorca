@@ -102,7 +102,9 @@ export function TaskSourceProviderCard({
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-semibold text-foreground">{name}</p>
             <IntegrationStatusPill tone={TASK_PROVIDER_SETUP_STATUS_TONE[status]}>
-              {getSetupStatusLabel(status, t)}
+              {status === 'ready' && readiness.installed
+                ? t('auto.components.skills.skillPlanOpCopy.installed', 'Installed')
+                : getSetupStatusLabel(status, t)}
             </IntegrationStatusPill>
             {isTaskProviderChecking(readiness) ||
             status === 'ready' ||

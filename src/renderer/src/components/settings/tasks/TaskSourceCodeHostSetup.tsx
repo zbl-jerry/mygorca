@@ -7,6 +7,7 @@ import { getConnectStepState, type ConnectStepProps } from './task-source-setup-
 export function CodeHostSetupSteps(
   props: ConnectStepProps & {
     providerLabel: string
+    installed?: boolean
     unavailable?: boolean
     onOpenIntegrations: () => void
     onRetryConnection: () => void
@@ -27,13 +28,22 @@ export function CodeHostSetupSteps(
     <ol className="divide-y divide-border/50">
       <TaskSourceStepRow
         index={1}
-        state={getConnectStepState(props)}
-        title={t(
-          'auto.components.settings.TasksPane.connectProviderTitle',
-          'Connect {{provider}}',
-          { provider: props.providerLabel }
-        )}
-        description={connectionDescription}
+        state={props.installed ? 'done' : getConnectStepState(props)}
+        title={
+          props.installed
+            ? t('auto.components.skills.skillPlanOpCopy.installed', 'Installed')
+            : t('auto.components.settings.TasksPane.connectProviderTitle', 'Connect {{provider}}', {
+                provider: props.providerLabel
+              })
+        }
+        description={
+          props.installed
+            ? t(
+                'auto.components.onboarding.IntegrationsStep.50db38cf4b',
+                'Pull requests, issues, and check status.'
+              )
+            : connectionDescription
+        }
         action={
           <Button
             type="button"

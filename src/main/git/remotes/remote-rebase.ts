@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
 import { randomUUID } from 'node:crypto'
 import { normalizeGitErrorMessage } from '../../../shared/git/remotes/git-remote-error'
 import { isNoWriteFetchHeadUnsupportedError } from '../../../shared/git/fetch/git-fetch-head-capability'
@@ -200,7 +201,7 @@ async function readIntegratedUpstreamOid(
 }
 
 function reflogActionEnv(reflogAction: string): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, GIT_REFLOG_ACTION: reflogAction }
+  const env: NodeJS.ProcessEnv = { ...snapshotGhEnv(), GIT_REFLOG_ACTION: reflogAction }
   if (process.platform === 'win32') {
     addWslEnvKeys(env, ['GIT_REFLOG_ACTION'])
   }

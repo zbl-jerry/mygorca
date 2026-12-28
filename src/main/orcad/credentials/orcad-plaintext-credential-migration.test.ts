@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SecretStore } from '../../../shared/secure-storage/secret-store'
 import {
   _resetSecretStoreForTests,
@@ -38,6 +38,21 @@ describe('migratePlaintextCredentials', () => {
   afterEach(() => {
     _resetSecretStoreForTests()
     rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('leaves integration secrets untouched in a self-hosted runtime', async () => {
+    vi.stubEnv('ORCA_SELF_HOSTED', '1')
+    try {
+      const path = join(dir, 'minimax-api-key.enc')
+      writeFileSync(path, 'private-fixture')
+      expect(await migratePlaintextCredentials(store, [{ path, raw: true }], log)).toEqual({
+        sealed: 0,
+        failed: 0
+      })
+      expect(readFileSync(path, 'utf8')).toBe('private-fixture')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('seals a legacy plaintext token in place without losing it, and tightens its mode', async () => {

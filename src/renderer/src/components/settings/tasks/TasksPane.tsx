@@ -223,6 +223,7 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
               ) : (
                 <CodeHostSetupSteps
                   providerLabel={meta.label}
+                  installed={readiness.installed}
                   connected={readiness.connected}
                   checking={readiness.checking}
                   unavailable={readiness.unavailable}

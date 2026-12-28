@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 // What credentials the host's Antigravity chat could use, read from files and caches only: no
 // gcloud, no agy.
 
@@ -38,6 +39,15 @@ async function isFile(path: string): Promise<boolean> {
 export async function detectAntigravityChatAuth(
   sources: DetectSources
 ): Promise<AntigravityChatAuthDetection> {
+  if (isSelfHostedBuild()) {
+    return {
+      method: null,
+      googleSignIn: { personal: false, business: false },
+      apiKey: { available: false, source: null },
+      adc: { available: false, project: null },
+      gateway: { available: false }
+    }
+  }
   let config: AntigravityChatAuthConfig | null
   try {
     config = sources.config()

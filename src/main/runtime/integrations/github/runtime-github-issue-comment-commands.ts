@@ -19,7 +19,7 @@ import type { GitHubAttachmentTarget } from '../../../../shared/rpc-contract/git
 import { uploadGitHubImage } from '../../../github/attachments/image-attachment-upload'
 import {
   resolveGitHubRepoExecution,
-  resolveIssueGitHubApiRepositorySource
+  resolveIssueWriteExecution
 } from '../../../github/repositories/github-api-repository'
 import { projectGhExecOptions } from '../../../github/project-view/project-host-execution'
 import { runAsDefaultWslCliUserAct } from '../../../git/command-runner/hosted-cli/default-wsl-cli-fallback'
@@ -62,23 +62,15 @@ export class RuntimeGitHubIssueCommentCommands {
           })
           const connectionId = getRepoRoutingConnectionId(repo)
           const options = { ...this.deps.getLocalGitArgs(repo)[0], signal: uploadSignal }
-          return resolveGitHubRepoExecution(
-            repoPath,
-            target.ownerRepo ??
-              (target.source === 'issue'
-                ? async () =>
-                    (
-                      await resolveIssueGitHubApiRepositorySource(
-                        repoPath,
-                        repo.issueSourcePreference,
-                        connectionId,
-                        options
-                      )
-                    ).source
-                : undefined),
-            connectionId,
-            options
-          )
+          return target.source === 'issue'
+            ? resolveIssueWriteExecution(
+                repoPath,
+                repo.issueSourcePreference,
+                connectionId,
+                options,
+                target.ownerRepo
+              )
+            : resolveGitHubRepoExecution(repoPath, target.ownerRepo, connectionId, options)
         }
       })
     return target.kind === 'slug' && target.wakeWslDistro

@@ -347,15 +347,15 @@ func (d *Desktop) chooseClaudeProfile(w *mygo.Window) error {
 		}
 		labels = append(labels, label)
 	}
-	choice, err := mygo.Dialog.Message(mygo.MessageOptions{Parent: w, Message: "Default Claude profile on this Mac", Detail: "Applies to new chats only. Manage credentials on this host with orcad --claude-profiles.", Buttons: labels, CancelButton: 0})
+	choice, err := mygo.Dialog.Message(mygo.MessageOptions{Parent: w, Message: "Default Claude profile on this Mac", Detail: "Applies to new chats only. Claude CLI handles authentication. Choose only a trusted gateway.", Buttons: labels, CancelButton: 0})
 	if err != nil || choice.Button < 1 || choice.Button >= len(labels) {
 		return err
 	}
 	payload := []byte(`{"id":null}`)
-	detail := "New chats will use the CLI environment. Existing chats keep their current authorization."
+	detail := "New chats will use the CLI environment. Existing chats keep their current route."
 	if choice.Button > 1 {
 		p := profiles[choice.Button-2]
-		detail = fmt.Sprintf("New chats will use %s at %s (route %d). Existing chats keep their current authorization.", p.Name, p.Gateway, p.RouteRevision)
+		detail = fmt.Sprintf("New chats will use %s at %s (route %d). Existing chats keep their current route.", p.Name, p.Gateway, p.RouteRevision)
 		payload, err = json.Marshal(map[string]any{"id": p.ID, "routeRevision": p.RouteRevision})
 		if err != nil {
 			return err

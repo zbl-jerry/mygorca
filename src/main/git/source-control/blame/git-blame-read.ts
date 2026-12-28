@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../../shared/self-hosted/github-environment'
 import { basename, dirname, join } from 'node:path'
 import type { GitBlameResult } from '../../../../shared/git/blame/git-blame-types'
 import { parseGitBlameIncremental } from '../../../../shared/git/blame/git-blame-incremental-parser'
@@ -97,7 +98,7 @@ async function resolveHead(
 }
 
 function withoutGlobalGitConfig(): NodeJS.ProcessEnv {
-  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' }
+  const env = { ...snapshotGhEnv(), GIT_CONFIG_GLOBAL: '/dev/null' }
   // WSL git only sees variables listed in WSLENV.
   addWslEnvKeys(env, ['GIT_CONFIG_GLOBAL'])
   return env

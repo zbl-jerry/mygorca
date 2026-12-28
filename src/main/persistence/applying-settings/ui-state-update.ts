@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { normalizeGitGraphFilters } from '../../../shared/git/history/git-graph-filters'
 import { normalizeExplorerDisplayRootByWorktree } from '../../../shared/file-listing/file-explorer-display-root'
 import type { PersistedState } from '../../../shared/orca-profiles/persisted-state-types'
@@ -64,13 +65,17 @@ export function updatePersistedUI(
   operations: UIUpdateOperations,
   updates: Partial<PersistedState['ui']>
 ): void {
+  const selfHosted = isSelfHostedBuild()
   const clearsProtectedSecret =
-    'browserKagiSessionLink' in updates && !updates.browserKagiSessionLink
+    !selfHosted && 'browserKagiSessionLink' in updates && !updates.browserKagiSessionLink
   if (clearsProtectedSecret) {
     operations.removeRetainedBlob(PROTECTED_SECRET_SLOT.browserKagiSessionLink)
   }
   const sanitizedUpdates = stripMainOwnedTelemetryMarkerFromUI(updates)
   const { activeView, ...durableUpdates } = sanitizedUpdates
+  if (selfHosted) {
+    delete durableUpdates.browserKagiSessionLink
+  }
   // Read and clear stamps live in the host's clock; a whole-record write from a fast device is bounded too.
   // Lower values pass, so Undo can still lower a clear.
   if (durableUpdates.acknowledgedAgentsByPaneKey !== undefined) {

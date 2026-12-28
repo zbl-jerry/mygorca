@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import type { McpServerStatus } from '@anthropic-ai/claude-agent-sdk'
 import {
   agentSessionFailureFact,
@@ -94,7 +95,8 @@ export async function refreshClaudeMcpSkills(
   }
 ): Promise<void> {
   const conn = session?.connection
-  if (!session || !conn?.mcp || conn.closed) {
+  // Without the login's OAuth metadata, never probe protected servers directly.
+  if (isSelfHostedBuild() || !session || !conn?.mcp || conn.closed) {
     return
   }
   const meta = await readClaudeInitMeta(session)
@@ -178,6 +180,7 @@ export async function withClaudeMcpSkill(
       ? S.claudeMcpSkillInvocation(last.text)
       : null
   if (
+    isSelfHostedBuild() ||
     !inv ||
     !claudeVersionReaches(
       (await waitForPromiseWithSignal(readClaudeInitMeta(session), signal)).version,

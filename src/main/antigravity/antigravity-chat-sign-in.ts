@@ -3,6 +3,7 @@
 // that client pastes; both speak that one-line protocol. One flow per host. Its login is agy's own
 // Google login, the one terminal agy and Antigravity chats on agy's login use.
 
+import { assertAntigravityAccountAccess } from './native-account-access'
 import { waitForAgyLoginExit } from './agy-login-exit'
 import { randomUUID } from 'node:crypto'
 import type { ChildProcessWithoutNullStreams } from 'node:child_process'
@@ -14,11 +15,8 @@ import {
   type AntigravityChatSignInHost,
   type AgyInvocation
 } from './antigravity-chat-account'
-export {
-  type AntigravityChatSignInHost,
-  readAntigravityChatSignInStatus,
-  subscribeAntigravityChatSignIn
-} from './antigravity-chat-account'
+export { subscribeAntigravityChatSignIn } from './antigravity-chat-account'
+export { type AntigravityChatSignInHost, readAntigravityChatSignInStatus }
 import type * as accountTypes from '../../shared/agent-accounts/antigravity/antigravity-account-types'
 import * as signInFailure from './antigravity-sign-in-failure'
 import { agyLoginAnswer, agyLoginLink } from './antigravity-sign-in-url'
@@ -98,6 +96,7 @@ export function startAntigravityChatSignIn(
   intent: accountTypes.AntigravityChatSignInIntent = 'signIn',
   signInAgain = false
 ): accountTypes.AntigravityChatSignInStartResult {
+  assertAntigravityAccountAccess()
   if (automaticWrite) {
     throw new Error('Antigravity is switching accounts. Try signing in again in a moment.')
   }

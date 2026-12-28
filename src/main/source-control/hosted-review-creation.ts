@@ -151,6 +151,7 @@ export async function getHostedReviewCreationEligibility(
   let review: Awaited<ReturnType<typeof getHostedReviewForBranch>> = null
   // Preserve lookup uncertainty separately from authoritative absence.
   let lookupFailed = false
+  let githubAuthRequired = false
   try {
     review = await getHostedReviewForBranch({
       repoPath: args.repoPath,
@@ -172,6 +173,7 @@ export async function getHostedReviewCreationEligibility(
   } catch (error) {
     // Record unavailable and continue eligibility; do not turn failed lookup into no review.
     lookupFailed = true
+    githubAuthRequired = error instanceof Error && error.cause === 'auth'
     console.warn('Hosted review lookup failed; treating existing-review as unavailable:', error)
   }
 
@@ -243,7 +245,7 @@ export async function getHostedReviewCreationEligibility(
     args.executionHostId,
     args
   )
-  if (!authenticated) {
+  if (authenticated === false || (authenticated === null && githubAuthRequired)) {
     return {
       ...baseResult,
       canCreate: false,

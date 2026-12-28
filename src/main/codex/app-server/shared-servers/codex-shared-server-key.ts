@@ -1,7 +1,9 @@
+import { fileStatSignature } from '../../../filesystem/file-stat-signature'
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { createHash, randomUUID } from 'node:crypto'
 import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { isAbsolute } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 import {
   ORCA_AGENT_SESSION_ID_ENV,
   ORCA_AGENT_SESSION_SPAWN_TOKEN_ENV
@@ -152,6 +154,12 @@ async function launchGeneration(
  *  Only ids that survive a token refresh or plan change; no readable login adds nothing. */
 async function launchLogin(launch: CodexAppServerLaunch): Promise<unknown[]> {
   const home = launch.envToDelete?.includes('CODEX_HOME') ? undefined : launch.env?.CODEX_HOME
+  if (isSelfHostedBuild()) {
+    // Never share an in-memory login across file changes or an unverifiable account.
+    const file = join(home || getSystemCodexHomePath(), 'auth.json')
+    const info = await stat(file, { bigint: true }).catch(() => null)
+    return [info?.isFile() ? fileStatSignature(info) : randomUUID()]
+  }
   const contents = await readCodexHomeFile(home || getSystemCodexHomePath(), 'auth.json').catch(
     () => ''
   )

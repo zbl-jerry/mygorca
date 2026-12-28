@@ -1,8 +1,11 @@
+import { isStableMissingGitRemoteError } from '../../git/remotes/stable-missing-git-remote-error'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { GitHubRepositoryIdentity as GitHubApiRepository } from '../../../shared/github/repositories/repository-identity'
 import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
 import {
   withGitHubRepoExecution,
   ghRepoExecOptions,
+  getRemoteUrlForRepo,
   githubRepoContext,
   type GitHubRemoteIdentityProbeOptions,
   type LocalGitExecOptions
@@ -14,6 +17,7 @@ import {
   isDefaultGitHubHost
 } from '../../../shared/github/repositories/repository-identity-key'
 
+import { canDelegateGitHubHost } from './github-host-auth-inventory'
 import { isGitHubHostAuthenticated } from './github-enterprise-repository'
 import { githubHostExecOptions } from './github-repository-host'
 import {
@@ -23,6 +27,7 @@ import {
 import {
   _resetOriginGitHubApiRepositoryCache,
   getGitHubApiRepositoryForRemote,
+  getGitHubApiRepositoryForRemoteUrl,
   getOriginGitHubApiRepository
 } from './github-api-repository-remote-probe'
 export type GitHubRepoExecOptions = ReturnType<typeof ghRepoExecOptions> & {
@@ -165,6 +170,64 @@ export async function resolveIssueGitHubApiRepositorySource(
   })
 }
 
+// For writes, an unverified upstream is not a missing upstream.
+export function resolveIssueWriteExecution(
+  repoPath: string,
+  preference: IssueSourcePreference | undefined,
+  connectionId?: string | null,
+  localGitOptions: LocalGitExecOptions = {},
+  target?: GitHubApiRepository | null
+): Promise<GitHubRepoExecution> {
+  return resolveGitHubRepoExecution(
+    repoPath,
+    async () => {
+      if (target?.host) {
+        return target
+      }
+      if (!isSelfHostedBuild()) {
+        if (target) {
+          return target
+        }
+        const selection = await resolveIssueGitHubApiRepositorySource(
+          repoPath,
+          preference,
+          connectionId,
+          localGitOptions
+        )
+        return selection.source
+      }
+      const context = githubRepoContext(repoPath, connectionId, localGitOptions)
+      const automatic = !preference || preference === 'auto'
+      const url = await getRemoteUrlForRepo(context, automatic ? 'upstream' : preference).catch(
+        (error: unknown) =>
+          automatic && isStableMissingGitRemoteError(error)
+            ? getRemoteUrlForRepo(context, 'origin').catch(() => null)
+            : null
+      )
+      if (!url) {
+        return null
+      }
+      const source = await getGitHubApiRepositoryForRemoteUrl(
+        repoPath,
+        url,
+        connectionId,
+        localGitOptions,
+        { requireVerifiedProbe: true }
+      ).catch(() => null)
+      if (
+        target &&
+        source &&
+        githubRepoIdentityKey({ ...target, host: source.host }) !== githubRepoIdentityKey(source)
+      ) {
+        return null
+      }
+      return source
+    },
+    connectionId,
+    localGitOptions
+  )
+}
+
 export async function resolveGitHubApiRepository(
   repoPath: string,
   repository?: GitHubApiRepository | null,
@@ -180,7 +243,7 @@ export async function resolveGitHubApiRepository(
       if (!host) {
         return null
       }
-      if (isDefaultGitHubHost(host)) {
+      if (isDefaultGitHubHost(host) || canDelegateGitHubHost(host)) {
         return { ...repository, host }
       }
       // Verify supplied hosts against local auth inventory before giving them ambient Enterprise credentials.

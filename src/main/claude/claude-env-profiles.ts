@@ -3,36 +3,38 @@ import { ClaudeTerminalRoutes } from './claude-terminal-route'
 import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { getSecretStore, type SecretStore } from '../../shared/secure-storage/secret-store'
+import type { NetworkProxySettings } from '../../shared/network/network-proxy'
+import { edit } from '../../shared/self-hosted/claude-profile'
 import { withFileTransactionLock } from '../filesystem/file-transaction-lock'
-import {
-  applyClaudeCredential,
-  saveClaudeCredential,
-  type ClaudeProxyLaunch
-} from './claude-env-profile-credential'
+import { applyHostProxy } from '../network/execution-host-proxy'
 import { getOrcaProfileDirectory } from '../orca-profiles/profile-storage-paths'
 import { orcadServedProfileId } from '../orcad/orcad-served-profile'
 
-import { edit, type Catalog, type Profile } from './claude-env-profile-schema'
+import type { Catalog, Profile } from './claude-env-profile-schema'
 import {
   ClaudeProfileRouteError,
   bindChatRoute,
   saveCatalog,
   readCatalog,
-  readCredential,
   inheritChatRoute,
   requireProfile,
-  checkSettings,
-  managedKeys,
+  requireCliProfile,
+  requireEnabledProfile,
+  clearClaudeRouteEnv,
+  copyRoute,
   verifiedRoute,
   routeStamp
 } from './claude-env-profile-validation'
 
+type ClaudeProxyLaunch = {
+  settings?: NetworkProxySettings | null
+  overrides?: Readonly<Record<string, string | undefined>>
+}
+
 export class ClaudeEnvProfiles {
   constructor(
     private readonly file: string,
-    private readonly secrets: SecretStore,
-    private readonly home = homedir()
+    home = homedir()
   ) {
     this.terminals = new ClaudeTerminalRoutes(file, home)
   }
@@ -67,7 +69,7 @@ export class ClaudeEnvProfiles {
     return withFileTransactionLock(this.file, async () => {
       revalidate?.()
       const state: Catalog = readCatalog(this.file) ?? {
-        version: 1,
+        version: 2,
         executionHostId: randomUUID(),
         profiles: [],
         defaultId: null,
@@ -95,22 +97,10 @@ export class ClaudeEnvProfiles {
       } else {
         let profile: Profile
         if (command.op === 'update') {
-          profile = requireProfile(state, command.id)
+          profile = requireCliProfile(state, command.id)
           profile.name = command.name ?? profile.name
           profile.enabled = command.enabled ?? profile.enabled
           if (command.route && JSON.stringify(profile.route) !== JSON.stringify(command.route)) {
-            if (command.route.ANTHROPIC_BASE_URL !== profile.route.ANTHROPIC_BASE_URL) {
-              if (
-                command.proxy === undefined &&
-                profile.sealed &&
-                readCredential(this.secrets, state.executionHostId, profile, profile.sealed).proxy
-              ) {
-                throw new Error(
-                  'Specify the proxy or explicitly clear it when changing Claude gateways'
-                )
-              }
-              profile.sealed = null
-            }
             ;(state.previousRoutes ??= {})[`${profile.id}:${profile.routeRevision}`] = profile.route
             profile.route = command.route
             profile.routeRevision++
@@ -122,14 +112,10 @@ export class ClaudeEnvProfiles {
             enabled: true,
             order: state.profiles.length,
             routeRevision: 1,
-            credentialVersion: 0,
-            sealed: null,
-            route: command.op === 'copy' ? requireProfile(state, command.id).route : command.route
+            auth: 'cli',
+            route: command.op === 'copy' ? copyRoute(state, command.id) : command.route
           }
           state.profiles.push(profile)
-        }
-        if (command.op !== 'copy' && (command.token || command.proxy !== undefined)) {
-          saveClaudeCredential(this.secrets, state, profile, command)
         }
       }
       if (command.op === 'update' && command.order !== undefined) {
@@ -281,18 +267,16 @@ export class ClaudeEnvProfiles {
     env?: Record<string, string | undefined>,
     launch?: ClaudeProxyLaunch
   ): void {
-    const profile = requireProfile(state, selected)
-    if (!profile.enabled || !profile.sealed) {
-      throw new Error('Claude profile disabled or missing credentials')
-    }
+    const profile = requireEnabledProfile(state, selected)
     if (!env) {
       return
     }
-    checkSettings(this.home)
-    for (const key of managedKeys) {
-      delete env[key]
+    // Never forward ambient credentials to a different gateway. Authentication belongs to the CLI.
+    clearClaudeRouteEnv(env)
+    if (launch) {
+      applyHostProxy(env, launch.settings, [launch.overrides ?? {}])
     }
-    applyClaudeCredential(this.secrets, state, profile, env, launch)
+    Object.assign(env, profile.route)
   }
 }
 
@@ -301,10 +285,7 @@ export function hostClaudeProfiles(): ClaudeEnvProfiles | undefined {
   if (process.env.ORCA_SELF_HOSTED !== '1' || !profileId) {
     return undefined
   }
-  return new ClaudeEnvProfiles(
-    join(getOrcaProfileDirectory(profileId), 'claude-env-profiles.json'),
-    getSecretStore()
-  )
+  return new ClaudeEnvProfiles(join(getOrcaProfileDirectory(profileId), 'claude-env-routes.json'))
 }
 
 export function clientClaudeProfileChoices() {

@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environment'
 import { posix, win32 } from 'node:path'
 import { normalizeGitHubPRMergeMethodSettings } from '../../../../shared/github/pull-requests/merge/pull-request-merge-methods'
 import { mergeCommandEnvironment } from '../../../../shared/shell/launch/command-environment'
@@ -32,7 +34,7 @@ export async function detectRepositoryMergeMetadata(
   const { cwd, signal: _signal, ...cacheOptions } = options
   const wslDistro = options.wslDistro ?? (cwd ? parseWslUncPath(cwd)?.distro : undefined)
   const configPaths = wslDistro || process.platform !== 'win32' ? posix : win32
-  const environment = options.env ?? process.env
+  const environment = snapshotGhEnv(options.env)
   const configEnvironment =
     configPaths === win32 ? mergeCommandEnvironment(environment, {}, 'win32') : environment
   const configDir =
@@ -56,7 +58,8 @@ export async function detectRepositoryMergeMetadata(
     branchName ?? null
   ])
   pruneRepositoryMergeMetadataCache()
-  const cached = repositoryMergeMetadataCache.get(cacheKey)
+  const reuseCompleted = !isSelfHostedBuild()
+  const cached = reuseCompleted && repositoryMergeMetadataCache.get(cacheKey)
   if (cached) {
     return cached.value
   }
@@ -81,6 +84,7 @@ export async function detectRepositoryMergeMetadata(
           options,
           (value, ttlMs, authoritative) => {
             if (
+              reuseCompleted &&
               ownsKey() &&
               !options.signal?.aborted &&
               repositoryMergeMetadataWriters.get(cacheKey) === writer &&

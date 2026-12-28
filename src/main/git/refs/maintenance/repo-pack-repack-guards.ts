@@ -75,9 +75,7 @@ function pathLibFor(targetPath: string): typeof win32 | typeof posix {
 
 /** True when a custom `GIT_EXEC_PATH` override could mix helper versions behind `git --version`. */
 export function hasCustomGitExecPath(env: NodeJS.ProcessEnv = process.env): boolean {
-  return Object.entries(env).some(
-    ([key, value]) => key.toUpperCase() === 'GIT_EXEC_PATH' && Boolean(value)
-  )
+  return Object.keys(env).some((key) => key.toUpperCase() === 'GIT_EXEC_PATH' && Boolean(env[key]))
 }
 
 /** True when `--git-path objects` resolves inside `<commonDir>/objects` (preserves Linux path case on WSL UNC shares). */

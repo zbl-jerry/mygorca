@@ -1,7 +1,7 @@
+import { loadOpenCodeSecrets, loadKagiSecret } from './hydrate-profile-secrets'
 import type { OnboardingAgentSurfaceCohort } from '../../../../shared/telemetry/telemetry-settings-types'
 import { homedir } from 'node:os'
 import { normalizeProxyUrl } from '../../../../shared/network/network-proxy'
-import { normalizeKagiSessionLink } from '../../../../shared/browser/navigation/browser-url'
 import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
 import type { ChatUiLaunchTipAudience } from '../../../../shared/feature-education/chat-ui-launch-tip-audience'
 import type { SshPtyConsumerRecovery } from '../../../../shared/remote-runtime/ssh/ssh-types'
@@ -15,12 +15,8 @@ import {
   PROTECTED_SECRET_SLOT,
   sshPtyOwnerLeaseSecretSlot
 } from '../../../credentials/protected-secret-persistence'
-import {
-  isLegacyOpenCodeSessionCookie,
-  isLegacySshPtyOwnerLease
-} from '../../leasing-ssh-ptys/secret-validation'
+import { isLegacySshPtyOwnerLease } from '../../leasing-ssh-ptys/secret-validation'
 import { readGitHubCacheDatabase } from '../github-cache/github-cache-database'
-import { retainLegacyOpenCodeGoApiKey } from './legacy-opencode-go-api-key-migration'
 import { normalizeWorktreeLinkedItemMetadata } from '../../tracking-repos/worktree-metadata-normalization'
 import { migrateLoadedAutomations } from './loaded-automation-migrations'
 import {
@@ -125,14 +121,7 @@ export class LoadedStateParsingOperations {
           parsed.settings && Object.hasOwn(parsed.settings, 'experimentalNativeChat')
             ? { experimentalNativeChat: parsed.settings.experimentalNativeChat }
             : undefined
-        if (parsed.settings?.opencodeSessionCookie) {
-          parsed.settings.opencodeSessionCookie = this.runtime.protectedSecrets.decrypt(
-            PROTECTED_SECRET_SLOT.opencodeSessionCookie,
-            parsed.settings.opencodeSessionCookie,
-            isLegacyOpenCodeSessionCookie
-          )
-        }
-        retainLegacyOpenCodeGoApiKey(parsed.settings, this.runtime.protectedSecrets)
+        loadOpenCodeSecrets(parsed.settings, this.runtime.protectedSecrets)
         if (parsed.settings?.httpProxyUrl) {
           // Legacy profiles encode manual mode in the URL, which may be sealed at startup.
           if (parsed.settings.hostProxyMode == null && parsed.settings.httpProxyUrl.trim()) {
@@ -158,13 +147,7 @@ export class LoadedStateParsingOperations {
             this.runtime.loadNeedsSave = true
           }
         }
-        if (parsed.ui?.browserKagiSessionLink) {
-          parsed.ui.browserKagiSessionLink = this.runtime.protectedSecrets.decrypt(
-            PROTECTED_SECRET_SLOT.browserKagiSessionLink,
-            parsed.ui.browserKagiSessionLink,
-            (value) => normalizeKagiSessionLink(value) !== null
-          )
-        }
+        loadKagiSecret(parsed.ui, this.runtime.protectedSecrets)
         parsed.sshPtyConsumerRecoveries = (
           Array.isArray(parsed.sshPtyConsumerRecoveries) ? parsed.sshPtyConsumerRecoveries : []
         )

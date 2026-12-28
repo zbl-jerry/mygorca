@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
 import type { ClaudeManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
 import {
@@ -51,7 +52,8 @@ export function applyClaudeEnvPatch(
       const normalized = platform === 'win32' ? key.toUpperCase() : key
       if (
         (platform === 'win32' && CLAUDE_AUTH_ENV_VARS.some((authKey) => authKey === normalized)) ||
-        (normalized === 'ANTHROPIC_CUSTOM_HEADERS' && isAuthLikeCustomHeaders(baseEnv[key]))
+        (normalized === 'ANTHROPIC_CUSTOM_HEADERS' &&
+          (isSelfHostedBuild() || isAuthLikeCustomHeaders(baseEnv[key])))
       ) {
         delete baseEnv[key]
       }

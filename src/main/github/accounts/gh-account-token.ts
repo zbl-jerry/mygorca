@@ -1,3 +1,5 @@
+import { GH_TOKEN_ENV_KEYS, snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 // Resolve bound credentials into child environments only; never mutate process-wide auth or log tokens.
 import { ghExecFileAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'
 import {
@@ -24,14 +26,7 @@ const POSITIVE_TTL_MS = 5 * 60_000
 const NEGATIVE_TTL_MS = 30_000
 const CACHE_MAX_ENTRIES = 128
 
-const AMBIENT_GH_ENV_KEYS = [
-  'GH_TOKEN',
-  'GITHUB_TOKEN',
-  'GH_ENTERPRISE_TOKEN',
-  'GITHUB_ENTERPRISE_TOKEN',
-  'GH_HOST',
-  'GH_REPO'
-] as const
+const AMBIENT_GH_ENV_KEYS = [...GH_TOKEN_ENV_KEYS, 'GH_HOST', 'GH_REPO'] as const
 
 type TokenCacheEntry =
   | { kind: 'positive'; token: string; expiresAt: number }
@@ -238,7 +233,7 @@ async function readGhAccountToken(
 
 /** Drops ambient GH_TOKEN/GH_HOST/GH_REPO so a bound call cannot inherit the globally active login. */
 export function stripAmbientGhTokenEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const next = { ...env }
+  const next = snapshotGhEnv(env)
   for (const key of AMBIENT_GH_ENV_KEYS) {
     delete next[key]
   }
@@ -253,6 +248,9 @@ export function buildBoundGhChildEnv(args: {
   /** When true, register token + GH_PROMPT_DISABLED in WSLENV for wsl.exe. */
   forWsl?: boolean
 }): NodeJS.ProcessEnv {
+  if (isSelfHostedBuild()) {
+    throw createGhMultiAccountUnsupportedError()
+  }
   const binding = normalizeGhAccountBinding(args.binding)
   if (!binding) {
     throw createGhBoundAccountUnavailableError({ host: '?', user: '?' })

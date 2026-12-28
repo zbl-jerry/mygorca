@@ -287,9 +287,10 @@ const restCommentSchema = lazyZodSchema(() =>
 export async function parseRestPRCommentPage(
   stdout: string,
   reviews: boolean,
-  viewerLogin: string | null
+  readViewer: () => Promise<string | null>
 ): Promise<{ comments: PRComment[]; rawIds: number[]; hasMore: boolean }> {
   const rows = z.array(restCommentSchema).parse(JSON.parse(stdout))
+  const viewerLogin = rows.some((row) => row.user?.login) ? await readViewer() : null
   const comments: PRComment[] = []
   for (const c of rows) {
     if (reviews && !(await hasVisibleReviewBody(c.body))) {

@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../../shared/self-hosted/github-environment'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { resolveWorktreeHostPath } from '../../../../shared/git/metadata/git-metadata-path'
@@ -46,12 +47,13 @@ function checkoutExecution(
   host: GitExecOptions,
   adminDirectory?: string
 ): GitExecOptions {
-  return adminDirectory
-    ? {
-        ...host,
-        env: { ...process.env, GIT_DIR: join(worktreePath, '.git'), GIT_WORK_TREE: worktreePath }
-      }
-    : host
+  if (!adminDirectory) {
+    return host
+  }
+  const env = snapshotGhEnv()
+  env.GIT_DIR = join(worktreePath, '.git')
+  env.GIT_WORK_TREE = worktreePath
+  return { ...host, env }
 }
 
 export async function assertRemovableSubmodules(

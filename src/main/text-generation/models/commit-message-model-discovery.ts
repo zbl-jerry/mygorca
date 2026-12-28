@@ -33,7 +33,7 @@ import {
   startCodexModelListDiscovery,
   type CodexModelListDiscovery
 } from './codex-model-list-discovery'
-import { claudeLoginRenewalDue } from '../../claude-accounts/runtime-auth/claude-login-renewal-due'
+import * as login from '../../claude-accounts/runtime-auth/claude-login-renewal-due'
 import { killSourceControlAgentProcess } from '../execution/source-control-agent-termination'
 import type {
   DiscoverCommitMessageModelsResult,
@@ -99,9 +99,9 @@ export async function discoverModelsLocal(
   if (
     input.agentId === 'claude' &&
     !input.options.wslDistro &&
-    (await claudeLoginRenewalDue(env ?? process.env))
+    (await login.claudeLoginRenewalDue(env ?? process.env))
   ) {
-    return { success: false, error: 'Claude models are listed again after its sign-in renews.' }
+    return { success: false, error: login.claudeHelperDeferralMessage('models') }
   }
   const attempt = await runClaudeBackgroundAttempts({
     agentId: input.agentId,

@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import type { AgentSessionOptionChoice } from '../../../../shared/agent-session/agent-session-wire'
 import type { AgentSessionModelOption } from '../../../../shared/agent-session/options/model-catalog/agent-session-model-option'
 import type { AgentSessionOptionsResult } from '../../../../shared/agent-session/options/protocol/agent-session-options-result'
@@ -186,6 +187,9 @@ export async function fetchCodexModelCatalogListing(input: {
   assertStructuredAgentResolutionCurrent(input.operation)
   if (parsedModels.length === 0) {
     return { models: [], complete: false }
+  }
+  if (isSelfHostedBuild()) {
+    return { models: parsedModels, complete, canPersistVerification: false }
   }
   input.publish?.({ models: parsedModels, complete: false })
   const configured = await readCodexConfiguredLaunchDefaults(

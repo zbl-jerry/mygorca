@@ -1,5 +1,6 @@
 // Strip secrets/rebuildables at rest and delete Antigravity session slots (secrets first).
 
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import * as fs from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -57,7 +58,7 @@ export function stripAntigravitySessionSlotDir(
     if (!names) {
       return false
     }
-    const hasLoginToken = names.some(isAgyLoginArtifactFileName)
+    const hasLoginToken = !isSelfHostedBuild() && names.some(isAgyLoginArtifactFileName)
     // Only strip mcp_oauth_tokens.json when linked to canonical; preserve standalone slot-local copies.
     const mcpPath = join(slotDir, MCP_TOKENS_FILE)
     const mcpStat = names.includes(MCP_TOKENS_FILE) ? await lstatSafe(mcpPath) : null
@@ -141,6 +142,20 @@ export function deleteAntigravitySessionSlotDir(
     if (rootStat.isSymbolicLink() || !rootStat.isDirectory()) {
       await fs.rm(slotDir, { force: true, maxRetries: 3 })
       return
+    }
+    if (isSelfHostedBuild()) {
+      const names = await fs.readdir(slotDir)
+      const mcp =
+        names.includes(MCP_TOKENS_FILE) && (await lstatSafe(join(slotDir, MCP_TOKENS_FILE)))
+      const keepMcp = mcp && !mcp.isSymbolicLink() && mcp.nlink === 1
+      if (keepMcp || names.some(isAgyLoginArtifactFileName)) {
+        for (const name of names) {
+          if (!isAgyLoginArtifactFileName(name) && !(keepMcp && name === MCP_TOKENS_FILE)) {
+            await fs.rm(join(slotDir, name), { recursive: true, force: true, maxRetries: 3 })
+          }
+        }
+        return
+      }
     }
     await removeAgyLoginFromAppDataDir(slotDir, userHome).catch(() => undefined)
     await fs

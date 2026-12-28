@@ -23,10 +23,18 @@ import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import type { SettingsHostScope } from '../../settings/host-scope/settings-host-scope'
 
 function integrationStatusLabel(
-  status: 'connected' | 'unavailable' | 'not-installed' | 'not-authenticated' | 'checking',
+  status:
+    | 'installed'
+    | 'connected'
+    | 'unavailable'
+    | 'not-installed'
+    | 'not-authenticated'
+    | 'checking',
   t: Translate = translate
 ): string {
   switch (status) {
+    case 'installed':
+      return t('auto.components.skills.skillPlanOpCopy.installed', 'Installed')
     case 'connected':
       return t(
         'auto.components.settings.cli.source.control.integration.cards.statusConnected',
@@ -145,11 +153,11 @@ export function GitHubIntegrationCard({
         )
       }
       checking={status === 'checking'}
-      statusTone={connected ? 'connected' : 'attention'}
+      statusTone={status === 'installed' ? 'neutral' : connected ? 'connected' : 'attention'}
       statusLabel={integrationStatusLabel(status, t)}
     >
       <ProviderAccountScopeDetails host={host} hostScope={hostScope}>
-        {status !== 'checking' && !connected && !unreachableNote ? (
+        {status !== 'checking' && status !== 'installed' && !connected && !unreachableNote ? (
           status === 'unavailable' ? (
             <>
               <p className="text-xs text-muted-foreground">

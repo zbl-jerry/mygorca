@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { runProcess } from '@orca/process-host'
 
 // security -i caps each line at 4096 bytes. Keep the bytes on stdin and trust security for new items.
@@ -32,6 +33,9 @@ export async function writeLargeKeychainPassword(
   password: string,
   timeoutMs: number
 ): Promise<void> {
+  if (isSelfHostedBuild()) {
+    throw new Error('Provider Keychain access is disabled.')
+  }
   const result = await runProcess({
     program: '/usr/bin/osascript',
     args: [

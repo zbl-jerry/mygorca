@@ -13,7 +13,7 @@ import {
 } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { resolveAntigravityBrainDir } from './antigravity-brain-paths'
 import {
   antigravityCanonicalAppDataDir,
@@ -50,6 +50,48 @@ const installationIdPlatforms =
   process.platform === 'win32' ? (['win32'] as const) : (['darwin', 'win32'] as const)
 
 describe('antigravity per-chat session store', () => {
+  it('keeps host OAuth secrets out of self-hosted chat slots', async () => {
+    const { dataDir, userHome, geminiDir, canonical } = await makeRoot('agy-private-')
+    await mkdir(canonical, { recursive: true })
+    const secrets = ['antigravity-oauth-token', 'mcp_oauth_tokens.json', 'settings.json']
+    for (const file of secrets) {
+      await writeFile(join(canonical, file), '{"account":"private"}')
+    }
+    vi.stubEnv('ORCA_SELF_HOSTED', '1')
+    try {
+      const prepare = () =>
+        prepareAntigravitySessionStore({
+          dataDirectory: dataDir,
+          sessionId: 'chat-private',
+          geminiDir,
+          canonicalAppDataDir: canonical,
+          isOrcaOwnedHome: false,
+          userHome,
+          isGoogleLogin: true,
+          env: { AGY_CLI_FORCE_FILE_TOKEN_STORAGE: '1' },
+          clearOverrideAuthState: false
+        })
+      const { slotDir } = await prepare()
+      for (const file of secrets) {
+        await expect(lstat(join(slotDir, file))).rejects.toMatchObject({ code: 'ENOENT' })
+        expect(await readFile(join(canonical, file), 'utf8')).toBe('{"account":"private"}')
+      }
+      const oldSettings = join(slotDir, 'settings.json')
+      await writeFile(oldSettings, '{"apiKey":"private"}')
+      await expect(prepare()).rejects.toThrow(/stored credentials/)
+      expect(await readFile(oldSettings, 'utf8')).toBe('{"apiKey":"private"}')
+      await rm(oldSettings)
+      const oldToken = join(slotDir, 'antigravity-oauth-token-unified')
+      await writeFile(oldToken, 'legacy')
+      await expect(prepare()).rejects.toThrow(/stored credentials/)
+      await deleteAntigravitySessionSlot(dataDir, 'chat-private', { userHome })
+      expect(await readFile(oldToken, 'utf8')).toBe('legacy')
+      await expect(lstat(join(slotDir, 'conversations'))).rejects.toMatchObject({ code: 'ENOENT' })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('copies only the login slot agy reads on a file-store host, with its flag, and never leaves the other slot behind', async () => {
     const { dataDir, userHome, geminiDir, canonical } = await makeRoot('orca-agy-unified-slot-')
     await mkdir(canonical, { recursive: true })

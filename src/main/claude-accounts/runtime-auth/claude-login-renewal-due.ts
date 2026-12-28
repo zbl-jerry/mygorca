@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import {
@@ -53,10 +54,14 @@ export async function claudeLoginRenewalDue(
   now?: number,
   signal?: AbortSignal
 ): Promise<boolean> {
-  if (
-    envValue(env, 'CLAUDE_CODE_OAUTH_TOKEN')?.trim() ||
-    NON_RENEWING_PROVIDER_ENV.some((name) => enabled(envValue(env, name)))
-  ) {
+  if (NON_RENEWING_PROVIDER_ENV.some((name) => enabled(envValue(env, name)))) {
+    return false
+  }
+  if (isSelfHostedBuild()) {
+    // Only the user's CLI can check or renew a stored login.
+    return true
+  }
+  if (envValue(env, 'CLAUDE_CODE_OAUTH_TOKEN')?.trim()) {
     return false
   }
   throwIfSignalAborted(signal)
@@ -111,4 +116,13 @@ export async function claudeLoginRenewalDue(
   }
   renewalChecks.set(key, entry)
   return waitForPromiseWithSignal(due, signal)
+}
+
+export function claudeHelperDeferralMessage(kind: 'catalog' | 'models'): string {
+  if (isSelfHostedBuild()) {
+    return 'Claude login checks are disabled in self-hosted mode.'
+  }
+  return kind === 'catalog'
+    ? 'Claude login renewal is due'
+    : 'Claude models are listed again after its sign-in renews.'
 }

@@ -66,6 +66,9 @@ export function getGitHubTaskSourceStatus(
   if (!status.gh.installed) {
     return 'not_installed'
   }
+  if (status.gh.authDeferred) {
+    return 'unknown'
+  }
   return status.gh.authenticated ? 'connected' : 'not_authenticated'
 }
 

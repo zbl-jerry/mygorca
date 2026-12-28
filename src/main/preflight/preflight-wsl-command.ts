@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { ghTokenUnsetPrefix } from '../../shared/self-hosted/github-environment'
 import { buildPosixFallbackPathPrelude } from '../../shared/shell/command-resolution/posix-version-manager-bin-dirs'
 import { runWslProcess } from '../wsl/execution/wsl-runner'
 import type { WslPreflightTarget } from './preflight-wsl-agent-detection'
@@ -12,9 +14,12 @@ export async function runPreflightCommandInWsl(
   // Use cached login PATH without shell startup banners.
   const result = await runWslProcess({
     distro: target.distro,
+    ...(isSelfHostedBuild()
+      ? { omitGitHubTokens: true, env: { GH_DEBUG: '', GH_PROMPT_DISABLED: '1' } }
+      : {}),
     loginPath: 'preferred',
     // Append version-manager fallback directories while keeping resolved login PATH authoritative (#9725).
-    script: `${buildPosixFallbackPathPrelude()}\n${command}`,
+    script: `${buildPosixFallbackPathPrelude()}\n${ghTokenUnsetPrefix()}${command}`,
     timeoutMs
   })
   // Match execFile rejection semantics so callers retain captured output for auth-success fallback.

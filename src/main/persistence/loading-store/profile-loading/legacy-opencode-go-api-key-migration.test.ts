@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { installFakeAppEnvironment } from '../../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
 import { getDefaultPersistedState } from '../../../../shared/orca-profiles/constants'
 import { getSecretStore, setSecretStore } from '../../../../shared/secure-storage/secret-store'
@@ -13,6 +13,7 @@ import {
   writePersistedStateJson
 } from '../../persistence-test-harness'
 import { Store } from '../store'
+import { collectProfileSecretsForHydration } from './hydrate-profile-secrets'
 
 beforeEach(() => {
   testState.dir = mkdtempSync(join(tmpdir(), 'orca-opencode-go-key-'))
@@ -117,4 +118,57 @@ it('keeps a cleared key cleared once a keyring seals the parked plaintext one', 
     expect(machineKey).toBeNull()
   }
   expect(savedProfileKey('plain')).toBe('sk-parked')
+})
+
+it('keeps disabled self-hosted credentials opaque across updates, clears and saves', async () => {
+  vi.stubEnv('ORCA_SELF_HOSTED', '1')
+  try {
+    const dataFile = profileFile('isolated')
+    const state = getDefaultPersistedState(testState.dir)
+    const opencodeSessionCookie = getSecretStore().encryptString('fake-cookie').toString('base64')
+    const browserKagiSessionLink = getSecretStore().encryptString('fake-link').toString('base64')
+    const settings = { ...state.settings, opencodeSessionCookie, opencodeGoApiKey: 'sk-parked' }
+    const ui = { ...state.ui, browserKagiSessionLink }
+    writePersistedStateJson(dataFile, JSON.stringify({ ...state, settings, ui }))
+    expect
+      .soft(
+        collectProfileSecretsForHydration({ settings: { ...settings, httpProxyUrl: 'proxy' }, ui })
+      )
+      .toEqual({
+        unseals: [{ slot: 'settings.httpProxyUrl', ciphertext: 'proxy' }],
+        seals: []
+      })
+    const store = createSqliteTestStore(Store, { dataFile })
+    expect(store.getSettings().opencodeSessionCookie).toBe('')
+    expect(store.getSettings()).not.toHaveProperty('opencodeGoApiKey')
+    expect(store.getUI().browserKagiSessionLink ?? null).toBeNull()
+    let machineKey: string | null = null
+    await store.migrateLegacyOpenCodeGoApiKey({
+      has: () => false,
+      read: () => null,
+      save: (key) => {
+        machineKey = key
+      }
+    })
+    expect(machineKey).toBeNull()
+    const patch = {
+      opencodeSessionCookie: 'new-cookie',
+      opencodeGoApiKey: 'sk-new',
+      terminalFontSize: 17
+    }
+    store.updateSettings(patch)
+    store.updateUI({ browserKagiSessionLink: 'new-link', browserDefaultSearchEngine: 'bing' })
+    expect(store.getSettings().opencodeSessionCookie).toBe('')
+    expect(store.getSettings()).not.toHaveProperty('opencodeGoApiKey')
+    expect(store.getUI().browserKagiSessionLink ?? null).toBeNull()
+    store.updateSettings({ opencodeSessionCookie: '' })
+    store.updateUI({ browserKagiSessionLink: null })
+    await store.flushAsync()
+    expect(JSON.parse(readPersistedStateJson(dataFile))).toMatchObject({
+      settings: { opencodeSessionCookie, opencodeGoApiKey: 'sk-parked', terminalFontSize: 17 },
+      ui: { browserKagiSessionLink, browserDefaultSearchEngine: 'bing' }
+    })
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })

@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { readFile, stat } from 'node:fs/promises'
 import { z } from 'zod'
 import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
@@ -241,10 +242,14 @@ export type CursorAuthReadOptions = {
 export async function readCursorAuthSession(
   options: CursorAuthReadOptions = {}
 ): Promise<CursorAuthReadResult> {
+  if (isSelfHostedBuild()) {
+    return { status: 'missing' }
+  }
   const cliAuthPath = options.cliAuthPath ?? getCursorCliAuthPath()
   const cliConfigPath = options.cliConfigPath ?? getCursorCliConfigPath()
   const desktopDbPath = options.desktopStateDbPath ?? getCursorDesktopStateDbPath()
-  if (options.retryLinuxKeyringError === true) {
+  const retry = options.retryLinuxKeyringError === true
+  if (retry) {
     clearRejectedCursorTokens()
   }
   const errors: string[] = []
@@ -271,11 +276,7 @@ export async function readCursorAuthSession(
     (cliFilePromise ??= readCliFileToken(cliAuthPath))
   const keychainRead =
     process.platform === 'linux'
-      ? await readLinuxKeyringToken(
-          cliAuthPath,
-          await readCliFile(),
-          options.retryLinuxKeyringError === true
-        )
+      ? await readLinuxKeyringToken(cliAuthPath, await readCliFile(), retry)
       : await readKeychainToken()
   if (keychainRead.status === 'error') {
     errors.push(keychainRead.error)

@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 // Runtime preflight must stay independent of ipcMain registration.
 import type {
   PathSource,
@@ -264,7 +265,7 @@ async function readPreflightStatus(
         cachedLocal = {
           result,
           expiresAt:
-            result.gh.authenticated && result.glab?.authenticated
+            !isSelfHostedBuild() && result.gh.authenticated && result.glab?.authenticated
               ? Infinity
               : Date.now() + LOCAL_UNREADY_PREFLIGHT_TTL_MS
         }
@@ -309,11 +310,11 @@ async function executePreflightCheck(
     readProviderCliStatus(
       'gh',
       (probe) =>
-        probe.wslTarget
+        probe.wslTarget || isSelfHostedBuild()
           ? probeGhAuthentication(probe, previousGhAuthenticated)
           : isGhAuthenticated(probe, previousGhAuthenticated),
       context,
-      previousLocalStatus?.gh
+      isSelfHostedBuild() ? undefined : previousLocalStatus?.gh
     ),
     readProviderCliStatus('glab', isGlabAuthenticated, context, previousLocalStatus?.glab),
     previousLocalStatus ? previousLocalStatus.bitbucket : getBitbucketAuthStatus(),
@@ -331,8 +332,9 @@ async function executePreflightCheck(
     azureDevOps,
     gitea
   }
-  if (gh.absent || glab.absent) {
-    nativeAbsentClis.set(status, { gh: gh.absent === true, glab: glab.absent === true })
+  const allowGuestGh = !isSelfHostedBuild() && gh.absent === true
+  if (allowGuestGh || glab.absent) {
+    nativeAbsentClis.set(status, { gh: allowGuestGh, glab: glab.absent === true })
   }
   return status
 }

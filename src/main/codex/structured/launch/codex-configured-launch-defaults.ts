@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { parseEnv } from 'node:util'
 import { join } from 'node:path'
 import { parse as parseToml } from 'smol-toml'
@@ -44,6 +45,9 @@ function hostProvider(provider: unknown, store: unknown): boolean {
 }
 
 export async function readCodexHomeFile(home: string, name: string): Promise<string> {
+  if (isSelfHostedBuild() && name !== 'config.toml') {
+    throw new Error('Provider credential access is disabled.')
+  }
   try {
     const file = await readNodeFileWithinLimit(join(home, name), MAX_AGENT_STATE_FILE_BYTES, {
       regularFileOnly: true

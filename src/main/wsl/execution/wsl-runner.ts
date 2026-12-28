@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
 import { addWslEnvKeys } from '../../../shared/shell/wsl/wsl-env'
 import {
   commandLineLength,
@@ -46,6 +47,7 @@ export type WslSpec = WslCommand & {
   cwd?: string
   /** Host variables to propagate into the guest; sets WSLENV automatically. */
   env?: Readonly<Record<string, string>>
+  omitGitHubTokens?: boolean
   timeoutMs?: number
   maxOutputBytes?: number
   signal?: AbortSignal
@@ -86,8 +88,9 @@ function assertNotShellString(program: string): void {
 }
 
 /** Always request UTF-8 for wsl.exe's own error messages; default UTF-16 would corrupt stderr even when guest output is ASCII (#9010). */
-function buildHostEnv(env: WslSpec['env']): NodeJS.ProcessEnv {
-  const merged: NodeJS.ProcessEnv = { ...process.env }
+function buildHostEnv(overrides: WslSpec['env'], omitGitHubTokens = false): NodeJS.ProcessEnv {
+  const env = omitGitHubTokens && overrides ? snapshotGhEnv(overrides) : overrides
+  const merged: NodeJS.ProcessEnv = omitGitHubTokens ? snapshotGhEnv() : { ...process.env }
   if (process.platform === 'win32') {
     const overridden = new Set([...Object.keys(env ?? {}), 'WSL_UTF8'].map((k) => k.toUpperCase()))
     for (const key of Object.keys(merged)) {
@@ -244,7 +247,7 @@ export async function runWslProcess(spec: WslSpec): Promise<WslResult> {
     args: buildWslExecArgs(spec.distro, argv, { user: spec.user }),
     // Use stable Windows cwd: inherited worktrees can disappear and break all later spawns (#16463). Guest cd stays inside.
     cwd: resolveWslInteropSpawnCwd(),
-    env: buildHostEnv(spec.env),
+    env: buildHostEnv(spec.env, spec.omitGitHubTokens),
     input: delivery === 'stdin' ? spec.script : spec.input,
     timeoutMs: remainingMs,
     maxOutputBytes: spec.maxOutputBytes,

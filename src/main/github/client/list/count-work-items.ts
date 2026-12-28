@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environment'
 import {
   withGitHubRepoExecution,
   ghRepoExecOptions,
@@ -44,7 +45,7 @@ export async function countWorkItemsForQuery(
     ...githubHostExecOptions(ownerRepo)
   }
   if (usesGraphqlWorkItemSearch(ownerRepo, ghOptions)) {
-    ghOptions.env = { ...process.env }
+    ghOptions.env = snapshotGhEnv()
     try {
       if (query.scope === 'pr' && canGroupSearchText(query.freeText)) {
         const request = buildWorkItemListRequest({

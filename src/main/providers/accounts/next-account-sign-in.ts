@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type {
@@ -52,6 +53,9 @@ export async function hasCodexSubscription(
   account: CodexManagedAccount,
   now: number
 ): Promise<boolean> {
+  if (isSelfHostedBuild()) {
+    return false
+  }
   try {
     const home = await codexHomes.readHostOwnership(account.managedHomePath, account.id)
     const auth = home && (await readFile(join(home, 'auth.json'), 'utf8'))

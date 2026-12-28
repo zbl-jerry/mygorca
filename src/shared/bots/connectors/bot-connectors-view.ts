@@ -92,7 +92,7 @@ export type LocalChatConnectorState = {
 }
 
 export type LocalSignIns = {
-  gh?: 'signed-in' | 'signed-out' | 'missing'
+  gh?: 'signed-in' | 'signed-out' | 'missing' | 'installed'
   server?: string | null
   cloudFailure?: string
   linear: boolean
@@ -214,11 +214,13 @@ export function botConnectorServices(
         ? {}
         : {
             gap:
-              local.gh === 'missing'
-                ? GH_MISSING
-                : local.gh === 'signed-out'
-                  ? ghSignedOutGap(local.server ?? null)
-                  : GH_UNREAD
+              local.gh === 'installed'
+                ? 'GitHub CLI installed. gh handles authentication when used.'
+                : local.gh === 'missing'
+                  ? GH_MISSING
+                  : local.gh === 'signed-out'
+                    ? ghSignedOutGap(local.server ?? null)
+                    : GH_UNREAD
           }),
       wakes: bot.github !== null
     },

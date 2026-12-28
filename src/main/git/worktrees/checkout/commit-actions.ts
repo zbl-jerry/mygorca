@@ -1,3 +1,4 @@
+import { gitNoEditorEnv } from '../../command-runner/git-environment/git-process-env'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -152,10 +153,7 @@ async function finishEmptyCommitAction(
   }
   if (!emptyWithoutOperationState) {
     await runWithGitReadCacheInvalidation(() =>
-      gitExecFileAsync([operation, '--skip'], {
-        ...execution,
-        env: { ...process.env, GIT_EDITOR: 'true' }
-      })
+      gitExecFileAsync([operation, '--skip'], { ...execution, env: gitNoEditorEnv() })
     )
   }
   return {
@@ -296,7 +294,7 @@ export async function recoverSequencer(
     return runWithGitReadCacheInvalidation(() =>
       gitExecFileAsync([operation, `--${action}`], {
         ...execution,
-        ...(action === 'continue' ? { env: { ...process.env, GIT_EDITOR: 'true' } } : {})
+        ...(action === 'continue' ? { env: gitNoEditorEnv() } : {})
       })
     )
       .then(() => undefined)

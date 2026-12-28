@@ -50,7 +50,6 @@ export function useOnboardingFlow(
   const preflightStatus = useAppStoreKey('preflightStatus')
   const preflightStatusChecked = useAppStoreKey('preflightStatusChecked')
   const preflightStatusLoading = useAppStoreKey('preflightStatusLoading')
-  const refreshPreflightStatus = appStoreActions.refreshPreflightStatus
   const linearStatus = useAppStoreKey('linearStatus')
   const linearStatusChecked = useAppStoreKey('linearStatusChecked')
   // Why: renderToStaticMarkup uses Zustand's initial snapshot; the sync read keeps tests and the first client render aligned.
@@ -192,8 +191,8 @@ export function useOnboardingFlow(
   }, [previewTheme])
 
   useEffect(() => {
-    void refreshPreflightStatus()
-  }, [refreshPreflightStatus])
+    void appStoreActions.refreshPreflightStatus()
+  }, [])
 
   const getNextStepIndex = useCallback(
     (idx: number): number => resolveStepIndex(idx + 1, skipOptions, 'forward'),

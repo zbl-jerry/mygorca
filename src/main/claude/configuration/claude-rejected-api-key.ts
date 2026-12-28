@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { readClaudeGlobalConfig } from './claude-global-config'
 import { isPlainRecord } from '../../../shared/validation/plain-record'
 
@@ -6,6 +7,9 @@ export async function withoutRejectedClaudeApiKey(
   env: Record<string, string>,
   platform: NodeJS.Platform = process.platform
 ): Promise<Record<string, string>> {
+  if (isSelfHostedBuild()) {
+    return env
+  }
   const keyNames = Object.keys(env).filter((name) =>
     platform === 'win32' ? name.toUpperCase() === 'ANTHROPIC_API_KEY' : name === 'ANTHROPIC_API_KEY'
   )

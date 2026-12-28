@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type {
   AgentModelCatalogService,
@@ -42,7 +43,7 @@ export async function prewarmAgentModelCatalog(
   signal: AbortSignal,
   read: AgentModelCatalogService['read']
 ): Promise<void> {
-  if (signal.aborted) {
+  if (isSelfHostedBuild() || signal.aborted) {
     return
   }
   const probes = deps.probes ?? {}

@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import {
   agentSessionFailureFact,
   providerDiagnostic
@@ -40,7 +41,7 @@ export function claudeAuthRetryStatus(
   if (message.error_status === 403) {
     return 403
   }
-  if (options?.externalAuth) {
+  if (isSelfHostedBuild() || options?.externalAuth) {
     return null
   }
   const attempt = typeof message.attempt === 'number' ? message.attempt : 0

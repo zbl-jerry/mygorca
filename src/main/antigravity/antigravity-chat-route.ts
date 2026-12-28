@@ -2,12 +2,10 @@
 // picks its home, so a chat start, its model list and Install never disagree and never wait on a
 // check of agy. agy's sign-in is checked only to say so.
 
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { isAbsolute } from 'node:path'
 import type { AcpHostBackendInput } from '../acp/launch/acp-launch-contract'
-import {
-  resolveProviderChildEnv,
-  type ProviderProcessLaunch
-} from '../provider-process/provider-process-launch'
+import * as provider from '../provider-process/provider-process-launch'
 import {
   emitAntigravityChatAuthChanged,
   publishAntigravitySignInAuth,
@@ -24,11 +22,7 @@ import {
 import { checkAntigravityHostAcp, forgetAntigravityHostAcpChecks } from './antigravity-host-acp'
 import { antigravityUserHome } from './antigravity-chat-user-skills'
 import { agyCredentialPresence } from './agy-credential-presence'
-import {
-  agyAuthEnvironmentFingerprint,
-  agyAuthProbeConfigFingerprint,
-  agyHomeCanAuthWithoutGoogleLogin
-} from './agy-non-google-auth'
+import * as auth from './agy-non-google-auth'
 import { antigravityChatSignIn } from './antigravity-chat-account'
 import { agentModelCatalogStore } from '../native-chat/agent-model-catalog/agent-model-catalog-store'
 import { hasExplicitTuiLaunchCommand } from '../../shared/agent-launch/startup/tui-agent-launch-command-override'
@@ -51,7 +45,7 @@ type AntigravityAgyObservedLaunch = {
   settings?: { agentDefaultEnv?: { antigravity?: Readonly<Record<string, string>> } }
   antigravityChatAuth?: unknown
   authSnapshot?: Promise<string>
-} & Partial<Pick<ProviderProcessLaunch, 'env' | 'envToDelete'>>
+} & Partial<Pick<provider.ProviderProcessLaunch, 'env' | 'envToDelete'>>
 
 const agyInvocationKey = (launch?: AntigravityAgyObservedLaunch): string | null =>
   launch?.command
@@ -81,14 +75,14 @@ const authSnapshotEpoch = new WeakMap<Promise<string>, { seq: number; loginGen: 
 export function captureAntigravityAgyAuthSnapshot(
   launch?: AntigravityAgyObservedLaunch
 ): Promise<string> | undefined {
-  if (!savedChatAuthUsesAgyLogin(launch?.antigravityChatAuth)) {
+  if (isSelfHostedBuild() || !savedChatAuthUsesAgyLogin(launch?.antigravityChatAuth)) {
     return undefined
   }
   const childEnv = savedChatAuthIsPersonal(launch?.antigravityChatAuth)
-    ? resolveProviderChildEnv(launch ?? {}, process.env)
+    ? provider.resolveProviderChildEnv(launch ?? {}, process.env)
     : null
   const snapshot = childEnv
-    ? agyAuthProbeConfigFingerprint(antigravityUserHome(childEnv), childEnv)
+    ? auth.agyAuthProbeConfigFingerprint(antigravityUserHome(childEnv), childEnv)
     : Promise.resolve('')
   agySignInInvocationSeq += 1
   authSnapshotEpoch.set(snapshot, { seq: agySignInInvocationSeq, loginGen: agyLoginChangeGen })
@@ -103,15 +97,15 @@ function agyAuthContext(
   if (method !== 'oauth-personal' && method !== 'oauth-business') {
     return null
   }
-  const childEnv = resolveProviderChildEnv(launch ?? {}, process.env)
+  const childEnv = provider.resolveProviderChildEnv(launch ?? {}, process.env)
   const personal = method === 'oauth-personal'
   return {
     method,
     invocationKey: agyInvocationKey(launch),
-    envFingerprint: personal ? agyAuthEnvironmentFingerprint(childEnv) : '',
+    envFingerprint: personal ? auth.agyAuthEnvironmentFingerprint(childEnv) : '',
     configFingerprint: personal
       ? (launch?.authSnapshot ??
-        agyAuthProbeConfigFingerprint(antigravityUserHome(childEnv), childEnv))
+        auth.agyAuthProbeConfigFingerprint(antigravityUserHome(childEnv), childEnv))
       : null
   }
 }
@@ -223,6 +217,9 @@ export function noteAntigravityAgySignedIn(
   launch?: AntigravityAgyObservedLaunch,
   options: { now?: () => number; publish?: boolean } = {}
 ): void {
+  if (isSelfHostedBuild()) {
+    return
+  }
   const { now = Date.now, publish = true } = options
   const nextContext = agyAuthContext(launch?.antigravityChatAuth, launch)
   const observedKey = nextContext?.invocationKey ?? null
@@ -276,6 +273,9 @@ export async function antigravityAgySignIn(
   now: () => number = Date.now,
   isCurrent?: () => boolean
 ): Promise<AntigravityAgySignIn> {
+  if (isSelfHostedBuild()) {
+    return 'unknown'
+  }
   const invocationKey = agyInvocationKey(input)
   if (latestSignInInvocationKey !== invocationKey) {
     adoptInvocation(input, invocationKey, undefined, true)
@@ -306,7 +306,7 @@ async function readAgySignIn(input: AcpHostBackendInput): Promise<AntigravityAgy
   if (!isAbsolute(input.command)) {
     return 'notInstalled'
   }
-  const childEnv = resolveProviderChildEnv(input, process.env)
+  const childEnv = provider.resolveProviderChildEnv(input, process.env)
   const homePath = antigravityUserHome(childEnv)
   const probe = { ...input, homePath, defaultEnv: input.settings.agentDefaultEnv?.antigravity }
   const presence = await agyCredentialPresence(homePath, { env: childEnv })
@@ -314,7 +314,7 @@ async function readAgySignIn(input: AcpHostBackendInput): Promise<AntigravityAgy
   const custom = Boolean(
     input.prefixArgs?.length || hasExplicitTuiLaunchCommand(input.settings, 'antigravity')
   )
-  const noGoogleOk = personal && (await agyHomeCanAuthWithoutGoogleLogin(homePath, childEnv))
+  const noGoogleOk = personal && (await auth.agyHomeCanAuthWithoutGoogleLogin(homePath, childEnv))
   if (presence === 'locked' || (presence === 'absent' && !custom && !noGoogleOk)) {
     const ok = await checkAntigravityHostAcp(probe, { sessions: false, start: input.startsProgram })
     return ok === 'ready' && presence === 'absent' ? 'signedOut' : 'unknown'

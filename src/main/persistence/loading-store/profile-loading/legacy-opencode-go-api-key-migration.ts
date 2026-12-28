@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { createHash } from 'node:crypto'
 import type { ProtectedSecretPersistence } from '../../../credentials/protected-secret-persistence'
 import { isPlainRecord } from '../../../../shared/validation/plain-record'
@@ -36,7 +37,7 @@ export function retainLegacyOpenCodeGoApiKey(
   if (typeof sealed !== 'string' || !sealed) {
     return
   }
-  if (!isLegacyPlaintextOpenCodeGoApiKey(sealed)) {
+  if (isSelfHostedBuild() || !isLegacyPlaintextOpenCodeGoApiKey(sealed)) {
     secrets.retainSealed(LEGACY_OPENCODE_GO_API_KEY_SLOT, sealed)
     return
   }
@@ -59,7 +60,7 @@ export function hashParkedOpenCodeGoApiKey(
   secrets: Pick<ProtectedSecretPersistence, 'sealedBlob'>
 ): string | null {
   const sealed = secrets.sealedBlob(LEGACY_OPENCODE_GO_API_KEY_SLOT)
-  return sealed ? hashParkedValue(sealed) : null
+  return sealed && !isSelfHostedBuild() ? hashParkedValue(sealed) : null
 }
 
 /** 'superseded' stays in the profile for rollback and must never become the machine-wide key later. */
@@ -71,7 +72,7 @@ export async function migrateLegacyOpenCodeGoApiKey(
   target: OpenCodeGoApiKeyTarget
 ): Promise<LegacyOpenCodeGoApiKeyOutcome> {
   const sealed = secrets.sealedBlob(LEGACY_OPENCODE_GO_API_KEY_SLOT)
-  if (!sealed) {
+  if (isSelfHostedBuild() || !sealed) {
     return 'retained'
   }
   try {

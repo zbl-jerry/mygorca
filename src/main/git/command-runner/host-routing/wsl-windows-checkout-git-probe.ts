@@ -1,3 +1,4 @@
+import { ghTokenUnsetPrefix } from '../../../../shared/self-hosted/github-environment'
 import { stat } from 'node:fs/promises'
 import { win32 } from 'node:path'
 import { runProcess } from '@orca/process-host'
@@ -41,7 +42,7 @@ export const SAMPLE_SCRIPT = [
 /** The checkout becomes `$1` in the guest, ahead of the two limits, so a drive resolves under its own mount. */
 function sampleScript(cwd: string): string {
   const { prelude, words } = wslGuestShellPaths([translateUncArgForWsl(cwd)], 1)
-  return `${prelude}set -- ${words[0]} "$@"\n${SAMPLE_SCRIPT}`
+  return `${prelude}set -- ${words[0]} "$@"\n${ghTokenUnsetPrefix()}${SAMPLE_SCRIPT}`
 }
 
 export type HostGitResult = {

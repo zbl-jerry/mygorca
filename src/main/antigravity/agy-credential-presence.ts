@@ -1,6 +1,7 @@
 // Whether agy may hold a login here, read without a prompt, so Orca never starts agy where its
 // keyring lookup could raise an unlock dialog.
 
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { credentialFileHasContent } from '../credentials/integration-credential-file'
@@ -106,6 +107,9 @@ export async function keepAgySessionKeyringFallback(
   },
   slotDir: string
 ): Promise<boolean> {
+  if (isSelfHostedBuild()) {
+    return false
+  }
   const { userHome, canonicalAppDataDir, platform = process.platform, env = process.env } = input
   if (platform !== 'darwin' || !input.isGoogleLogin) {
     return false
@@ -166,7 +170,7 @@ export async function agyCredentialPresence(
     requireConfirmedCredentials = false,
     signal
   } = options
-  if (signal?.aborted) {
+  if (isSelfHostedBuild() || signal?.aborted) {
     return 'locked'
   }
   // Windows environment names are case-insensitive.

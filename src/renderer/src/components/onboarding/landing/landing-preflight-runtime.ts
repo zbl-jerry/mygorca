@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { isWindowsDesktopClient } from '@/lib/files/os-open/windows-path-access'
 import { useEffect, useMemo } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -50,6 +51,9 @@ export function useLandingPreflightRuntime(): { preflightIssues: PreflightIssue[
     }
 
     void refreshPreflightStatus()
+    if (selfHosted) {
+      return
+    }
     // Coalesce back-to-back visibilitychange + focus events fired on the same window activation.
     let lastActiveRefreshAt = -Infinity
     const handleWindowActive = (): void => {
@@ -75,7 +79,7 @@ export function useLandingPreflightRuntime(): { preflightIssues: PreflightIssue[
   }, [activeRuntimeState, invalidatePreflightStatus, refreshPreflightStatus])
 
   useEffect(() => {
-    if (preflightIssues.length === 0) {
+    if (selfHosted || preflightIssues.length === 0) {
       return
     }
     // Suspend hidden-window polling; visibility/focus handlers already force-refresh on reveal.

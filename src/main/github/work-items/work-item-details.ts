@@ -252,7 +252,7 @@ export async function getWorkItemDetails(
               repoPath,
               item.number,
               // An explicit refresh must not join or reuse a read that started before it.
-              { prRepo: resolvedRepository, noCache: canonical },
+              { prRepo: resolvedRepository, userRefresh: canonical },
               connectionId,
               ...localGitOptionArgs(localGitOptions)
             )

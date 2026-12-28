@@ -1,5 +1,6 @@
 // Whether agy is signed in, for a picture. It may start keychain helpers, so only an open picker or a
 // generation loads and runs it.
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { ANTIGRAVITY_SIGN_IN_LIMIT_MS } from '../../shared/avatar-generation/avatar-generation-contract'
 import { withTimeout } from '../../shared/concurrency/promise-timeout-fallback'
 import { agyCredentialPresence } from '../antigravity/agy-credential-presence'
@@ -42,6 +43,9 @@ async function agySignedOut(env: NodeJS.ProcessEnv): Promise<boolean> {
 export async function antigravityAvatarSignIn(
   env: NodeJS.ProcessEnv = process.env
 ): Promise<'ready' | 'signed-out'> {
+  if (isSelfHostedBuild()) {
+    return 'ready'
+  }
   const check = agySignedOut(env)
   return (await withTimeout(check, ANTIGRAVITY_SIGN_IN_LIMIT_MS, false)) ? 'signed-out' : 'ready'
 }

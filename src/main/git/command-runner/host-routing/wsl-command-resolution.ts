@@ -1,3 +1,4 @@
+import { ghTokenUnsetArgs, ghTokenUnsetPrefix } from '../hosted-cli/gh-environment'
 import { assertWslBridgePathOnline } from '../../../wsl/host-lifecycle/wsl-bridge-offline'
 import { assertWslDistroAllowed } from '@orca/process-host/wsl-distro-allowlist'
 import {
@@ -197,9 +198,9 @@ export function resolveCommand(
   // WSL does not inherit unlisted Windows env vars; carry locale and non-interactive pins in the command.
   const localePrefix =
     command === 'git'
-      ? `${GIT_OUTPUT_LOCALE_SHELL_PREFIX} ${wslGitObjectStorePrefix(options.env)}${wslGitEnvPrefix(options.env, options.wslCheckpointIdentity)}`
+      ? `${ghTokenUnsetPrefix()}${GIT_OUTPUT_LOCALE_SHELL_PREFIX} ${wslGitObjectStorePrefix(options.env)}${wslGitEnvPrefix(options.env, options.wslCheckpointIdentity)}`
       : command === 'gh'
-        ? `${GH_NON_INTERACTIVE_SHELL_PREFIX}GH_TELEMETRY=${quotePosixShell(options.env?.GH_TELEMETRY ?? 'false')} `
+        ? `${ghTokenUnsetPrefix()}${GH_NON_INTERACTIVE_SHELL_PREFIX}GH_TELEMETRY=${quotePosixShell(options.env?.GH_TELEMETRY ?? 'false')} `
         : ''
   const editorPrefix =
     command === 'git' && options.env?.GIT_EDITOR !== undefined
@@ -218,6 +219,7 @@ export function resolveCommand(
   if (command === 'git' && options.wslGitReadEnvironment) {
     const directArgv = [
       '/usr/bin/env',
+      ...ghTokenUnsetArgs(),
       `PATH=${options.wslGitReadEnvironment.path}`,
       `HOME=${options.wslGitReadEnvironment.home}`,
       ...GIT_OUTPUT_LOCALE_ENV_ARGS,

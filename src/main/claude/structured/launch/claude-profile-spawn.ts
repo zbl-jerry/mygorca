@@ -41,6 +41,10 @@ export function managedClaudeExecutable(): string {
 }
 
 export function validateManagedClaudeEnv(env: NodeJS.ProcessEnv): void {
+  // MyGo sets this memory flag for its Bun host, not for Claude.
+  if (env.BUN_OPTIONS === '--smol') {
+    delete env.BUN_OPTIONS
+  }
   const home = homedir()
   if (
     (env.HOME && env.HOME !== home) ||

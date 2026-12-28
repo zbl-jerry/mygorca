@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
 import { win32 as pathWin32 } from 'node:path'
 import { StringDecoder } from 'node:string_decoder'
 import {
@@ -99,7 +100,7 @@ export function withLaunchPath(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 }
 
 function shellProbeEnv(): NodeJS.ProcessEnv {
-  return withLaunchPath({ ...process.env, [PROBE_MARKER_ENV_VAR]: '1' })
+  return withLaunchPath({ ...snapshotGhEnv(), [PROBE_MARKER_ENV_VAR]: '1' })
 }
 
 /** Run a synchronous launcher without passing Orca's seeded PATH to its child. */
@@ -109,7 +110,9 @@ export function runWithLaunchPath<T>(action: () => T): T {
   if (value === null) {
     return action()
   }
-  const previous = Object.entries(process.env).filter(([name]) => isLaunchPathKey(name, key))
+  const previous = Object.keys(process.env)
+    .filter((name) => isLaunchPathKey(name, key))
+    .map((name) => [name, process.env[name]] as const)
   applyLaunchPath(process.env, key, value)
   try {
     return action()

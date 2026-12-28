@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../../shared/self-hosted/feature-policy'
 import { isAbsolute } from 'node:path'
 import type {
   AntigravityAccountState,
@@ -85,6 +86,9 @@ async function hostChatRoute(
 /** Asks agy's sign-in for Google-account chats without waiting, so every surface that subscribes
  *  to it (a chat, Settings) gets an answer, not only the one that asked first. */
 export function readAgySignInInBackground(runtime: OrcaRuntimeService): void {
+  if (isSelfHostedBuild()) {
+    return
+  }
   void hostChatRoute(runtime).catch((error: unknown) =>
     console.warn("[antigravity] agy's sign-in couldn't be read:", error)
   )
@@ -100,6 +104,9 @@ export type AgyLaunchSettingsRuntime = {
 export function sharedAgyLaunchHome(
   runtime: AgyLaunchSettingsRuntime
 ): Promise<string | undefined> {
+  if (isSelfHostedBuild()) {
+    return Promise.resolve(undefined)
+  }
   const read = async (): Promise<string | undefined> => {
     // agy's login is in the system keyring, which every HOME shares, unless it keeps a file per HOME.
     if (process.platform === 'win32' || (await antigravityUsesFileStoreAsync(process.env))) {
@@ -131,6 +138,9 @@ export async function withAntigravityChatBackend(
   target: AntigravityAccountTarget,
   state: AntigravityAccountState
 ): Promise<AntigravityAccountState> {
+  if (isSelfHostedBuild()) {
+    return state
+  }
   // Chats never run in WSL; attach the concrete distro so "WSL default" callers invalidate only it.
   if (target.runtime !== 'host') {
     const trimmed = target.wslDistro?.trim()

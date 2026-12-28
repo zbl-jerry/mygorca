@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import React from 'react'
 import { Github, Gitlab, List } from 'lucide-react'
 import { JiraIcon } from '@/components/icons/JiraIcon'
@@ -114,7 +115,7 @@ export function SidebarTaskNavButton(): React.JSX.Element | null {
   )
 
   React.useEffect(() => {
-    if (!preflightStatusChecked || !preflightStatusCurrent) {
+    if (!selfHosted && (!preflightStatusChecked || !preflightStatusCurrent)) {
       void refreshPreflightStatus()
     }
     if (!linearStatusChecked) {

@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environment'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../shared/schema/lazy-zod-schema'
 import type { ParsedTaskQuery } from '../../../../shared/work-items/task-query'
@@ -84,7 +85,7 @@ export async function listPullRequestWorkItemPage(args: {
   const request = buildWorkItemListRequest({ kind: 'pr', ...args })
   const preferGraphql = args.limit <= 100 && usesGraphqlWorkItemSearch(args.ownerRepo, args.options)
   const options = preferGraphql
-    ? { ...args.options, env: { ...(args.options.env ?? process.env) } }
+    ? { ...args.options, env: snapshotGhEnv(args.options.env) }
     : args.options
   if (preferGraphql) {
     try {

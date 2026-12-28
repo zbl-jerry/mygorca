@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -68,6 +69,9 @@ export async function readCodexBackendFile(
   signal: AbortSignal,
   readText = (file: string) => readFile(file, 'utf8')
 ): Promise<string> {
+  if (isSelfHostedBuild()) {
+    throw new Error('Provider credential access is disabled.')
+  }
   const result = await getBackendFileRead(path, readText).wait(signal)
   if ('error' in result) {
     throw result.error

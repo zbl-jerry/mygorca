@@ -1,3 +1,4 @@
+import { snapshotGhEnv } from '../../../../shared/self-hosted/github-environment'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
 import { isWindowsAbsolutePathLike } from '../../../../shared/file-access/cross-platform-path'
@@ -243,7 +244,7 @@ export function isGitAutoMaintenanceDisabled(configOutput: string): boolean {
 
 /** Remove legacy `GIT_CONFIG` (which redirects `git config` probes away from `.git/config` while `git maintenance` ignores it). */
 export function withoutLegacyGitConfigEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const next: NodeJS.ProcessEnv = { ...env }
+  const next = snapshotGhEnv(env)
   for (const key of Object.keys(next)) {
     if (key.toUpperCase() === 'GIT_CONFIG') {
       delete next[key]

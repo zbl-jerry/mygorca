@@ -11,6 +11,7 @@ export type PreflightStatus = {
     installed: boolean
     authenticated: boolean
     fromWslCache?: boolean
+    authDeferred?: boolean
     authRetryAt?: number
     authTimedOut?: boolean
   }

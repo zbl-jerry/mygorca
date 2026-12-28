@@ -85,6 +85,50 @@ func start(root, assets string) (*host, error) {
 	return startWithRecovery(root, assets, func(recovery) error { return nil })
 }
 
+func TestRecoverySocketBoundary(t *testing.T) {
+	root, err := os.MkdirTemp("/tmp", "mygo-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer os.RemoveAll(root)
+	if found, err := hasRecoverySocket(filepath.Join(root, "missing")); err != nil || found {
+		t.Fatal("unexpected recovery candidate for missing directory", err)
+	}
+	if err := os.Chmod(root, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := hasRecoverySocket(root); err == nil {
+		t.Fatal("accepted non-private recovery directory")
+	}
+	if err := os.Chmod(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "r-short"), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := hasRecoverySocket(root); err != nil || found {
+		t.Fatal("unexpected recovery candidate", err)
+	}
+	path := filepath.Join(root, "r-Ab0123456789")
+	listener, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	if err := os.Chmod(path, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if found, err := hasRecoverySocket(root); err != nil || !found {
+		t.Fatal("missed private recovery socket", err)
+	}
+	if err := os.Symlink(path, filepath.Join(root, "r-Zb0123456789")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := hasRecoverySocket(root); err == nil {
+		t.Fatal("accepted symlink alongside private recovery socket")
+	}
+}
+
 func TestBundledHost(t *testing.T) {
 	assets := os.Getenv("MYGORCA_SMOKE_RESOURCES")
 	if assets == "" {

@@ -1,3 +1,5 @@
+import { assertAntigravityAccountAccess } from './native-account-access'
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { constants, existsSync, readFileSync, statSync } from 'node:fs'
 import { mkdir, open, readFile, stat, type FileHandle } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
@@ -14,14 +16,7 @@ import {
 } from './native-file-credential-exchange'
 import { publishPosixCredentialFile } from './native-file-credential-publish'
 import { reconcilePosixCredentialStage } from './native-file-credential-recovery'
-import {
-  ANTIGRAVITY_CREDENTIAL_CONFLICT,
-  MAX_ANTIGRAVITY_CREDENTIAL_BYTES,
-  RECOVERY_CONFLICT,
-  decodeUtf8CredentialBytes,
-  markPublishedError,
-  readPrivateHandleBounded
-} from './native-file-credential-stage'
+import * as stage from './native-file-credential-stage'
 import { hasCrossProcessAntigravityCredentialSwitch } from './native-file-credential-switch-wait'
 
 const POSIX_READ_FLAGS =
@@ -153,23 +148,25 @@ async function readPrivatePosixCredentialFile(path: string): Promise<string | nu
     const metadata = await handle.stat()
     if (
       !metadata.isFile() ||
-      metadata.size > MAX_ANTIGRAVITY_CREDENTIAL_BYTES ||
+      metadata.size > stage.MAX_ANTIGRAVITY_CREDENTIAL_BYTES ||
       (metadata.mode & 0o077) !== 0
     ) {
       throw new Error('unsafe credential file')
     }
-    const bytes = await readPrivateHandleBounded(handle, metadata.size)
-    return bytes.length ? decodeUtf8CredentialBytes(bytes) : null
+    const bytes = await stage.readPrivateHandleBounded(handle, metadata.size)
+    return bytes.length ? stage.decodeUtf8CredentialBytes(bytes) : null
   } finally {
     await handle.close()
   }
 }
 
 export async function readAntigravityCredentialFile(path: string): Promise<string | null> {
+  assertAntigravityAccountAccess()
   try {
     if (process.platform === 'win32') {
-      const raw = await readPrivateWindowsCredentialFile(path, MAX_ANTIGRAVITY_CREDENTIAL_BYTES)
-      return raw?.length ? decodeUtf8CredentialBytes(raw) : null
+      const limit = stage.MAX_ANTIGRAVITY_CREDENTIAL_BYTES
+      const raw = await readPrivateWindowsCredentialFile(path, limit)
+      return raw?.length ? stage.decodeUtf8CredentialBytes(raw) : null
     }
     return await readPrivatePosixCredentialFile(path)
   } catch {
@@ -187,6 +184,9 @@ const abandonedRecoveryInFlight = new Map<string, Promise<AbandonedRecoveryResul
 export function reconcileAbandonedAntigravityCredentialSwitch(
   path: string
 ): Promise<AbandonedRecoveryResult> {
+  if (isSelfHostedBuild()) {
+    return Promise.resolve({ status: 'failed' })
+  }
   if (process.platform === 'win32') {
     return Promise.resolve({ status: 'reconciled', contents: null })
   }
@@ -224,6 +224,7 @@ export function createAntigravityFileCredentialBackend(
   path: string,
   parseCredential = parseAntigravityNativeCredential
 ): AntigravityCredentialBackend {
+  assertAntigravityAccountAccess()
   const readError = 'The Antigravity execution-host credential file could not be read safely.'
   const readDirect = async () => {
     const contents = await readAntigravityCredentialFile(path)
@@ -238,7 +239,7 @@ export function createAntigravityFileCredentialBackend(
         process.platform !== 'win32' &&
         (await hasCrossProcessAntigravityCredentialSwitch(path))
       ) {
-        throw new Error(RECOVERY_CONFLICT)
+        throw new Error(stage.RECOVERY_CONFLICT)
       }
       throw new Error(readError)
     }
@@ -247,7 +248,7 @@ export function createAntigravityFileCredentialBackend(
     }
     if (expectedForFastConflict !== undefined && first !== null) {
       if (first.contents !== expectedForFastConflict) {
-        throw new Error(ANTIGRAVITY_CREDENTIAL_CONFLICT)
+        throw new Error(stage.ANTIGRAVITY_CREDENTIAL_CONFLICT)
       }
       return first
     }
@@ -274,7 +275,7 @@ export function createAntigravityFileCredentialBackend(
       inCredentialFileOrder(`${path}.mutation`, async () => {
         parseCredential(contents)
         if ((await readForOperation(expected))?.contents !== (expected ?? undefined)) {
-          throw new Error(ANTIGRAVITY_CREDENTIAL_CONFLICT)
+          throw new Error(stage.ANTIGRAVITY_CREDENTIAL_CONFLICT)
         }
         if (
           beforeWrite &&
@@ -316,10 +317,10 @@ export function createAntigravityFileCredentialBackend(
         }
         try {
           if ((await readDirect())?.contents !== contents) {
-            throw new Error(ANTIGRAVITY_CREDENTIAL_CONFLICT)
+            throw new Error(stage.ANTIGRAVITY_CREDENTIAL_CONFLICT)
           }
         } catch (error) {
-          throw markPublishedError(error)
+          throw stage.markPublishedError(error)
         }
       })
   }

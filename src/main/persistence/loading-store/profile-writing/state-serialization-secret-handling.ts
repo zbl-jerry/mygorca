@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import {
   serializeCompleteProfileStateDomains,
   serializeSelectiveProfileStateDomains
@@ -226,40 +227,32 @@ export class StateSerializationSecretHandlingOperations {
   /** The protected values a save of these dirty domains writes; null or empty means a whole save. */
   protectedPlaintexts(dirtyDomains: ReadonlySet<string> | null): ProtectedSecretPlaintext[] {
     const { state, protectedSecrets } = this.runtime
+    const selfHosted = isSelfHostedBuild()
     // Mirrors buildStateDomainsToSave: pending encryption forces a whole save.
     const saved =
       dirtyDomains && dirtyDomains.size > 0 && !protectedSecrets.hasPendingEncryption()
         ? withDependentSaveDomains(dirtyDomains)
         : null
     const writes = (domain: string): boolean => saved === null || saved.has(domain)
-    return [
-      ...(writes('settings')
-        ? [
-            {
-              slot: PROTECTED_SECRET_SLOT.opencodeSessionCookie,
-              plaintext: state.settings.opencodeSessionCookie
-            },
-            {
-              slot: PROTECTED_SECRET_SLOT.httpProxyUrl,
-              plaintext: state.settings.httpProxyUrl ?? ''
-            }
-          ]
-        : []),
-      ...(writes('ui')
-        ? [
-            {
-              slot: PROTECTED_SECRET_SLOT.browserKagiSessionLink,
-              plaintext: state.ui.browserKagiSessionLink ?? ''
-            }
-          ]
-        : []),
-      ...(writes('sshPtyConsumerRecoveries')
-        ? (state.sshPtyConsumerRecoveries ?? []).map((record) => ({
-            slot: sshPtyOwnerLeaseSecretSlot(record.targetId),
-            plaintext: record.ownerLease
-          }))
-        : [])
-    ]
+    const values: ProtectedSecretPlaintext[] = []
+    const add = (slot: string, plaintext: string): void => {
+      values.push({ slot, plaintext })
+    }
+    if (writes('settings')) {
+      if (!selfHosted) {
+        add(PROTECTED_SECRET_SLOT.opencodeSessionCookie, state.settings.opencodeSessionCookie)
+      }
+      add(PROTECTED_SECRET_SLOT.httpProxyUrl, state.settings.httpProxyUrl ?? '')
+    }
+    if (!selfHosted && writes('ui')) {
+      add(PROTECTED_SECRET_SLOT.browserKagiSessionLink, state.ui.browserKagiSessionLink ?? '')
+    }
+    if (writes('sshPtyConsumerRecoveries')) {
+      for (const record of state.sshPtyConsumerRecoveries ?? []) {
+        add(sshPtyOwnerLeaseSecretSlot(record.targetId), record.ownerLease)
+      }
+    }
+    return values
   }
 
   /** The one saved form of each domain, shared by selective and whole saves. */
@@ -273,15 +266,15 @@ export class StateSerializationSecretHandlingOperations {
         return undefined
       case 'settings':
         return this.buildSettingsToSave(encrypt)
-      case 'ui':
+      case 'ui': {
+        const slot = PROTECTED_SECRET_SLOT.browserKagiSessionLink
         return {
           ...state.ui,
-          browserKagiSessionLink:
-            encrypt(
-              PROTECTED_SECRET_SLOT.browserKagiSessionLink,
-              state.ui.browserKagiSessionLink ?? ''
-            ) || null
+          browserKagiSessionLink: isSelfHostedBuild()
+            ? this.runtime.protectedSecrets.sealedBlob(slot)
+            : encrypt(slot, state.ui.browserKagiSessionLink ?? '') || null
         }
+      }
       // Load normalization restores omitted default metadata fields.
       case 'worktreeMeta':
         return omitDefaultWorktreeMetaFieldsInMap(state.worktreeMeta)
@@ -318,19 +311,20 @@ export class StateSerializationSecretHandlingOperations {
 
   private buildSettingsToSave(encrypt: (slot: string, plaintext: string) => string) {
     const { settings } = this.runtime.state
+    const cookieSlot = PROTECTED_SECRET_SLOT.opencodeSessionCookie
+    const selfHosted = isSelfHostedBuild()
+    const keySlot = LEGACY_OPENCODE_GO_API_KEY_SLOT
+    const legacyKey = this.runtime.protectedSecrets.sealedBlob(keySlot)
     return {
       ...stripRetiredGlobalSettings(settings),
       // Older builds change only the legacy flag. A stale false would mask their next opt-in.
       showThreadsSection: settings.showThreadsSection || undefined,
       experimentalThreadsView: settings.showThreadsSection === true,
       ...this.runtime.originalExperimentalNativeChat,
-      opencodeSessionCookie: encrypt(
-        PROTECTED_SECRET_SLOT.opencodeSessionCookie,
-        settings.opencodeSessionCookie
-      ),
-      ...(this.runtime.protectedSecrets.sealedBlob(LEGACY_OPENCODE_GO_API_KEY_SLOT)
-        ? { opencodeGoApiKey: encrypt(LEGACY_OPENCODE_GO_API_KEY_SLOT, '') }
-        : {}),
+      opencodeSessionCookie: selfHosted
+        ? (this.runtime.protectedSecrets.sealedBlob(cookieSlot) ?? '')
+        : encrypt(cookieSlot, settings.opencodeSessionCookie),
+      ...(legacyKey ? { opencodeGoApiKey: selfHosted ? legacyKey : encrypt(keySlot, '') } : {}),
       httpProxyUrl: encrypt(PROTECTED_SECRET_SLOT.httpProxyUrl, settings.httpProxyUrl ?? '')
     }
   }

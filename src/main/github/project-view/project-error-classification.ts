@@ -105,6 +105,8 @@ export function classifyProjectError(
   const selectedHost = githubProjectHost(host)
 
   if (
+    s.includes('http 401') ||
+    s.includes('bad credentials') ||
     s.includes('authentication required') ||
     s.includes('not logged in') ||
     s.includes('gh auth login')

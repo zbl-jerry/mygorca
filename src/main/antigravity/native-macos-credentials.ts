@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import { runProcessSpecOnPosixWorkerStrict } from '../git/command-runner/process-capture/strict-posix-worker-run'
@@ -17,7 +18,7 @@ import {
 } from './native-credential-slot'
 
 function requireMacOS(): void {
-  if (process.platform !== 'darwin') {
+  if (isSelfHostedBuild() || process.platform !== 'darwin') {
     throw new Error('The Antigravity macOS credential store is unavailable on this host.')
   }
 }
@@ -156,6 +157,9 @@ export async function readMacOSKeychainLock(
   keychainPath?: string,
   signal?: AbortSignal
 ): Promise<'unlocked' | 'locked' | 'timeout'> {
+  if (isSelfHostedBuild()) {
+    return 'locked'
+  }
   try {
     const result = await (
       strictProbeRunner.getStore() ? runProcessSpecOnPosixWorkerStrict : runProcess

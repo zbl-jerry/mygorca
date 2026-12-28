@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { catalogOverlay } from '../../native-chat/agent-model-catalog/agent-model-catalog-input-policy'
 import { claudeModelCatalogInputStamp } from './claude-model-catalog-inputs'
 import { withOrcaClaudeChatEntrypoint } from '../../../shared/agent-launch/startup/claude-chat-entrypoint'
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
@@ -6,19 +8,19 @@ import {
   assertStructuredAgentResolutionCurrent,
   type StructuredAgentResolutionOperation
 } from '../../native-chat/agent-launch/structured-agent-command-resolution'
-import {
-  buildClaudeModelListArgs,
-  CLAUDE_MODEL_LIST_STDIN
-} from '../../../shared/agent-session/options/model-catalog/claude-model-list-probe'
+import { buildClaudeModelListArgs } from '../../../shared/agent-session/options/model-catalog/claude-model-list-probe'
 import { requireLegacyAgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { runClaudeBackgroundAttempts } from '../../../shared/text-generation/launch/claude-background-run-isolation'
 import { listedModels } from '../structured/launch/claude-structured-model-catalog'
-import { readClaudeCatalogObservation } from './claude-model-catalog-observation'
+import {
+  claudeCatalogRequests,
+  readClaudeCatalogObservation
+} from './claude-model-catalog-observation'
 import { readClaudeControlResponses } from '../sdk-transport/claude-control-responses'
 import { claudeStructuredLaunchArgs } from '../structured/launch/claude-structured-launch-args'
 import { AgentModelCatalogUnavailableError } from '../../native-chat/agent-model-catalog/agent-model-catalog-unavailable'
 import { AgentModelCatalogListingDeferredError } from '../../native-chat/agent-model-catalog/agent-model-catalog-failures'
-import { claudeLoginRenewalDue } from '../../claude-accounts/runtime-auth/claude-login-renewal-due'
+import * as login from '../../claude-accounts/runtime-auth/claude-login-renewal-due'
 import { claudeConfigDirEnvPatch } from '../structured/launch/claude-config-dir-pin'
 import {
   envWithPathRelativeTo,
@@ -54,13 +56,26 @@ export type ClaudeModelCatalogProbeDeps = ClaudeEnvDeps &
     runListing?: typeof runAgentModelCatalogListing
   }
 
+function listingFailure(error: unknown): AgentModelCatalogProbeError {
+  if (error instanceof AgentModelCatalogProbeError) {
+    return error
+  }
+  throw error
+}
+
+function failedExit(outcome: string | AgentModelCatalogProbeError) {
+  return outcome instanceof AgentModelCatalogProbeError && outcome.reason === 'exit'
+    ? outcome.failedExit
+    : undefined
+}
+
 // Keep the saved list instead: a listing renewing the login can exit before saving it.
 async function skipWhileLoginRenewalDue(
   env: NodeJS.ProcessEnv,
   signal?: AbortSignal
 ): Promise<void> {
-  if (await claudeLoginRenewalDue(env, undefined, signal)) {
-    throw new AgentModelCatalogListingDeferredError('Claude login renewal is due')
+  if (await login.claudeLoginRenewalDue(env, undefined, signal)) {
+    throw new AgentModelCatalogListingDeferredError(login.claudeHelperDeferralMessage('catalog'))
   }
 }
 
@@ -116,17 +131,9 @@ export async function runClaudeListing(
     agentId: 'claude',
     run: (strictMcp) =>
       run([...buildClaudeModelListArgs(strictMcp, discoveryArgs), ...discoveryArgs]).catch(
-        (error: unknown) => {
-          if (error instanceof AgentModelCatalogProbeError) {
-            return error
-          }
-          throw error
-        }
+        listingFailure
       ),
-    failedExit: (outcome) =>
-      outcome instanceof AgentModelCatalogProbeError && outcome.reason === 'exit'
-        ? outcome.failedExit
-        : undefined
+    failedExit
   })
   if (result instanceof AgentModelCatalogProbeError) {
     throw result
@@ -161,8 +168,13 @@ export function createClaudeModelCatalogProbe(
       ...(cwd ? ['--setting-sources', sources.join(',')] : []),
       ...userArgs
     ]
+    const selfHosted = isSelfHostedBuild()
+    const { requests, stdin } = claudeCatalogRequests(selfHosted)
     const launchDeps = {
       ...deps,
+      resolveAuthPolicy: selfHosted
+        ? () => ({ account: 'system' as const })
+        : deps.resolveAuthPolicy,
       operation,
       ...(lookup !== 'recover'
         ? { resolveInheritedEnv: deps.resolveSavedEnvironment ?? deps.resolveInheritedEnv }
@@ -203,7 +215,7 @@ export function createClaudeModelCatalogProbe(
         prefixArgs,
         args,
         cwd: listIn,
-        overlay: Object.entries(sources.overlay ?? {}).sort()
+        overlay: catalogOverlay(sources.overlay)
       },
       run: async (
         signal?: AbortSignal,
@@ -213,17 +225,14 @@ export function createClaudeModelCatalogProbe(
       ): Promise<AgentModelCatalogSuccess> => {
         assertStructuredAgentResolutionCurrent(runOperation)
         signal?.throwIfAborted()
-        await skipWhileLoginRenewalDue(env, signal)
+        if (!selfHosted) {
+          await skipWhileLoginRenewalDue(env, signal)
+        }
         const outcome = await runClaudeBackgroundAttempts({
           agentId: 'claude',
           run: (strictMcp) => {
             assertStructuredAgentResolutionCurrent(runOperation)
             signal?.throwIfAborted()
-            const requests = [
-              'orca-model-discovery',
-              'orca-model-settings',
-              'orca-signin-discovery'
-            ]
             const settled = new Set<string>()
             const replies = new Map<string, unknown>()
             let incomplete: string[] = []
@@ -232,7 +241,7 @@ export function createClaudeModelCatalogProbe(
                 command,
                 args: [...prefixArgs, ...argsFor(strictMcp, settingSources)],
                 ...(listIn ? { cwd: listIn } : {}),
-                stdin: `${CLAUDE_MODEL_LIST_STDIN}${JSON.stringify({ type: 'control_request', request_id: 'orca-model-settings', request: { subtype: 'get_settings' } })}\n${JSON.stringify({ type: 'control_request', request_id: 'orca-signin-discovery', request: { subtype: 'initialize' } })}\n`
+                stdin
               },
               {
                 site: 'claude-model-catalog-probe',
@@ -271,17 +280,9 @@ export function createClaudeModelCatalogProbe(
                 },
                 completeOutput: () => requests.every((id) => settled.has(id))
               }
-            ).catch((error: unknown) => {
-              if (error instanceof AgentModelCatalogProbeError) {
-                return error
-              }
-              throw error
-            })
+            ).catch(listingFailure)
           },
-          failedExit: (outcome) =>
-            outcome instanceof AgentModelCatalogProbeError && outcome.reason === 'exit'
-              ? outcome.failedExit
-              : undefined
+          failedExit
         })
         if (outcome instanceof AgentModelCatalogProbeError) {
           if (outcome.executableMissing) {
@@ -297,15 +298,16 @@ export function createClaudeModelCatalogProbe(
     AgentModelCatalogProbe,
     Pick<AgentModelCatalogProbe, 'resolve' | 'resolveLegacy'>
   >(
-    async (home, options) =>
-      (
-        await resolve(
-          home,
-          options?.cwd ?? options?.workspacePath ?? process.cwd(),
-          'recover',
-          options?.operation
-        )
-      ).run(options?.signal, options?.operation, options?.selectedModels, options?.publish),
+    async (home, options) => {
+      const cwd = options?.cwd ?? options?.workspacePath ?? process.cwd()
+      const probe = await resolve(home, cwd, 'recover', options?.operation)
+      return probe.run(
+        options?.signal,
+        options?.operation,
+        options?.selectedModels,
+        options?.publish
+      )
+    },
     {
       resolve,
       resolveLegacy: (home, operation, lookup) => resolve(home, undefined, lookup, operation)

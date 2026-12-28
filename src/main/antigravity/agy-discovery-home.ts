@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { chmod, copyFile, mkdir, mkdtemp, stat, symlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 import { copyPath } from '../../shared/copy-path'
@@ -128,6 +129,9 @@ export async function agyDiscoveryHomeArgs(
           console.warn('[antigravity] user skills not linked into the discovery home:', error)
         }
       }
+    }
+    if (isSelfHostedBuild()) {
+      return ['--gemini-dir', home, '--app-data-dir', appData]
     }
     await copyFile(join(from, 'settings.json'), join(target, 'settings.json')).catch(ignoreMissing)
     await shareAntigravityInstallationId(from, target)

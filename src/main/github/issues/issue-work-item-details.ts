@@ -29,7 +29,6 @@ import {
   readRestIssueComments
 } from './issue-comment-pages'
 import { getIssueTimelineItems, withIssueClosers } from './issue-timeline'
-import { readViewerLogin } from '../client/fetch/authenticated-viewer'
 import { finishSource } from '../client/fetch/pr-conversation-pagination'
 import { noteRepositoryRateLimitSpend, repositoryRateLimitGuard } from '../api/rate-limit'
 
@@ -213,7 +212,7 @@ export async function getIssueBodyAndComments(
       if (repositoryRateLimitGuard(repository, 'core', ghOptions).blocked) {
         throw new Error('GitHub details unavailable')
       }
-      noteRepositoryRateLimitSpend(repository, 'core', 3, ghOptions)
+      noteRepositoryRateLimitSpend(repository, 'core', 2, ghOptions)
       const issueRead = ghExecFileAsync(
         [
           'api',
@@ -227,14 +226,7 @@ export async function getIssueBodyAndComments(
         .catch((error: unknown) => (fresh ? Promise.reject(error) : null))
       const [issueResult, comments, timelineItems] = await Promise.all([
         issueRead,
-        readRestIssueComments(
-          repository,
-          issueNumber,
-          ghOptions,
-          issueRead,
-          readViewerLogin(ghOptions),
-          fresh
-        ),
+        readRestIssueComments(repository, issueNumber, ghOptions, issueRead, fresh),
         getIssueTimelineItems(repository, issueNumber, ghOptions, fresh)
       ])
       const issue: RestIssue = issueResult ?? {}

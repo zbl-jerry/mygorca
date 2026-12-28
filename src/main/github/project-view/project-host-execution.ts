@@ -1,6 +1,8 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import type { GitHubProjectViewError } from '../../../shared/github/projects/project-result-types'
 import { githubProjectHost } from '../../../shared/github/projects/project-identity'
 import { isDefaultGitHubHost } from '../../../shared/github/repositories/repository-identity-key'
+import { canDelegateGitHubHost } from '../repositories/github-host-auth-inventory'
 import { isGitHubHostAuthenticatedForGlobalCli } from '../repositories/github-enterprise-repository'
 
 /** Project View uses ambient login, independently of Repo.ghAccount; pin Enterprise hosts explicitly. */
@@ -22,6 +24,11 @@ export async function projectHostAuthenticationError(
   host: string | undefined
 ): Promise<GitHubProjectViewError | null> {
   const selectedHost = githubProjectHost(host)
+  if (isSelfHostedBuild()) {
+    return canDelegateGitHubHost(selectedHost)
+      ? null
+      : { type: 'validation_error', message: 'Invalid GitHub host.' }
+  }
   if (
     isDefaultGitHubHost(selectedHost) ||
     (await isGitHubHostAuthenticatedForGlobalCli(selectedHost))

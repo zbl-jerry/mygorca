@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import { ghRepoExecOptions, githubRepoContext } from '../../repositories/github-repository-identity'
 import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import {
@@ -162,5 +163,14 @@ export function exactRequestMatcher(
 export function cachedPRBranchOutcome(
   ...request: Parameters<typeof prBranchReadKeys>
 ): ReturnType<typeof readTimedPROutcome> {
-  return readTimedPROutcome(...prBranchReadKeys(...request))
+  return reusablePROutcome(...prBranchReadKeys(...request))
+}
+
+// Keep retry pacing, but don't serve viewer-dependent payloads across an external gh auth switch.
+export function reusablePROutcome(
+  ownerKey: string,
+  key: string
+): ReturnType<typeof readTimedPROutcome> {
+  const cached = readTimedPROutcome(ownerKey, key)
+  return isSelfHostedBuild() && cached?.outcome.kind !== 'upstream-error' ? null : cached
 }

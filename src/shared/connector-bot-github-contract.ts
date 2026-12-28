@@ -69,7 +69,7 @@ export const ConnectorGitHubState = lazyZodSchema(() =>
     defaultBotId: z.string().nullable(),
     /** gh's sign-in on the host that answered, which its bots act through; set by the host, never
      *  by the cloud. Absent from an older host; a value this build doesn't know reads as absent. */
-    gh: z.enum(['signed-in', 'signed-out', 'missing']).optional().catch(undefined)
+    gh: z.enum(['signed-in', 'signed-out', 'missing', 'installed']).optional().catch(undefined)
   })
 )
 export type ConnectorGitHubState = z.infer<typeof ConnectorGitHubState>

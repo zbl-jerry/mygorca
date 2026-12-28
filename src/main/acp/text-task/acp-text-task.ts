@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { conversationNameTaskPrompt } from '../../../shared/source-control/ai/generation/conversation-name-generation'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, realpath } from 'node:fs/promises'
@@ -213,7 +214,7 @@ export class AcpTextTasks {
       ) {
         headless = true
         sessionId = promptId
-        if (authMethodId) {
+        if (!isSelfHostedBuild() && authMethodId) {
           await waitForPromiseWithSignal(server.authenticate(authMethodId), taskSignal)
         }
         checkCurrent()

@@ -67,7 +67,9 @@ const github = createConnectorHostState<BotGitHubView>({
     if (!account) {
       return botsExpect(hostId, (bot) => bot.github != null) ? 'unfinished' : 'none'
     }
-    return installations.length > 0 && !ipAllowListBlocked && gh === 'signed-in'
+    return installations.length > 0 &&
+      !ipAllowListBlocked &&
+      (gh === 'signed-in' || gh === 'installed')
       ? 'done'
       : 'unfinished'
   },

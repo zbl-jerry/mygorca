@@ -1,3 +1,8 @@
+import { stat } from 'node:fs/promises'
+import { extractExecError } from '../../git/command-runner/process-capture/exec-error'
+import { isHostCommandMissing } from '../../git/command-runner/hosted-cli/github-cli-host-fallback'
+import { parseWslPath } from '../../wsl/filesystem/unc-path-access'
+import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 // Environment tokens override keyring credentials and cannot be refreshed through gh auth refresh.
 import { ghExecFileAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'
 import { ghTokenEnvVarForHost } from '../../../shared/github/accounts/account-binding'
@@ -92,6 +97,39 @@ export async function diagnoseGhAuth(
   requiredHost?: string,
   execOptions: { cwd?: string; wslDistro?: string } = {}
 ): Promise<GhAuthDiagnostic> {
+  const normalizedRequiredHost = requiredHost?.trim().toLowerCase() || null
+  if (isSelfHostedBuild()) {
+    const ghAvailable = await ghExecFileAsync(['--version'], execOptions).then(
+      () => true,
+      async (error: unknown) => {
+        if (execOptions.wslDistro || (execOptions.cwd && parseWslPath(execOptions.cwd))) {
+          return !/(?:^|\s)gh: (?:command )?not found\b/i.test(extractExecError(error).stderr)
+        }
+        if (!isHostCommandMissing(error, 'gh')) {
+          return true
+        }
+        // Native spawn also reports ENOENT for a missing working directory.
+        return execOptions.cwd
+          ? !(await stat(execOptions.cwd).then(
+              (info) => info.isDirectory(),
+              () => false
+            ))
+          : false
+      }
+    )
+    return {
+      ghAvailable,
+      authDeferred: true,
+      accounts: [],
+      activeAccount: null,
+      envTokenInProcess: null,
+      missingScopes: [],
+      requiredScopes: [...REQUIRED_SCOPES],
+      hasKeyringFallback: false,
+      requiredHost: normalizedRequiredHost,
+      requiredHostAuthenticated: null
+    }
+  }
   let raw = ''
   let ghAvailable = true
   try {
@@ -121,7 +159,6 @@ export async function diagnoseGhAuth(
   }
   const accounts = parseAuthStatus(raw)
   // Diagnose only the requested host's account; other hosts' scopes do not apply.
-  const normalizedRequiredHost = requiredHost?.trim().toLowerCase() || null
   const diagnosedHost = normalizedRequiredHost ?? ghDefaultHost(accounts)
   const hostAccounts = accounts.filter((a) => a.host.toLowerCase() === diagnosedHost)
   const active = hostAccounts.find((a) => a.active) ?? hostAccounts[0] ?? null

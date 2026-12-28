@@ -28,7 +28,7 @@ async function readRemotesVerbose(execGit: GitRemoteExec, repoPath: string): Pro
 async function isKnownPushTargetHost(
   remotesVerbose: string,
   remoteUrl: string,
-  isAuthenticatedGitHubHost: (host: string) => Promise<boolean>
+  isTrustedGitHubHost: (host: string, fetchUrls: Iterable<string>) => Promise<boolean>
 ): Promise<boolean> {
   const host = parseGitHubRemoteIdentity(remoteUrl)?.host
   if (!host) {
@@ -37,15 +37,15 @@ async function isKnownPushTargetHost(
   if (host === 'github.com') {
     return true
   }
-  for (const url of parseGitRemoteFetchUrls(remotesVerbose).values()) {
+  const fetchUrls = parseGitRemoteFetchUrls(remotesVerbose)
+  for (const url of fetchUrls.values()) {
     const knownHost = parseGitHubRemoteIdentity(url)?.host
     // Enterprise SSH-over-443 remotes use ssh.<host> while the API reports <host>.
     if (knownHost === host || knownHost === `ssh.${host}`) {
       return true
     }
   }
-  // SSH Host aliases hide the API host from remote URLs; the PR lookup already required gh auth for it.
-  return isAuthenticatedGitHubHost(host)
+  return isTrustedGitHubHost(host, fetchUrls.values())
 }
 
 // Named-remote probes keep repeated materialization independent of remote-table size.
@@ -143,7 +143,7 @@ export async function prepareWorktreePushTargetWithExec(
   repoPath: string,
   target: GitPushTarget,
   isRemoteCreatedByKnownWorktree: (existingRemote: string) => boolean,
-  isAuthenticatedGitHubHost: (host: string) => Promise<boolean>
+  isTrustedGitHubHost: (host: string, fetchUrls: Iterable<string>) => Promise<boolean>
 ): Promise<GitPushTarget> {
   const { remoteCreated: _ignoredRemoteCreated, ...sanitizedTarget } = target
   let remoteName = target.remoteName
@@ -163,10 +163,10 @@ export async function prepareWorktreePushTargetWithExec(
       // Reused remotes may still track every fork branch; keep this branch within the bounded refspec.
       await ensureRemoteTracksBranchNarrowly(execGit, repoPath, remoteName, target.branchName)
     } else {
-      let checkedAuth = false
-      const known = await isKnownPushTargetHost(remotesVerbose, remoteUrl, (host) => {
-        checkedAuth = true
-        return isAuthenticatedGitHubHost(host)
+      let checkedHost = false
+      const known = await isKnownPushTargetHost(remotesVerbose, remoteUrl, (host, fetchUrls) => {
+        checkedHost = true
+        return isTrustedGitHubHost(host, fetchUrls)
       })
       if (!known) {
         throw new Error('Invalid PR push target remote URL.')
@@ -175,8 +175,8 @@ export async function prepareWorktreePushTargetWithExec(
         execGit,
         repoPath,
         target.remoteName,
-        // A separate auth check may have taken long enough for the remote list to change.
-        checkedAuth ? undefined : parseRemoteNamesFromVerbose(remotesVerbose)
+        // A separate host check may have taken long enough for the remote list to change.
+        checkedHost ? undefined : parseRemoteNamesFromVerbose(remotesVerbose)
       )
       // Restrict branches and tags at creation so even transient config cannot import the whole fork.
       await execGit(

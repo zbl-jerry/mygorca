@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { closeTestStores, createStore, testState } from '../../persistence/persistence-test-harness'
-import { createOrcadSecretStore } from '../../orcad/credentials/orcad-secret-store'
 import * as profiles from '../../claude/claude-env-profiles'
 import { createAutomationRunWriter } from '../run-history/run-writer'
 import { resolveAutomationRunTarget } from '../ownership/run-target-resolution'
@@ -25,20 +24,12 @@ it.each(['chat', 'terminal'] as const)(
     testState.dir = mkdtempSync(join(tmpdir(), 'orca-pause-'))
     const store = createStore()
     store.addRepo({ id: 'r1', path: '/repo', displayName: 'test', badgeColor: '#fff', addedAt: 1 })
-    const secrets = createOrcadSecretStore(() => {})
-    await secrets.prepare({
-      keyDir: testState.dir,
-      machineIdentity: () => 'test',
-      legacyKeyring: null,
-      env: {}
-    })
     const file = join(testState.dir, 'private', 'profiles.json')
-    const catalog = new profiles.ClaudeEnvProfiles(file, secrets, testState.dir)
+    const catalog = new profiles.ClaudeEnvProfiles(file, testState.dir)
     vi.spyOn(profiles, 'hostClaudeProfiles').mockReturnValue(catalog)
     const [profile] = await catalog.edit({
       op: 'create',
       name: 'A',
-      token: 'synthetic-only',
       route: { ANTHROPIC_BASE_URL: 'https://fixture.invalid' }
     })
     const runs = createAutomationRunWriter(store, null)

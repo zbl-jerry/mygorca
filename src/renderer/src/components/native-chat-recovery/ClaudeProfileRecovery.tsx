@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog'
 import { toast } from 'sonner'
 import {
+  parseClaudeRoute,
   isDesktopClaudeHost,
   editProfile,
   readDesktopClaudePages,
@@ -25,9 +26,10 @@ type BrokenRoute = Pick<ClaudeProfile, 'id' | 'routeRevision'> & {
   route?: ClaudeProfile['route']
 }
 function routeLabel(profile: Pick<BrokenRoute, 'route' | 'routeRevision'>) {
+  const route = parseClaudeRoute(profile.route)
   return `v${profile.routeRevision} · ${
-    profile.route
-      ? Object.entries(profile.route)
+    route
+      ? Object.entries(route)
           .map(([key, value]) => `${key}: ${value}`)
           .join(' · ')
       : 'Previous gateway unavailable'
@@ -57,7 +59,8 @@ function RecoveryDialog({
           <DialogTitle>Confirm Claude route change</DialogTitle>
           <DialogDescription>
             {previous.reason} Restarting chat {previous.sessionId} may send its entire history and
-            attachments to a different gateway. Only continue if you trust that destination.
+            attachments to a different gateway. Claude CLI handles authentication. Only continue if
+            you trust that destination.
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-2 break-all text-sm">

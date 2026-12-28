@@ -1,3 +1,5 @@
+import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { nonInteractiveGhEnv, snapshotGhEnv } from './gh-environment'
 import {
   classifyGhRateLimitBucket,
   createGhRateLimitBlockedError,
@@ -25,7 +27,7 @@ import type { GitExecOptions } from '../git-exec-options'
 import { argsLookIdempotent } from './gh-idempotency'
 import { GhExecutableAbsenceBatch } from './gh-executable-absence-batch'
 import { applyGhHostToArgs, explicitGhHostname, explicitGhRepoHostname } from './gh-host-args'
-import { isGhBoundAccountError, resolveBoundGhExecEnv } from './gh-bound-account-env'
+import { ghRepoScope, isGhBoundAccountError, resolveBoundGhExecEnv } from './gh-bound-account-env'
 import {
   assertGhCallActive,
   createGhLogicalLifetime,
@@ -50,23 +52,6 @@ export type GhExecOptions = Omit<GitExecOptions, 'cwd' | 'stdin'> & {
   host?: string
   /** Per-project account binding; the runner resolves and injects a child-only token. */
   ghAccount?: { host: string; user: string }
-}
-
-function nonInteractiveGhEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  return {
-    ...env,
-    GH_PROMPT_DISABLED: '1',
-    GH_NO_UPDATE_NOTIFIER: '1',
-    GH_NO_EXTENSION_UPDATE_NOTIFIER: '1',
-    GH_SPINNER_DISABLED: '1',
-    GH_PAGER: '',
-    NO_COLOR: '1',
-    CLICOLOR_FORCE: '0',
-    GH_FORCE_TTY: '',
-    GH_DEBUG: '',
-    // Why: gh 2.91-2.92 detach `gh send-telemetry` without a console, so its tzutil child flashes a window on Windows.
-    GH_TELEMETRY: env.GH_TELEMETRY ?? 'false'
-  }
 }
 
 function ghRateLimitScope(
@@ -123,6 +108,17 @@ export async function ghExecFileWithScopeAsync(
   options: GhExecOptions = {},
   lifetimeHooks?: GhCaptureLifetimeHooks
 ): Promise<{ stdout: string; stderr: string; rateLimitScope: string }> {
+  if (isSelfHostedBuild()) {
+    if (options.ghAccount || ghRepoScope.getStore()?.ghAccount) {
+      const { createGhMultiAccountUnsupportedError } =
+        await import('../../../github/accounts/gh-capability-state')
+      throw createGhMultiAccountUnsupportedError()
+    }
+    if (args[0] === 'auth') {
+      throw new Error('GitHub credentials are managed by gh.')
+    }
+    options = { ...options, env: snapshotGhEnv(options.env) }
+  }
   // Why: retry safety must reflect the original call even when fallbacks replace the resolved command.
   const idempotent = options.idempotent ?? argsLookIdempotent(args)
   // Legacy bound calls may omit host; pin it before selecting token variables or qualifying argv.
@@ -272,6 +268,7 @@ export async function ghExecFileWithScopeAsync(
       }
       if (
         process.platform === 'win32' &&
+        !isSelfHostedBuild() &&
         !attemptedDefaultWslFallback &&
         resolved.wsl === null &&
         !options.cwd &&

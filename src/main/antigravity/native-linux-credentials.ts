@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { runProcess } from '@orca/process-host'
 import { secretServiceProcessEnvironment } from '../linux-secret-service/session-bus-environment'
 import {
@@ -24,7 +25,7 @@ const DEFAULT_COLLECTION = '/org/freedesktop/secrets/aliases/default'
 const MAX_SECRET_BYTES = 8191
 
 function requireLinux(): void {
-  if (process.platform !== 'linux') {
+  if (isSelfHostedBuild() || process.platform !== 'linux') {
     throw new Error('The Antigravity Linux keyring is unavailable on this host.')
   }
 }
