@@ -22,17 +22,20 @@ import {
   translateHostDisplayLabel
 } from '@/runtime/hosts/display/execution-host-label'
 import { readUiLanguageMemoInput } from '@/i18n/ui-language-memo-input'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 
-export type TerminalQuickCommandHost = {
-  commands: readonly TerminalQuickCommand[]
+export type TerminalQuickCommandHostInfo = {
+  canAdd: boolean
   hostId: ExecutionHostId
   label: string
 }
 
-export type TerminalQuickCommandMenuHost = {
+export type TerminalQuickCommandHost = TerminalQuickCommandHostInfo & {
+  commands: readonly TerminalQuickCommand[]
+}
+
+export type TerminalQuickCommandMenuHost = TerminalQuickCommandHostInfo & {
   globalCommands: TerminalQuickCommand[]
-  hostId: ExecutionHostId
-  label: string
   repoCommands: TerminalQuickCommand[]
 }
 
@@ -165,6 +168,10 @@ export function useTerminalQuickCommandHosts(
     }
   }, [loadRemote, remoteEnvironmentId])
 
+  // Adding locally does not depend on loading saved commands from the embedded server.
+  const isLocalServer = Boolean(
+    remoteEnvironmentId && remoteEnvironmentId === getMygoLocalEnvironmentId(runtimeEnvironments)
+  )
   const remoteHostPending = Boolean(
     remoteHostId &&
     remoteEnvironmentId &&
@@ -188,6 +195,7 @@ export function useTerminalQuickCommandHosts(
     const localHost = hostOptions.find((host) => host.id === LOCAL_EXECUTION_HOST_ID)
     const result: TerminalQuickCommandHost[] = [
       {
+        canAdd: !remoteHostPending || isLocalServer,
         commands: settings?.terminalQuickCommands ?? [],
         hostId: LOCAL_EXECUTION_HOST_ID,
         label: localHost
@@ -203,7 +211,12 @@ export function useTerminalQuickCommandHosts(
     ) {
       return result
     }
+    // MyGo's embedded server shares the machine, but existing commands still belong to its store.
+    if (isLocalServer && remoteState.commands.length === 0) {
+      return result
+    }
     result.push({
+      canAdd: !isLocalServer,
       commands: remoteState.commands,
       hostId: remoteHostId,
       label: hostOptions.find((host) => host.id === remoteHostId)?.label ?? remoteEnvironmentId
@@ -211,10 +224,12 @@ export function useTerminalQuickCommandHosts(
     return result
   }, [
     enabled,
+    isLocalServer,
     language,
     remoteConnectionGeneration,
     remoteEnvironmentId,
     remoteHostId,
+    remoteHostPending,
     remoteState,
     runtimeEnvironments,
     settings

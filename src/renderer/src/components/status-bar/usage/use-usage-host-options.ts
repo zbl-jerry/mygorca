@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from '@/store/shallow'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo, isMygoLocalRuntimeEnvironment } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/preload-api/mygo'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { visibleAccountHostId } from '@/lib/workspace/ownership/visible-account-surface'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
@@ -120,7 +121,9 @@ export function useUsageMachine(withLabels = true): UsageMachineView {
       // Why: a removed machine is ignored, not rewritten, so re-adding it restores the pick.
       return null
     }
-    return selfHosted && isMygoLocalRuntimeEnvironment(matched) ? LOCAL_EXECUTION_HOST_ID : saved
+    return matched.id === getMygoLocalEnvironmentId(s.runtimeEnvironments)
+      ? LOCAL_EXECUTION_HOST_ID
+      : saved
   })
   const followHostId = useAppStore((s) => {
     const hostId = visibleAccountHostId(s)
@@ -131,24 +134,17 @@ export function useUsageMachine(withLabels = true): UsageMachineView {
     if (!hostId || isUnresolvedOwnerHostId(hostId)) {
       return null
     }
-    if (
-      selfHosted &&
-      s.runtimeEnvironments.some(
-        (environment) =>
-          toRuntimeExecutionHostId(environment.id) === hostId &&
-          isMygoLocalRuntimeEnvironment(environment)
-      )
-    ) {
+    const localId = getMygoLocalEnvironmentId(s.runtimeEnvironments)
+    if (localId && toRuntimeExecutionHostId(localId) === hostId) {
       return LOCAL_EXECUTION_HOST_ID
     }
     return hostId
   })
   const shownHostId = pickedHostId ?? followHostId
-  const hasOtherMachines = useAppStoreKey('runtimeEnvironments', (runtimeEnvironments) =>
-    runtimeEnvironments.some(
-      (environment) => !(selfHosted && isMygoLocalRuntimeEnvironment(environment))
-    )
-  )
+  const hasOtherMachines = useAppStoreKey('runtimeEnvironments', (runtimeEnvironments) => {
+    const localId = getMygoLocalEnvironmentId(runtimeEnvironments)
+    return runtimeEnvironments.some((environment) => environment.id !== localId)
+  })
   const needsHostname = useAppStoreKey(
     'settings',
     (settings) =>
@@ -195,11 +191,12 @@ export function useUsageMachineOptions(
 ): UsageMachineOption[] {
   const environmentIds = useAppStoreFields(
     ['runtimeEnvironments'],
-    useShallow((s) =>
-      s.runtimeEnvironments
-        .filter((environment) => !(selfHosted && isMygoLocalRuntimeEnvironment(environment)))
+    useShallow((s) => {
+      const localId = getMygoLocalEnvironmentId(s.runtimeEnvironments)
+      return s.runtimeEnvironments
+        .filter((environment) => environment.id !== localId)
         .map((environment) => environment.id)
-    )
+    })
   )
   const includeLocalHost =
     !isPairedWebClientWindow() || (selfHosted && hasMygo()) || environmentIds.length === 0

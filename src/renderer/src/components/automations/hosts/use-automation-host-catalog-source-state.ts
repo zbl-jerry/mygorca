@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { getPairedWebClientEnvironmentId } from '@/app-shell/platform/paired-web-client-host'
+import { automationDesktopAlias } from './automation-host-catalog-source'
 import type { PublicKnownRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { getManagedOrcadSshTargetId } from '../../../../../shared/execution-host/managed-orcad-execution-host'
 import type {
@@ -13,6 +13,7 @@ import type {
 /** Centralize live mirrored SSH/runtime subscriptions whose reference identities drive catalog memoization. */
 
 type AutomationHostCatalogSourceStateInput = {
+  desktopLabel: string
   /** Desktop SSH registration generations, mirrored by the store alongside the maps below. */
   desktopSshGenerations: ReadonlyMap<string, number>
   runtimeEnvironments: readonly PublicKnownRuntimeEnvironment[]
@@ -24,6 +25,7 @@ export type AutomationHostCatalogSourceState = Pick<
 >
 
 export function useAutomationHostCatalogSourceState({
+  desktopLabel,
   desktopSshGenerations,
   runtimeEnvironments
 }: AutomationHostCatalogSourceStateInput): AutomationHostCatalogSourceState {
@@ -52,6 +54,7 @@ export function useAutomationHostCatalogSourceState({
     ]
   )
 
+  const { desktopAliasEnvironmentId, mygoLocalId } = automationDesktopAlias(runtimeEnvironments)
   const runtimes = useMemo(
     (): AutomationCatalogRuntimeSource[] =>
       runtimeEnvironments.map((environment) => {
@@ -60,7 +63,7 @@ export function useAutomationHostCatalogSourceState({
         const managedSshTargetId = getManagedOrcadSshTargetId(environment)
         return {
           environmentId: environment.id,
-          label: environment.name,
+          label: environment.id === mygoLocalId ? desktopLabel : environment.name,
           // Use creation time until a pairing revision exists, matching owner refs so re-pairs still change identity.
           pairingRevision: environment.pairingRevision ?? environment.createdAt,
           status: status ? { status: status.status } : undefined,
@@ -76,11 +79,14 @@ export function useAutomationHostCatalogSourceState({
           ...(managedSshTargetId ? { managedSshTargetId } : {})
         }
       }),
-    [runtimeEnvironments, runtimeStatusByEnvironmentId, sshStateByEnvironment]
+    [
+      desktopLabel,
+      mygoLocalId,
+      runtimeEnvironments,
+      runtimeStatusByEnvironmentId,
+      sshStateByEnvironment
+    ]
   )
-
-  // A web client's local calls are its paired server's, so Desktop and that runtime are one authority.
-  const desktopAliasEnvironmentId = getPairedWebClientEnvironmentId({ runtimeEnvironments })
 
   // Memoized: consumers key whole-catalog rebuilds on this object's identity.
   return useMemo(

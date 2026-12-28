@@ -293,7 +293,7 @@ export function NewBotDialogBody({
         onKeyDown={handleScreenFormSubmitKey}
       >
         <div className="-mx-5 -mt-1 min-h-0 space-y-4 overflow-x-hidden overflow-y-auto px-5 pt-1 scrollbar-sleek">
-          {onImport && hostId === LOCAL_EXECUTION_HOST_ID ? (
+          {onImport && hostId === (hostChoice.mygoLocalHostId ?? LOCAL_EXECUTION_HOST_ID) ? (
             <BotImportNudge open={open} onImport={() => leaveDialog(onImport)} />
           ) : null}
           <div className="space-y-3 pt-1">

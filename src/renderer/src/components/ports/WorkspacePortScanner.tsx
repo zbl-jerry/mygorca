@@ -12,6 +12,7 @@ import {
   relayedWslHostsSnapshot,
   subscribeRelayedWslHosts
 } from '../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { useSharedBotHosts } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
@@ -70,9 +71,11 @@ const LOCAL_ACTIVATION = {
 }
 
 export function WorkspacePortScanner({ enabled = true }: { enabled?: boolean }): null {
-  const settings = useAppStoreKey('settings')
-  const repos = useAppStoreKey('repos')
-  const removedIds = useAppStoreKey('removedRuntimeEnvironmentIds')
+  const catalog = useAppStoreFields(
+    ['repos', 'settings', 'removedRuntimeEnvironmentIds'],
+    (state) => state
+  )
+  const mygoLocalId = useAppStoreKey('runtimeEnvironments', getMygoLocalEnvironmentId)
   const sharedHosts = useSharedBotHosts()
   const relayedHosts = useSyncExternalStore(
     subscribeRelayedWslHosts,
@@ -88,23 +91,17 @@ export function WorkspacePortScanner({ enabled = true }: { enabled?: boolean }):
   )
   const hasWorkspaces = workspaceHosts.size > 0
   const previousWorkspaceHosts = useRef<typeof workspaceHosts>(new Set())
-  const setWorkspacePortScan = appStoreActions.setWorkspacePortScan
-  const setWorkspacePortScanProjection = appStoreActions.setWorkspacePortScanProjection
-  const replaceWorkspacePortScans = appStoreActions.replaceWorkspacePortScans
+  const { setWorkspacePortScan, setWorkspacePortScanProjection, replaceWorkspacePortScans } =
+    appStoreActions
   const previousTargetKeys = useRef(new Set<string>())
   const wasEnabledRef = useRef(false)
   const lastRefreshByKeyRef = useRef(new Map<string, { startedAt: number }>())
   const portScanDebounceRef = useRef<PortScanDebounceState>(new Map())
 
-  const scanTargets = useMemo(
-    () =>
-      workspacePortScanTargets(
-        { repos, settings, removedRuntimeEnvironmentIds: removedIds, sharedHosts, relayedHosts },
-        workspaceHosts,
-        activeHost
-      ),
-    [repos, settings, removedIds, workspaceHosts, activeHost, sharedHosts, relayedHosts]
-  )
+  const scanTargets = useMemo(() => {
+    const registry = { ...catalog, sharedHosts, relayedHosts }
+    return workspacePortScanTargets(registry, workspaceHosts, activeHost, mygoLocalId)
+  }, [catalog, workspaceHosts, activeHost, sharedHosts, relayedHosts, mygoLocalId])
   const scanTargetsSignature = useMemo(
     () => scanTargets.map(workspacePortScanKeyForTarget).sort().join('\n'),
     [scanTargets]

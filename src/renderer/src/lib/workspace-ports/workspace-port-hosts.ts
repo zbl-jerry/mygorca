@@ -12,6 +12,8 @@ import { routeForOwner } from '@/lib/workspace/ownership/worktree-owner-route'
 import type { WorktreeRuntimeOwnerState } from '@/lib/workspace/ownership/worktree-runtime-owner-state'
 import { buildExecutionHostRegistry } from '../../../../shared/execution-host/execution-host-registry'
 import { runtimeRpcTargetForAuthorityKey } from '@/runtime/rpc/targets/runtime-client-target'
+import { selfHosted } from '@/lib/self-hosted'
+import { hasMygo } from '@/web/preload-api/mygo'
 import { isRemovedRuntimeHostId } from '@/store/host-catalog/removed-runtime-host-rows'
 import type { AppState } from '@/store/types'
 import { getCachedHasAnyWorktrees } from '@/store/slices/worktrees/listing/worktree-catalog-index'
@@ -22,6 +24,7 @@ import {
 } from '@/store/workspaces/catalog/workspace-record-fields'
 import { getIndexedRepoExecutionHostLookup } from '@/lib/workspace/ownership/repo-owner-index'
 import {
+  LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
@@ -86,7 +89,8 @@ export function workspacePortScanTargets(
     relayedHosts: ReadonlyMap<string, unknown>
   },
   workspaceHosts: ReadonlySet<ExecutionHostId | null>,
-  activeHost: ExecutionHostId | null
+  activeHost: ExecutionHostId | null,
+  mygoLocalId: string | null
 ) {
   const hosts = new Set(buildExecutionHostRegistry(registry).map((host) => host.id))
   if (activeHost) {
@@ -96,6 +100,13 @@ export function workspacePortScanTargets(
   for (const host of workspaceHosts) {
     if (host) {
       hosts.add(host)
+    }
+  }
+  // MyGo has no browser-local scanner, even before the embedded endpoint is hydrated.
+  if (selfHosted && hasMygo()) {
+    hosts.delete(LOCAL_EXECUTION_HOST_ID)
+    if (mygoLocalId) {
+      hosts.add(toRuntimeExecutionHostId(mygoLocalId))
     }
   }
   // Shared agents expose workspace rows but do not share workspacePorts.scan.

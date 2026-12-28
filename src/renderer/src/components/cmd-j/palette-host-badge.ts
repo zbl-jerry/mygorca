@@ -1,7 +1,5 @@
-import {
-  LOCAL_EXECUTION_HOST_ID,
-  type ExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
+import { isLocalMachineHost } from '@/runtime/hosts/machine-host-registry'
+import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
 import type { SidebarHostOption } from '../sidebar/worktree-list/controls/sidebar-host-options'
 import { translateHostDisplayLabel } from '../../runtime/hosts/display/execution-host-label'
 
@@ -12,9 +10,7 @@ export type PaletteHostBadge = {
 
 // Show unfiltered host labels only with a reachable remote; sidebar headers also list disconnected hosts for connection.
 function hasActiveRemoteHost(hostOptions: readonly SidebarHostOption[]): boolean {
-  return hostOptions.some(
-    (host) => host.id !== LOCAL_EXECUTION_HOST_ID && host.health === 'available'
-  )
+  return hostOptions.some((host) => !isLocalMachineHost(host) && host.health === 'available')
 }
 
 export function getPaletteHostBadge(

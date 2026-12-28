@@ -16,6 +16,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import {
   getHostedTerminalQuickCommandKey,
   shouldShowTerminalQuickCommandHostOwnership,
+  type TerminalQuickCommandHostInfo,
   type TerminalQuickCommandMenuHost
 } from '@/lib/terminal/quick-commands/use-terminal-quick-command-hosts'
 
@@ -32,7 +33,7 @@ type TerminalQuickCommandsSubmenuProps = {
 }
 
 type TerminalQuickCommandAddMenuItemsProps = {
-  hosts: readonly Pick<TerminalQuickCommandMenuHost, 'hostId' | 'label'>[]
+  hosts: readonly TerminalQuickCommandHostInfo[]
   hostLoadFailed: boolean
   hostOwnershipPending: boolean
   singleHostLabel?: string
@@ -51,24 +52,23 @@ export function TerminalQuickCommandAddMenuItems({
   onClose
 }: TerminalQuickCommandAddMenuItemsProps): React.JSX.Element {
   const t = useTranslate()
-  if (hostOwnershipPending) {
-    return (
-      <DropdownMenuItem disabled>
-        {hostLoadFailed
-          ? t(
-              'auto.components.terminal.pane.TerminalQuickCommandsSubmenu.3ccc7981bb',
-              'Host unavailable'
-            )
-          : t(
-              'auto.components.terminal.pane.TerminalQuickCommandsSubmenu.54f29b7c0d',
-              'Loading host…'
-            )}
-      </DropdownMenuItem>
-    )
-  }
+  const addHosts = hosts.filter((host) => host.canAdd)
   return (
     <>
-      {hosts.map((host) => (
+      {hostOwnershipPending ? (
+        <DropdownMenuItem disabled>
+          {hostLoadFailed
+            ? t(
+                'auto.components.terminal.pane.TerminalQuickCommandsSubmenu.3ccc7981bb',
+                'Host unavailable'
+              )
+            : t(
+                'auto.components.terminal.pane.TerminalQuickCommandsSubmenu.54f29b7c0d',
+                'Loading host…'
+              )}
+        </DropdownMenuItem>
+      ) : null}
+      {addHosts.map((host) => (
         <DropdownMenuItem
           key={host.hostId}
           onSelect={() => {
@@ -78,7 +78,7 @@ export function TerminalQuickCommandAddMenuItems({
           }}
         >
           <Plus />
-          {hosts.length === 1
+          {addHosts.length === 1
             ? (singleHostLabel ??
               t(
                 'auto.components.terminal.pane.TerminalContextMenu.0a82b0608c',

@@ -8,11 +8,15 @@ export function TabBarQuickCommandAddActions({
 }: {
   hosts: readonly TerminalQuickCommandHost[]
   onAdd: (hostId: TerminalQuickCommandHost['hostId']) => void
-}): React.JSX.Element {
+}): React.JSX.Element | null {
   const t = useTranslate()
+  const addHosts = hosts.filter((host) => host.canAdd)
+  if (!addHosts.length) {
+    return null
+  }
   return (
     <div className="border-t border-border/50 p-1">
-      {hosts.map((host) => (
+      {addHosts.map((host) => (
         <button
           key={host.hostId}
           type="button"
@@ -27,7 +31,7 @@ export function TabBarQuickCommandAddActions({
           className="flex w-full cursor-pointer items-center gap-2 rounded-[5px] px-2 py-1.5 text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <Plus className="size-3.5" />
-          {hosts.length === 1
+          {addHosts.length === 1
             ? t('auto.components.tab.group.TabGroupPanel.addCommand', 'Add command…')
             : t(
                 'auto.components.tab.group.TabGroupPanel.addCommandOnHost',

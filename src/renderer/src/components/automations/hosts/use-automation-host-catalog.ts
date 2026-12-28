@@ -136,6 +136,7 @@ export function useAutomationHostCatalog(
     [controller]
   )
   const sourceState = useAutomationHostCatalogSourceState({
+    desktopLabel,
     desktopSshGenerations,
     runtimeEnvironments
   })

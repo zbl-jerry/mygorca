@@ -10,6 +10,8 @@ import {
 import { useTranslate } from '@/i18n/use-translate'
 import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
 import { selfHosted } from '@/lib/self-hosted'
+import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
@@ -48,7 +50,9 @@ function AutomationTools({ mac }: { mac: boolean }) {
   const hosts = useAppStoreKey('runtimeEnvironments')
   const active = useAppStoreKey('settings', (settings) => settings?.activeRuntimeEnvironmentId)
   const [choice, choose] = useState<string>()
-  const host = choice ?? active ?? 'active'
+  const localId = getMygoLocalEnvironmentId(hosts)
+  const selected = choice ?? active ?? 'active'
+  const host = selected === 'active' ? (localId ?? selected) : selected
   const [revision, refresh] = useState(0)
   const [ego, setEgo] = useState<Ego | null>()
   const [cua, setCua] = useState<Cua | null>()
@@ -167,26 +171,30 @@ function AutomationTools({ mac }: { mac: boolean }) {
           control={copy(egoInstall, t('web.mygo.copySkill', 'Copy skill command'))}
         />
       )}
-      <SettingsRow
-        label={hostLabel}
-        control={
-          <Select value={host} onValueChange={choose}>
-            <SelectTrigger className="max-w-full" aria-label={hostLabel}>
-              <SelectValue placeholder={unavailable} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="active">
-                {t('web.mygo.servingHost', 'Connected server')}
-              </SelectItem>
-              {hosts.map((h) => (
-                <SelectItem key={h.id} value={h.id}>
-                  {h.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        }
-      />
+      {(!localId || hosts.length > 1 || host !== localId) && (
+        <SettingsRow
+          label={hostLabel}
+          control={
+            <Select value={host} onValueChange={choose}>
+              <SelectTrigger className="max-w-full" aria-label={hostLabel}>
+                <SelectValue placeholder={unavailable} />
+              </SelectTrigger>
+              <SelectContent>
+                {!localId && (
+                  <SelectItem value="active">
+                    {t('web.mygo.servingHost', 'Connected server')}
+                  </SelectItem>
+                )}
+                {hosts.map((h) => (
+                  <SelectItem key={h.id} value={h.id}>
+                    {h.id === localId ? translateLocalExecutionHostLabel(undefined, t) : h.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          }
+        />
+      )}
       <SettingsRow
         label="Cua Driver"
         description={

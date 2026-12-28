@@ -1,5 +1,6 @@
 import { Check, ChevronsUpDown } from 'lucide-react'
 import type { Dispatch, SetStateAction } from 'react'
+import { getRepoHostIdentity } from '../../../../../shared/repository/repo-host-identity'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import { Button } from '../../ui/button'
 import { Command, CommandItem, CommandList } from '../../ui/command'
@@ -28,7 +29,7 @@ function ScopeTriggerLabel({
     return <span>{t('auto.components.settings.QuickCommandsPane.c6b155911b', 'All commands')}</span>
   }
   const includesGlobal = effectiveSelection.has(GLOBAL_SCOPE_KEY)
-  const selectedRepos = repos.filter((repo) => effectiveSelection.has(repo.id))
+  const selectedRepos = repos.filter((repo) => effectiveSelection.has(getRepoHostIdentity(repo)))
   const parts: string[] = []
   if (includesGlobal) {
     parts.push('Global')
@@ -126,12 +127,13 @@ export function QuickCommandsScopeFilter({
                 <span>{t('auto.components.settings.QuickCommandsPane.8c877dec41', 'Global')}</span>
               </CommandItem>
               {repos.map((repo) => {
-                const isSelected = effectiveSelection.has(repo.id)
+                const key = getRepoHostIdentity(repo)
+                const isSelected = effectiveSelection.has(key)
                 return (
                   <CommandItem
-                    key={repo.id}
-                    value={repo.id}
-                    onSelect={() => toggleScope(repo.id)}
+                    key={key}
+                    value={key}
+                    onSelect={() => toggleScope(key)}
                     className="items-center gap-2 px-3 py-1.5 text-xs"
                   >
                     <Check

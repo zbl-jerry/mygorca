@@ -1,5 +1,6 @@
 // The computers New bot can make a bot on, why the others can't yet, and whose Orca account each runs under.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translateHostDisplayLabel } from '@/runtime/hosts/display/execution-host-label'
@@ -12,6 +13,7 @@ import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtim
 import { BOTS_CREATE_RUNTIME_CAPABILITY } from '../../../../../shared/bot-runtime-capabilities'
 import {
   LOCAL_EXECUTION_HOST_ID,
+  UNRESOLVED_OWNER_HOST_ID,
   toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
@@ -64,12 +66,14 @@ export function botCreateHosts(input: BotCreateHostsInput): BotCreateHost[] {
     runtimeEnvironments: input.runtimeEnvironments,
     hostLabelOverrides: getHostDisplayLabelOverrides(input.settings)
   })
+  const mygoLocalId = getMygoLocalEnvironmentId(input.runtimeEnvironments)
+  const localLabel = translateHostDisplayLabel(registry[0], input.t)
   const labels = new Map(registry.map((host) => [host.id, host.label]))
   const runtimes = (input.runtimeEnvironments ?? []).map((environment): BotCreateHost => {
     const hostId = toRuntimeExecutionHostId(environment.id)
     const base = {
       hostId,
-      label: labels.get(hostId) ?? environment.name,
+      label: environment.id === mygoLocalId ? localLabel : (labels.get(hostId) ?? environment.name),
       environmentId: environment.id,
       ...(environment.orcadDeployment?.kind === 'wsl'
         ? { wslDistro: environment.orcadDeployment.distro }
@@ -104,10 +108,14 @@ export function botCreateHosts(input: BotCreateHostsInput): BotCreateHost[] {
       label: host.label,
       blocked: 'needs-server'
     }))
+  const embedded = runtimes.find((host) => host.environmentId === mygoLocalId)
+  if (embedded) {
+    return [embedded, ...runtimes.filter((host) => host !== embedded), ...sshOnly]
+  }
   return [
     {
       hostId: LOCAL_EXECUTION_HOST_ID,
-      label: translateHostDisplayLabel(registry[0], input.t),
+      label: localLabel,
       platform: getRendererAppPlatform()
     },
     ...runtimes,
@@ -142,6 +150,7 @@ export function botCreateHostBlockedHint(
 }
 
 export type BotCreateHostChoice = {
+  mygoLocalHostId?: ExecutionHostId
   hosts: readonly BotCreateHost[]
   host: BotCreateHost
   setHostId: (hostId: ExecutionHostId) => void
@@ -193,7 +202,10 @@ export function useBotCreateHost(
   const ownEmail = useAppStoreKey('orcaProfileAuthStatus', (orcaProfileAuthStatus) =>
     orcaProfileAuthStatus?.state === 'connected' ? orcaProfileAuthStatus.cloud?.email : undefined
   )
-  const onlyKey = only?.join('\n')
+  const mygoLocalId = getMygoLocalEnvironmentId(runtimeEnvironments)
+  const localId = mygoLocalId ? toRuntimeExecutionHostId(mygoLocalId) : LOCAL_EXECUTION_HOST_ID
+  const onlyKey = only?.map((id) => (id === LOCAL_EXECUTION_HOST_ID ? localId : id)).join('\n')
+  const allowed = useMemo(() => onlyKey?.split('\n'), [onlyKey])
   const t = useTranslate()
   const wakes = useBotWslWakes()
   const { waking, wake } = wakes
@@ -207,7 +219,6 @@ export function useBotCreateHost(
       settings: { hostSettingOverrides: settings },
       t
     })
-    const allowed = onlyKey?.split('\n')
     return allowed
       ? all.filter((host) => host.blocked !== 'needs-server' && allowed.includes(host.hostId))
       : all
@@ -218,14 +229,18 @@ export function useBotCreateHost(
     wslHostStatuses,
     waking,
     settings,
-    onlyKey,
+    allowed,
     t
   ])
   // Null follows the starting host: `initialHostId`, else the default one.
   const [picked, setHostId] = useState<ExecutionHostId | null>(null)
-  const startHost = useBotCreateDefaultHost(hosts, open)
-  const defaultHostId = initialHostId ?? startHost.hostId
-  const hostId = picked ?? defaultHostId
+  const startHost = useBotCreateDefaultHost(hosts, open, localId, allowed)
+  const defaultHostId =
+    initialHostId === LOCAL_EXECUTION_HOST_ID
+      ? (startHost.mygoLocalHostId ?? localId)
+      : (initialHostId ?? startHost.hostId)
+  const requested = picked ?? defaultHostId
+  const hostId = allowed && !allowed.includes(requested) ? UNRESOLVED_OWNER_HOST_ID : requested
   // The pick a WSL setup started from, given back when that setup is cancelled.
   const pickedBeforeSetup = useRef<ExecutionHostId | null>(null)
   const pickAddedWslHost = useCallback(
@@ -236,9 +251,11 @@ export function useBotCreateHost(
   const wslSetup = useBotWslSetup(pickAddedWslHost, restorePick)
   const [listing, setListing] = useState(false)
   // An offer keeps the selected computer if its pairing disappears.
-  const host =
+  const host: BotCreateHost =
     hosts.find((entry) => entry.hostId === hostId && entry.blocked !== 'needs-server') ??
-    (offerHost ? { ...offerHost, hostId, blocked: 'offline' as const } : hosts[0])
+    (offerHost || startHost.mygoLocalHostId || !hosts.length || hostId === UNRESOLVED_OWNER_HOST_ID
+      ? { ...offerHost, label: offerHost?.label ?? hostId, hostId, blocked: 'offline' }
+      : hosts[0])
   const asked = hosts
     .filter((entry) => !entry.blocked && (listing || entry.hostId === host.hostId))
     .flatMap((entry) => (entry.environmentId ? [entry.environmentId] : []))
@@ -266,6 +283,7 @@ export function useBotCreateHost(
     return email && email.toLowerCase() !== ownEmail?.toLowerCase() ? email : null
   }
   return {
+    mygoLocalHostId: startHost.mygoLocalHostId,
     hosts,
     host,
     setHostId: (next) => {
@@ -275,7 +293,7 @@ export function useBotCreateHost(
       if (environmentId) {
         wakes.forget(environmentId)
       }
-      setHostId(next)
+      setHostId(next === LOCAL_EXECUTION_HOST_ID ? (startHost.mygoLocalHostId ?? next) : next)
     },
     otherAccount: host.blocked ? null : otherAccountOf(host.hostId),
     defaultUnavailable: picked || initialHostId ? null : startHost.unavailable,

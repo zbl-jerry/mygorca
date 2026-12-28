@@ -23,10 +23,12 @@ import {
 } from './host-section-header-path'
 import { getProjectGroupExecutionHostIdForRows, getVisibleSidebarHostIds } from './host-filtering'
 import { summarizeHostRows } from './host-section-workspace-count'
+import { foldLocalSection } from './host-section-order'
 import { localizeProjectHeader, localizeRowsToHost } from './project-header-localization'
 
 export type HostSectionOption = {
   id: ExecutionHostId
+  mergedIntoHostId?: ExecutionHostId
   kind: ExecutionHostKind
   label: string
   isDefaultLocalLabel?: boolean
@@ -249,6 +251,10 @@ export function addHostSectionRows(args: {
 
   flushUnusedPendingRows(pendingRows)
 
+  const servingId = hostOptionsById.get(LOCAL_EXECUTION_HOST_ID)?.mergedIntoHostId
+  if (foldLocalSection(rowsByHostId, contentHostIds, servingId)) {
+    return [...args.rows]
+  }
   const hostOrder: ExecutionHostId[] = []
   for (const host of args.hostOptions) {
     if (rowsByHostId.has(host.id)) {

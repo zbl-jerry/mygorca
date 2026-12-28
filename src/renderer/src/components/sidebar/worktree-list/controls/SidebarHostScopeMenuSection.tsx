@@ -1,3 +1,4 @@
+import { isLocalMachineHost } from '@/runtime/hosts/machine-host-registry'
 import React, { useMemo } from 'react'
 import {
   DropdownMenuCheckboxItem,
@@ -39,7 +40,7 @@ type SidebarHostScopeMenuSectionProps = {
 
 function getHostMetadata(host: SidebarHostOption, t: Translate = translate): string {
   const healthLabel = getSidebarHostHealthLabel(host.health, host.blockedReason, t, host.vmState)
-  if (host.kind === 'local') {
+  if (isLocalMachineHost(host)) {
     return translateExecutionHostDetail(host.detail)
   }
   if (host.kind === 'ssh') {

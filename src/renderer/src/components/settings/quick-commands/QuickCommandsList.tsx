@@ -1,4 +1,5 @@
 import { Check, Copy, Pencil, TerminalSquare, Trash2 } from 'lucide-react'
+import type { RuntimeTerminalQuickCommands } from '@/store/terminals/quick-commands/terminal-quick-command-hosts'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type {
   TerminalQuickCommand,
@@ -206,15 +207,70 @@ function QuickCommandsEmptyState({
   )
 }
 
+export function QuickCommandsServerState({
+  active,
+  state,
+  onRetry,
+  children
+}: {
+  active: boolean
+  state: RuntimeTerminalQuickCommands | undefined
+  onRetry: () => void
+  children: React.ReactNode
+}): React.JSX.Element {
+  const t = useTranslate()
+  if (active && state?.supported === false) {
+    return (
+      <div className="px-3 py-6 text-sm text-muted-foreground">
+        {t(
+          'auto.components.settings.QuickCommandsPane.d59bd333c3',
+          'Update this Orca server to manage its quick commands.'
+        )}
+      </div>
+    )
+  }
+  if (active && state?.error) {
+    return (
+      <>
+        <div className="flex items-center justify-between gap-3 rounded-md border border-border/60 px-3 py-3">
+          <span className="text-sm text-muted-foreground">
+            {state.ready
+              ? t(
+                  'auto.components.settings.QuickCommandsPane.923ba89646',
+                  'Could not refresh commands from this host. Showing the last loaded commands.'
+                )
+              : t(
+                  'auto.components.settings.QuickCommandsPane.f2bf411640',
+                  'Could not load commands from this host.'
+                )}
+          </span>
+          <Button type="button" variant="outline" size="xs" onClick={onRetry}>
+            {t('auto.components.settings.QuickCommandsPane.7ecfee5b8e', 'Retry')}
+          </Button>
+        </div>
+        {state.ready ? children : null}
+      </>
+    )
+  }
+  if (active && (!state || (state.loading && !state.ready))) {
+    return (
+      <div className="px-3 py-6 text-sm text-muted-foreground">
+        {t('auto.components.settings.QuickCommandsPane.601d6af51f', 'Loading commands…')}
+      </div>
+    )
+  }
+  return <>{children}</>
+}
+
 export function QuickCommandsList({
-  commands,
+  hasCommands,
   visibleCommands,
   hasQuery,
   repoById,
   onEdit,
   onRemove
 }: {
-  commands: TerminalQuickCommand[]
+  hasCommands: boolean
   visibleCommands: TerminalQuickCommand[]
   hasQuery: boolean
   repoById: Map<string, QuickCommandRepo>
@@ -222,7 +278,7 @@ export function QuickCommandsList({
   onRemove: (command: TerminalQuickCommand) => void
 }): React.JSX.Element {
   if (visibleCommands.length === 0) {
-    return <QuickCommandsEmptyState hasCommands={commands.length > 0} hasQuery={hasQuery} />
+    return <QuickCommandsEmptyState hasCommands={hasCommands} hasQuery={hasQuery} />
   }
   return (
     <div

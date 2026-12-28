@@ -1,4 +1,5 @@
-import type { ExecutionHostId } from '../../execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID, type ExecutionHostId } from '../../execution-host/execution-host'
+import type { Row } from '../row-types'
 import type { HostSectionOption } from './host-section-rows'
 
 export function orderHostSectionOptions(
@@ -48,4 +49,25 @@ export function mergeDraggedHostSectionOrder(
     seen.add(hostId)
   }
   return nextOrder
+}
+
+// Fold only the desktop's serving route, after localizing project actions to their original owner.
+export function foldLocalSection(
+  rows: Map<ExecutionHostId, Row[]>,
+  content: Set<ExecutionHostId>,
+  servingId: ExecutionHostId | undefined
+): boolean {
+  const local = rows.get(LOCAL_EXECUTION_HOST_ID)
+  if (!servingId || !local) {
+    return false
+  }
+  if (content.size === 2 && content.has(LOCAL_EXECUTION_HOST_ID) && content.has(servingId)) {
+    return true
+  }
+  const owned = local.map((row): Row =>
+    row.type === 'header' && !row.hostId ? { ...row, hostId: LOCAL_EXECUTION_HOST_ID } : row
+  )
+  rows.set(servingId, owned.concat(rows.get(servingId) ?? []))
+  rows.delete(LOCAL_EXECUTION_HOST_ID)
+  return false
 }

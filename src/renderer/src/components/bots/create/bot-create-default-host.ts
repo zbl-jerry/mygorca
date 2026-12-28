@@ -9,6 +9,7 @@ import { isWindowsDesktopClient } from '@/lib/files/os-open/windows-path-access'
 import { defaultCreationHost } from '@/runtime/hosts/selection/default-creation-host'
 import {
   LOCAL_EXECUTION_HOST_ID,
+  UNRESOLVED_OWNER_HOST_ID,
   toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../../shared/execution-host/execution-host'
@@ -18,6 +19,7 @@ import type { BotCreateHost } from './bot-create-hosts'
 
 export type BotCreateDefaultHost = {
   hostId: ExecutionHostId
+  mygoLocalHostId?: ExecutionHostId
   /** The owner's default host when it can't take a bot now, so New bot opened on this computer. */
   unavailable: BotCreateHost | null
 }
@@ -56,7 +58,9 @@ export function botCreateDefaultHost(input: {
  *  up later doesn't move a dialog the owner may be using. */
 export function useBotCreateDefaultHost(
   hosts: readonly BotCreateHost[],
-  open: boolean
+  open: boolean,
+  localId: ExecutionHostId,
+  only?: readonly string[]
 ): BotCreateDefaultHost {
   const settings = useAppStoreKey('settings')
   const target = defaultCreationHost(settings)
@@ -74,14 +78,36 @@ export function useBotCreateDefaultHost(
     ),
     pairedWeb: isPairedWebClientWindow()
   })
-  const [seed, setSeed] = useState<ExecutionHostId | null>(null)
-  if (open && seed === null) {
-    setSeed(live.hostId)
-  } else if (!open && seed !== null) {
+  const mygo = localId !== LOCAL_EXECUTION_HOST_ID
+  const preferred = mygo
+    ? focusedHostId === LOCAL_EXECUTION_HOST_ID
+      ? localId
+      : focusedHostId
+    : live.hostId
+  const scoped =
+    only && !only.includes(preferred) ? (hosts[0]?.hostId ?? UNRESOLVED_OWNER_HOST_ID) : preferred
+  const [seed, setSeed] = useState<BotCreateDefaultHost | null>(null)
+  const start = mygo
+    ? { hostId: scoped, unavailable: null, mygoLocalHostId: localId }
+    : { ...live, hostId: scoped }
+  if (open && !seed) {
+    setSeed(start)
+  } else if (open && mygo && seed && !seed.mygoLocalHostId) {
+    // Pairing hydration may resolve the original local pick, never re-read a different default.
+    const resolved = seed.hostId === LOCAL_EXECUTION_HOST_ID ? localId : seed.hostId
+    setSeed({ hostId: resolved, mygoLocalHostId: localId, unavailable: null })
+  } else if (!open && seed) {
     setSeed(null)
   }
+  // Keep the paired ID even if the catalog loses that pairing while the dialog is open.
+  if (open && seed?.mygoLocalHostId) {
+    return seed
+  }
+  if (mygo) {
+    return start
+  }
   // A seeded host that drops (goes idle, offline) hands back to this computer, never waits on a wake.
-  const seeded = open && seed !== null && live.unavailable?.hostId !== seed ? seed : null
+  const seeded = open && seed && live.unavailable?.hostId !== seed.hostId ? seed.hostId : null
   const hostId = seeded ?? live.hostId
   return { hostId, unavailable: hostId === LOCAL_EXECUTION_HOST_ID ? live.unavailable : null }
 }

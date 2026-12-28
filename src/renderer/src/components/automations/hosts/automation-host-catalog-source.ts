@@ -1,5 +1,10 @@
 /** Build catalog input only from mirrored store state. Fold query results into the separate health projection so cache commits cannot trigger generation changes/cancellation. */
 
+import { getPairedWebClientEnvironmentId } from '@/app-shell/platform/paired-web-client-host'
+import { selfHosted } from '@/lib/self-hosted'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { hasMygo } from '@/web/preload-api/mygo'
+import type { PublicKnownRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
 import { AUTOMATION_LIST_HOST_SCOPE_RUNTIME_CAPABILITY } from '../../../../../shared/automations/automation-runtime-capabilities'
 import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
@@ -12,6 +17,16 @@ import type {
   AutomationHostCatalogInput,
   AutomationHostQuerySupport
 } from './automation-host-catalog-types'
+
+export function automationDesktopAlias(
+  runtimeEnvironments: readonly PublicKnownRuntimeEnvironment[]
+) {
+  const mygoLocalId = getMygoLocalEnvironmentId(runtimeEnvironments)
+  // A lone Relay is not the embedded server while MyGo's local pairing is missing.
+  const desktopAliasEnvironmentId =
+    selfHosted && hasMygo() ? mygoLocalId : getPairedWebClientEnvironmentId({ runtimeEnvironments })
+  return { desktopAliasEnvironmentId, mygoLocalId }
+}
 
 /** The mirrored SSH state one authority exposes; desktop and runtime shapes converge here. */
 export type AutomationCatalogSshSource = {

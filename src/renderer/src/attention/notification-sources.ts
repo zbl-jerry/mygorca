@@ -1,5 +1,5 @@
 import { notificationSourceForOwner } from '../../../shared/notifications/notification-source'
-import { buildExecutionHostRegistry } from '../../../shared/execution-host/execution-host-registry'
+import { buildMachineHostRegistry } from '@/runtime/hosts/machine-host-registry'
 import type { ExecutionHostRegistryEntry } from '../../../shared/execution-host/execution-host-registry-entry'
 import { getHostDisplayLabelOverrides } from '../../../shared/execution-host/host-setting-overrides'
 import type { AppState } from '@/store/types'
@@ -15,7 +15,7 @@ export function buildNotificationSourceOptions(
 ): ExecutionHostRegistryEntry[] {
   const runtimeEnvironments = state.runtimeEnvironments
   const configuredEnvironments = new Set(runtimeEnvironments.map((environment) => environment.id))
-  return buildExecutionHostRegistry({
+  return buildMachineHostRegistry({
     repos: [],
     settings: null,
     hostSource: 'configured-only',

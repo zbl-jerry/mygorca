@@ -1,3 +1,4 @@
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { useAppStore } from '@/store'
 import {
   linearSearchIssuesForTarget,
@@ -9,6 +10,7 @@ import { resolveJiraSourceHostId } from '../../../../shared/jira/jira-source-hos
 import {
   getRepoExecutionHostId,
   parseExecutionHostId,
+  toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -175,6 +177,7 @@ export function createCmdJTaskSearchRequests(args: {
     : filter.repoIds.length
       ? [...new Set(eligibleRepos.map(getRepoExecutionHostId))]
       : [args.accountBackedTaskSourceHostId]
+  const localId = getMygoLocalEnvironmentId(state.runtimeEnvironments)
   const accountRequestIds = new Set<string>()
   for (const requestedHostId of hostIds) {
     const parsed = parseExecutionHostId(requestedHostId)
@@ -191,10 +194,11 @@ export function createCmdJTaskSearchRequests(args: {
         continue
       }
       // Jira credentials stay on the desktop for SSH repositories; runtime hosts own theirs.
-      const hostId =
+      const owner =
         provider === 'jira'
           ? resolveJiraSourceHostId({ workspaceHostId: requestedHostId })
           : parsed.id
+      const hostId = owner === 'local' && localId ? toRuntimeExecutionHostId(localId) : owner
       const requestId = `${provider}:${hostId}`
       const target = ipcOrRuntimeTargetForHostId(hostId)
       if (!target || accountRequestIds.has(requestId)) {

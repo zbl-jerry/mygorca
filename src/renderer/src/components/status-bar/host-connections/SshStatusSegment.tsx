@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStore } from '../../../store/index'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
@@ -73,10 +74,10 @@ export const SshStatusSegment = React.memo(function SshStatusSegment(): React.JS
     [repos]
   )
   const hostLabelOverrides = useMemo(() => getHostDisplayLabelOverrides(settings), [settings])
-  const userManagedEnvironments = useMemo(
-    () => runtimeEnvironments.filter(isListedRemoteServer),
-    [runtimeEnvironments]
-  )
+  const userManagedEnvironments = useMemo(() => {
+    const localId = getMygoLocalEnvironmentId(runtimeEnvironments)
+    return runtimeEnvironments.filter((env) => env.id !== localId && isListedRemoteServer(env))
+  }, [runtimeEnvironments])
   // Why the registry: a managed server and its SSH host are one machine, shown on its active route.
   const visibleHosts = useMemo(
     () =>
@@ -194,6 +195,9 @@ export const SshStatusSegment = React.memo(function SshStatusSegment(): React.JS
   )
   const disconnectRuntimeHost = useCallback(
     async (environmentId: string): Promise<void> => {
+      if (environmentId === getMygoLocalEnvironmentId(useAppStore.getState().runtimeEnvironments)) {
+        return
+      }
       try {
         await window.api.runtimeEnvironments.disconnect({ selector: environmentId })
         await readRuntimeHostStatusSnapshots()

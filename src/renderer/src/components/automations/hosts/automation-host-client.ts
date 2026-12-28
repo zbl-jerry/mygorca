@@ -1,5 +1,6 @@
+import type { PublicKnownRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { getPairedWebClientEnvironmentId } from '@/app-shell/platform/paired-web-client-host'
+import { automationDesktopAlias } from './automation-host-catalog-source'
 import { botTarget, type BotOnHost } from '@/lib/bot-hosts'
 import type { BotReadAuthority } from '@/components/bots/hosts/bot-read-authority'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
@@ -62,10 +63,15 @@ export function getAutomationTargetFromHostId(
 /** Map paired web local/SSH hosts to the server runtime authority that the catalog lists. */
 export function getAutomationListedTargetFromHostId(
   hostId: string | null | undefined,
-  state: { runtimeEnvironments?: readonly { id: string }[] }
+  state: { runtimeEnvironments?: readonly PublicKnownRuntimeEnvironment[] }
 ): AutomationHostTarget {
   const target = getAutomationTargetFromHostId(hostId)
-  const environmentId = target.kind === 'local' ? getPairedWebClientEnvironmentId(state) : null
+  if (target.kind !== 'local') {
+    return target
+  }
+  const { desktopAliasEnvironmentId: environmentId } = automationDesktopAlias(
+    state.runtimeEnvironments ?? []
+  )
   return environmentId ? { kind: 'environment', environmentId } : target
 }
 

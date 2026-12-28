@@ -1,6 +1,7 @@
 import { useMemo, useSyncExternalStore } from 'react'
 import {
   LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId,
   canonicalExecutionHostId,
   getExecutionHostLabel,
   isOwnedSshTargetId,
@@ -23,7 +24,8 @@ import {
 } from '../../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { hasMygo, isMygoLocalRuntimeEnvironment } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/preload-api/mygo'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { HostRowIcon } from '@/components/host-picker/host-row-icon'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { recomputeOn } from '@/lib/recompute-on'
@@ -87,10 +89,7 @@ function useDefaultWorktreeHostOptions(
 ): DefaultWorktreeHostOption[] {
   const sshTargetLabels = useAppStoreKey('sshTargetLabels')
   const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
-  const visibleRuntimeEnvironments = useMemo(
-    () => runtimeEnvironments.filter((environment) => !isMygoLocalRuntimeEnvironment(environment)),
-    [runtimeEnvironments]
-  )
+  const localId = getMygoLocalEnvironmentId(runtimeEnvironments)
   const relayManagedSshTargetKey = useAppStore(selectRelayManagedSshTargetKey)
   const relayedWslHosts = useSyncExternalStore(
     subscribeRelayedWslHosts,
@@ -119,7 +118,9 @@ function useDefaultWorktreeHostOptions(
           hostSource: 'configured-only',
           sshTargetLabels,
           sshConnectionStates: relayStates,
-          runtimeEnvironments: visibleRuntimeEnvironments,
+          runtimeEnvironments: runtimeEnvironments.filter(
+            (environment) => environment.id !== localId
+          ),
           runtimeStatusByEnvironmentId: EMPTY_RUNTIME_STATUS,
           hostLabelOverrides: getHostDisplayLabelOverrides({ hostSettingOverrides })
         })
@@ -136,7 +137,10 @@ function useDefaultWorktreeHostOptions(
             id: host.id,
             label: translateHostDisplayLabel(host, t),
             kind: host.kind,
-            ...(host.aliasHostIds ? { aliasHostIds: host.aliasHostIds } : {})
+            aliasHostIds:
+              host.id === LOCAL_EXECUTION_HOST_ID && localId
+                ? [toRuntimeExecutionHostId(localId)]
+                : host.aliasHostIds
           }))
           .sort((a, b) => {
             if (a.id === LOCAL_EXECUTION_HOST_ID && b.id !== LOCAL_EXECUTION_HOST_ID) {
@@ -152,7 +156,8 @@ function useDefaultWorktreeHostOptions(
       hostSettingOverrides,
       relayManagedSshTargetKey,
       relayedWslHosts,
-      visibleRuntimeEnvironments,
+      localId,
+      runtimeEnvironments,
       sshTargetLabels,
       t
     ]

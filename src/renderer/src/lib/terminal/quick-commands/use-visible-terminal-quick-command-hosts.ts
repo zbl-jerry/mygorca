@@ -22,6 +22,7 @@ export function useVisibleTerminalQuickCommandHosts(
       hosts.map((host) => {
         const commands = host.commands.filter(isTerminalQuickCommandComplete)
         return {
+          canAdd: host.canAdd,
           hostId: host.hostId,
           label: host.label,
           globalCommands: commands.filter(

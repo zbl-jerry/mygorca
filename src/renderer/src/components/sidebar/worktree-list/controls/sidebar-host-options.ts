@@ -4,11 +4,10 @@ import type { Repo } from '../../../../../../shared/repository/repo-types'
 import type { WorkspaceHostScope } from '../../../../../../shared/ui-chrome/ui-chrome-types'
 import {
   ALL_EXECUTION_HOSTS_SCOPE,
-  LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId,
   type ExecutionHostId
 } from '../../../../../../shared/execution-host/execution-host'
-import { buildExecutionHostRegistry } from '../../../../../../shared/execution-host/execution-host-registry'
+import { buildMachineHostRegistry, isLocalMachineHost } from '@/runtime/hosts/machine-host-registry'
 import type {
   EphemeralVmHostLifecycle,
   ExecutionHostHealth,
@@ -124,7 +123,7 @@ export function buildSidebarHostOptions(
   const activeRuntimeHostId = args.settings?.activeRuntimeEnvironmentId?.trim()
     ? toRuntimeExecutionHostId(args.settings.activeRuntimeEnvironmentId.trim())
     : null
-  return buildExecutionHostRegistry({
+  return buildMachineHostRegistry({
     repos: args.repos,
     settings: args.settings,
     sshTargetLabels: args.sshTargetLabels,
@@ -205,7 +204,7 @@ export function sidebarHostDisplayLabel(host: SidebarHostOption, t: Translate = 
 }
 
 export function shouldShowHostScopeControls(hosts: readonly SidebarHostOption[]): boolean {
-  return pickerExecutionHosts(hosts).some((host) => host.id !== LOCAL_EXECUTION_HOST_ID)
+  return pickerExecutionHosts(hosts).some((host) => !isLocalMachineHost(host))
 }
 
 export function buildSidebarHostScopeOptions(

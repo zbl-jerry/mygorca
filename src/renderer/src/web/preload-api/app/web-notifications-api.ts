@@ -1,3 +1,9 @@
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { getActiveWebEnvironmentOrNull } from '../../runtime/client/web-active-environment-ref'
+import {
+  LOCAL_EXECUTION_HOST_ID,
+  toRuntimeExecutionHostId
+} from '../../../../../shared/execution-host/execution-host'
 import { hasMygo, invokeMygo } from '../mygo'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import { structuredPromptWasSettled } from '../../../../../shared/agent-session/view/agent-session-attention'
@@ -15,7 +21,7 @@ import { getDefaultNotificationSettings } from '../../../../../shared/notificati
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { getBrowserPlatform, readJson, SETTINGS_STORAGE_KEY } from '../web-storage'
 
-function soundSettings() {
+function notificationSettings() {
   return {
     ...getDefaultNotificationSettings(),
     ...readJson<Partial<GlobalSettings>>(SETTINGS_STORAGE_KEY, {}).notifications
@@ -71,12 +77,29 @@ export function createNotificationsApi(): NonNullable<Partial<PreloadApi>['notif
       if (frontiers.covers(banner)) {
         return { delivered: false, reason: 'already-read' }
       }
+      const settings = notificationSettings()
+      const source = args.notificationSourceId
+      const muted = settings.mutedNotificationSourceIds
+      if (source && Array.isArray(muted) && muted.length) {
+        const active = getActiveWebEnvironmentOrNull()
+        const localId = active && getMygoLocalEnvironmentId([active])
+        const runtime = localId && toRuntimeExecutionHostId(localId)
+        const alias =
+          source === LOCAL_EXECUTION_HOST_ID
+            ? runtime
+            : source === runtime
+              ? LOCAL_EXECUTION_HOST_ID
+              : null
+        if (muted.includes(source) || (alias && muted.includes(alias))) {
+          return { delivered: false, reason: 'host-muted' }
+        }
+      }
       const id = args.notificationId || createNonSecureContextUuid()
       if (!banners.has(id) && banners.size >= 256) {
         const oldest = banners.keys().next().value
         await retire('notify.dismiss', (_, key) => key === oldest)
       }
-      const silent = getEffectiveNotificationSoundId(soundSettings()) !== 'system'
+      const silent = getEffectiveNotificationSoundId(settings) !== 'system'
       banners.set(id, banner)
       try {
         await invokeMygo(
@@ -138,7 +161,7 @@ export function createNotificationsApi(): NonNullable<Partial<PreloadApi>['notif
       Promise.resolve({ supported: hasMygo(), platform: getBrowserPlatform(), requested: false }),
     probeDelivery: () => Promise.resolve({ state: 'unsupported' as const, authoritative: false }),
     playSound: (options) => {
-      const settings = soundSettings()
+      const settings = notificationSettings()
       return invokeMygo(
         'notify.sound',
         JSON.stringify({

@@ -1,5 +1,6 @@
 import { supportsComputerAwake } from '@/app-shell/platform/web-client-location'
 import { selfHosted } from '@/lib/self-hosted'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { withShortcutHint } from '@/lib/keyboard/with-shortcut-hint'
 import { PanelsTopLeft } from 'lucide-react'
@@ -52,8 +53,10 @@ const SshStatusSegment = lazyWithPreload(() =>
 function RemoteHostStatus(): React.JSX.Element | null {
   const hasHosts = useAppStoreFields(
     ['sshTargetLabels', 'runtimeEnvironments'],
-    ({ sshTargetLabels, runtimeEnvironments }) =>
-      sshTargetLabels.size > 0 || runtimeEnvironments.length > 0
+    ({ sshTargetLabels, runtimeEnvironments }) => {
+      const localId = getMygoLocalEnvironmentId(runtimeEnvironments)
+      return sshTargetLabels.size > 0 || runtimeEnvironments.some(({ id }) => id !== localId)
+    }
   )
   return hasHosts ? <SshStatusSegment.WithFallback fallback={null} /> : null
 }

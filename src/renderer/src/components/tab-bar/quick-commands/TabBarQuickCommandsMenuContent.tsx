@@ -276,17 +276,14 @@ export function TabBarQuickCommandsMenuContent({
           commandListRef={commandListRef}
           renderCommand={renderCommand}
         />
-        {hostOwnershipPending ? (
-          <TabBarQuickCommandHostLoadStatus failed={hostLoadFailed} />
-        ) : (
-          <TabBarQuickCommandAddActions
-            hosts={addHosts}
-            onAdd={(hostId) => {
-              onCloseMenu()
-              onAddCommand(hostId)
-            }}
-          />
-        )}
+        {hostOwnershipPending ? <TabBarQuickCommandHostLoadStatus failed={hostLoadFailed} /> : null}
+        <TabBarQuickCommandAddActions
+          hosts={addHosts}
+          onAdd={(hostId) => {
+            onCloseMenu()
+            onAddCommand(hostId)
+          }}
+        />
       </Command>
     </DropdownMenuContent>
   )

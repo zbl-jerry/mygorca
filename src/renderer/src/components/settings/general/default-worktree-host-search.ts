@@ -9,7 +9,8 @@ import {
 } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { hasMygo, isMygoLocalRuntimeEnvironment } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/preload-api/mygo'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import type { SettingsSearchEntry } from '../search/settings-search'
@@ -17,7 +18,7 @@ import { searchKeywords } from '../search/settings-search-keywords'
 import { GENERAL_SETTING_ANCHORS } from './general-setting-anchors'
 
 export function hasDefaultWorktreeHostChoice(input: {
-  runtimeEnvironments: readonly Pick<PublicKnownRuntimeEnvironment, 'source' | 'endpoints'>[]
+  runtimeEnvironments: readonly Pick<PublicKnownRuntimeEnvironment, 'id' | 'source' | 'endpoints'>[]
   sshTargetLabels: ReadonlyMap<string, string>
   defaultWorktreeHostId?: GlobalSettings['defaultWorktreeHostId']
 }): boolean {
@@ -34,9 +35,9 @@ export function hasDefaultWorktreeHostChoice(input: {
       return true
     }
   }
+  const localId = getMygoLocalEnvironmentId(input.runtimeEnvironments)
   return input.runtimeEnvironments.some(
-    (environment) =>
-      !isMygoLocalRuntimeEnvironment(environment) && !isEphemeralVmRuntimeEnvironment(environment)
+    (environment) => environment.id !== localId && !isEphemeralVmRuntimeEnvironment(environment)
   )
 }
 

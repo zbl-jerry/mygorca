@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getAiVaultResumeWorkspaceExecutionHostId } from '@/lib/agent-session/resume/history/ai-vault-resume-target'
+import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { useAppStore } from '@/store/index'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import {
@@ -28,12 +29,16 @@ import type { Translate } from '@/i18n/use-translate'
 export type AiVaultHostScopeOption = {
   id: ExecutionHostScope
   label: string
+  isLocalMachine?: boolean
 }
 
 export function aiVaultHostScopeLabel(
   option: AiVaultHostScopeOption,
   t: Translate = translate
 ): string {
+  if (option.isLocalMachine) {
+    return getTranslatedExecutionHostLabel(LOCAL_EXECUTION_HOST_ID, t)
+  }
   return option.id === LOCAL_EXECUTION_HOST_ID || option.id === ALL_EXECUTION_HOSTS_SCOPE
     ? getTranslatedExecutionHostLabel(option.id, t)
     : option.label
@@ -107,6 +112,8 @@ export function useAiVaultPanelHostScope(
   hostScopeOptions: AiVaultHostScopeOption[]
 } {
   const runtimeEnvironments = useAppStoreKey('runtimeEnvironments')
+  const localId = getMygoLocalEnvironmentId(runtimeEnvironments)
+  const localHostId = localId ? toRuntimeExecutionHostId(localId) : LOCAL_EXECUTION_HOST_ID
   const runtimeHostOptions = useMemo(
     () => buildRuntimeAiVaultHostScopeOptions(runtimeEnvironments),
     [runtimeEnvironments]
@@ -132,10 +139,18 @@ export function useAiVaultPanelHostScope(
   })
   const { activeExecutionHostScope } = hostScope
   const hostScopeOptions = useMemo(
-    () => buildAiVaultHostScopeOptions({ activeExecutionHostScope, runtimeHostOptions }),
-    [activeExecutionHostScope, runtimeHostOptions]
+    () =>
+      buildAiVaultHostScopeOptions({ activeExecutionHostScope, runtimeHostOptions, localHostId }),
+    [activeExecutionHostScope, runtimeHostOptions, localHostId]
   )
-  return { ...hostScope, hostScopeOptions }
+  return {
+    ...hostScope,
+    executionHostScope:
+      hostScope.executionHostScope === LOCAL_EXECUTION_HOST_ID
+        ? localHostId
+        : hostScope.executionHostScope,
+    hostScopeOptions
+  }
 }
 
 export function resolveAiVaultHostScopeDefaults(
@@ -173,6 +188,7 @@ export function buildRuntimeAiVaultHostScopeOptions(
 export function buildAiVaultHostScopeOptions(args: {
   activeExecutionHostScope: ExecutionHostId | null
   runtimeHostOptions: readonly AiVaultHostScopeOption[]
+  localHostId: ExecutionHostId
 }): AiVaultHostScopeOption[] {
   const options: AiVaultHostScopeOption[] = []
   const seen = new Set<ExecutionHostScope>()
@@ -187,7 +203,11 @@ export function buildAiVaultHostScopeOptions(args: {
     ? parseExecutionHostId(args.activeExecutionHostScope)
     : null
 
-  add({ id: LOCAL_EXECUTION_HOST_ID, label: getExecutionHostLabel(LOCAL_EXECUTION_HOST_ID) })
+  add({
+    id: args.localHostId,
+    label: getExecutionHostLabel(LOCAL_EXECUTION_HOST_ID),
+    isLocalMachine: true
+  })
   if (activeHost?.kind === 'ssh') {
     add({ id: activeHost.id, label: getExecutionHostLabel(activeHost.id) })
   }

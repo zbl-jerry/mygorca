@@ -43,8 +43,10 @@ export function useBotOfferHostChoice(
   }, [unresolved, resolved, setHostId])
   const routeOf = (hostId: ExecutionHostId) =>
     offer?.routes.find((route) => route.hostId === hostId)
-  const route = routeOf(raw.host.hostId)
-  const here = raw.host.hostId === (offer?.sourceHostId ?? offerHostId ?? LOCAL_EXECUTION_HOST_ID)
+  const source = offer?.sourceHostId ?? offerHostId ?? LOCAL_EXECUTION_HOST_ID
+  const sourceId = source === LOCAL_EXECUTION_HOST_ID ? (raw.mygoLocalHostId ?? source) : source
+  const here = raw.host.hostId === sourceId
+  const route = routeOf(here && !offer?.explicit ? source : raw.host.hostId)
   const worktrees = proposal?.worktrees
   const omitted = offer && !here ? worktrees : undefined
   const choice = {
@@ -62,7 +64,7 @@ export function useBotOfferHostChoice(
   }
   const legacyHere = here && !offer.explicit
   const selectable = (host: BotCreateHost): BotCreateHost => {
-    if (host.blocked || (host.hostId === offer.sourceHostId && !offer.explicit)) {
+    if (host.blocked || (host.hostId === sourceId && !offer.explicit)) {
       return host
     }
     const target = routeOf(host.hostId)
