@@ -1,3 +1,4 @@
+import { AwaitingLocalDeviceKey, createMygoDeviceCredential } from './mygo-device-credential'
 import { hasMygo } from '../../preload-api/mygo'
 import {
   DEVICE_KEY_EPHEMERAL_RUNTIME_CAPABILITY,
@@ -37,9 +38,11 @@ export type WebRuntimeCredentialSource = {
   /** The host forked `deviceId` for the plan's key; the token may now be forgotten. */
   migrated(plan: Extract<WebRuntimeAuthPlan, { kind: 'migrate' }>, deviceId: string): Promise<void>
   /** This host cannot take a key right now; stay on the token for this page load. */
-  migrationUnavailable(): void
+  migrationUnavailable(reason?: 'interrupted' | 'unsupported' | 'refused'): void
   /** A sealed device_revoked naming `deviceId`: delete the key only if it is ours. */
   deviceRevoked(deviceId: string): Promise<boolean>
+  /** Retire outstanding loads and signers when the desktop pairing is replaced or cleared. */
+  invalidate?(): void
   /** Send the token over v2 to hosts that take it (falling back for older hosts); keyed pages use keys instead. */
   tryV2Token?: boolean
 }
@@ -63,11 +66,13 @@ export type WebRuntimeCredentialEnvironment = {
   hostPublicKeyB64: string
   deviceToken: string
   pairingRevision: number
+  /** Existing MyGo installations used an unversioned IndexedDB key. */
+  legacyMygoKey?: boolean
   /** Persisted localStorage pairings retain legacy token fallback when keys are unavailable; session pairings stay memory-only. */
   storage: 'persisted' | 'session'
 }
 
-export function createWebRuntimeCredentialSource(args: {
+export type WebRuntimeCredentialOptions = {
   environment: WebRuntimeCredentialEnvironment
   support: KeyedWebDeviceKeySupport
   store: WebDeviceKeyStore
@@ -76,18 +81,23 @@ export function createWebRuntimeCredentialSource(args: {
   forgetStoredToken: (deviceId: string) => void
   /** The key is gone (revoked); drop the pairing so the user re-pairs. */
   forgetPairing: () => void
-}): WebRuntimeCredentialSource {
+}
+
+export function createWebRuntimeCredentialSource(
+  args: WebRuntimeCredentialOptions
+): WebRuntimeCredentialSource {
+  if (hasMygo()) {
+    return createMygoDeviceCredential(args, MIGRATED_DEVICE_TOKEN_PREFIX)
+  }
   const { environment, support, store, subtle } = args
   const recordId = webDeviceKeyId(environment.hostPublicKeyB64, environment.environmentId)
   let unavailable = false
   let tokenForgotten = environment.deviceToken.startsWith(MIGRATED_DEVICE_TOKEN_PREFIX)
   let sessionKey: { key: WebDeviceSigningKey; deviceId?: string } | null = null
-  const legacy = (): WebRuntimeAuthPlan => {
-    if (hasMygo()) {
-      throw new Error('Mygorca requires persistent device key authentication')
-    }
-    return { kind: 'legacy-token', deviceToken: environment.deviceToken }
-  }
+  const legacy = (): WebRuntimeAuthPlan => ({
+    kind: 'legacy-token',
+    deviceToken: environment.deviceToken
+  })
 
   const persistentPlan = (
     allowMigration: boolean
@@ -228,7 +238,7 @@ export function withWebRuntimeAuthPlan(
   }
   void planned
     .catch((error: unknown) => {
-      if (error instanceof WebRuntimeClientError) {
+      if (error instanceof WebRuntimeClientError || error instanceof AwaitingLocalDeviceKey) {
         throw error
       }
       console.warn('[web] Device key unavailable; using the pairing code.', error)
@@ -240,7 +250,9 @@ export function withWebRuntimeAuthPlan(
         onRefused(error)
         return
       }
-      console.warn('[web] Device key store unavailable; will retry.', error)
+      if (!(error instanceof AwaitingLocalDeviceKey)) {
+        console.warn('[web] Device key store unavailable; will retry.', error)
+      }
       onUnavailable()
     })
 }

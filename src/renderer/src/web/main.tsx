@@ -16,13 +16,18 @@ import {
 import {
   createStoredWebRuntimeEnvironment,
   readStoredWebRuntimeEnvironment,
-  saveStoredWebRuntimeEnvironment
+  saveStoredWebRuntimeEnvironment,
+  type StoredWebRuntimeEnvironment
 } from './pairing/web-runtime-environment'
 import { installWebPreloadApi } from './web-preload-api'
 import { applyWindowMaterialToDocument } from '../app-shell/appearance/window-material-runtime'
 import { initWebDeviceKeySupport } from './runtime/security/web-device-key-support'
 import { startWebPresenceReporter } from './runtime/client/web-presence-reporter'
-import { pairingRevisionOf, readKeylessPairingRevision } from './runtime/client/web-runtime-session'
+import { credentialFor, pairingRevisionOf } from './runtime/client/web-runtime-session'
+import {
+  isWebRuntimeUnauthorizedError,
+  WebRuntimeClientError
+} from './runtime/client/web-runtime-client-error'
 import { WebPairingSecurityNotice } from './pairing/WebPairingSecurityNotice'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { useTranslate } from '@/i18n/use-translate'
@@ -70,16 +75,8 @@ function WebRoot({ keylessPairingRevision }: WebRootProps): React.JSX.Element {
         if (offer?.scope !== 'runtime' || !isMygoLocalEndpoint(offer.endpoint)) {
           return { kind: 'invalid-local-pairing' } as const
         }
-      } else {
-        const endpoint = storedEnvironment?.endpoints[0]
-        if (
-          !endpoint ||
-          storedEnvironment?.endpoints.length !== 1 ||
-          !isMygoLocalEndpoint(endpoint.endpoint) ||
-          !endpoint.deviceToken?.startsWith(MIGRATED_DEVICE_TOKEN_PREFIX)
-        ) {
-          return { kind: 'invalid-local-pairing' } as const
-        }
+      } else if (!isSavedLocalPairing(storedEnvironment)) {
+        return { kind: 'invalid-local-pairing' } as const
       }
     }
     const decision = decideWebPairingStartup({ initialPairingInput, storedEnvironment })
@@ -112,7 +109,10 @@ function WebRoot({ keylessPairingRevision }: WebRootProps): React.JSX.Element {
     )
   })
 
-  if (startupDecision.kind === 'invalid-local-pairing') {
+  if (
+    startupDecision.kind === 'invalid-local-pairing' ||
+    (hasMygo() && !hasEnvironment && startupDecision.kind === 'use-stored-environment')
+  ) {
     return <MygoStartupError storage={false} />
   }
   if (!hasEnvironment) {
@@ -171,7 +171,7 @@ function MygoStartupError({ storage }: { storage: boolean }): React.JSX.Element 
       {storage
         ? t(
             'web.mygo.keyStorage',
-            'Mygorca cannot store a device key. A secure context, Ed25519 WebCrypto and writable IndexedDB are required.'
+            'Mygorca could not access the local device key. Automatic retries have stopped. Reopen Mygorca to try again.'
           )
         : t(
             'web.mygo.localPairing',
@@ -181,12 +181,49 @@ function MygoStartupError({ storage }: { storage: boolean }): React.JSX.Element 
   )
 }
 
+function isSavedLocalPairing(stored: StoredWebRuntimeEnvironment | null): boolean {
+  const endpoint = stored?.endpoints[0]
+  return (
+    !!endpoint &&
+    stored?.endpoints.length === 1 &&
+    isMygoLocalEndpoint(endpoint.endpoint) &&
+    endpoint.deviceToken?.startsWith(MIGRATED_DEVICE_TOKEN_PREFIX)
+  )
+}
+
+async function readKeylessPairingRevision(): Promise<number | null> {
+  const stored = readStoredWebRuntimeEnvironment()
+  if (!stored || (hasMygo() && !isSavedLocalPairing(stored))) {
+    return null
+  }
+  try {
+    await credentialFor(stored).nextPlan(false)
+    return null
+  } catch (error) {
+    if (
+      hasMygo() &&
+      !(error instanceof WebRuntimeClientError && error.reason === 'device-revoked')
+    ) {
+      throw error
+    }
+    return isWebRuntimeUnauthorizedError(error) ? pairingRevisionOf(stored) : null
+  }
+}
+
 async function startWeb(): Promise<void> {
   const root = ReactDOM.createRoot(document.getElementById('root') as HTMLElement)
   let keylessPairingRevision: number | null = null
   try {
     await initWebDeviceKeySupport()
-    keylessPairingRevision = await readKeylessPairingRevision()
+    // A local invitation is validated by WebRoot; do not unlock the old pairing to replace it.
+    const localInvitation =
+      hasMygo() &&
+      !window.location.search &&
+      window.location.hash.startsWith('#pairing=') &&
+      readPairingInputFromLocation(window.location)
+    if (!localInvitation) {
+      keylessPairingRevision = await readKeylessPairingRevision()
+    }
   } catch (error) {
     if (hasMygo()) {
       clearPairingInputFromAddressBar()

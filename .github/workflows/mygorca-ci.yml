@@ -112,6 +112,7 @@ jobs:
             src/main/runtime/client/settings/runtime-client-settings-self-hosted.test.ts \
             src/renderer/src/i18n/self-hosted-brand.test.ts \
             src/renderer/src/web/runtime/client/web-runtime-connection-frame-router.test.ts \
+            src/renderer/src/web/runtime/security/web-runtime-credential-source.test.ts \
             --maxWorkers=2
       - name: Run network proxy routing unit tests
         run: |

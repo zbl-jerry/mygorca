@@ -3,6 +3,7 @@ import { translate } from '@/i18n/i18n'
 export type WebRuntimeAuthFailureReason =
   | 'unauthorized'
   | 'device-revoked'
+  | 'device-key-unavailable'
   | 'device-downgraded'
   | 'insecure-origin'
 
@@ -35,6 +36,11 @@ function webRuntimeAuthFailureMessage(reason: WebRuntimeAuthFailureReason): stri
       return translate(
         'auto.web.runtimeAuth.deviceDowngraded',
         'This Orca server no longer supports this browser’s sign-in key (it may have been downgraded). Update the server, or pair this browser again.'
+      )
+    case 'device-key-unavailable':
+      return translate(
+        'web.mygo.keyStorage',
+        'Mygorca could not access the local device key. Automatic retries have stopped. Reopen Mygorca to try again.'
       )
     case 'device-revoked':
       return translate(

@@ -18,14 +18,14 @@ export async function migrateWebRuntimeToDeviceKey(args: {
 }): Promise<'migrated' | 'unavailable'> {
   const { plan, source, transcriptHashB64 } = args
   if (!transcriptHashB64) {
-    source.migrationUnavailable()
+    source.migrationUnavailable('unsupported')
     return 'unavailable'
   }
   try {
     const status = await args.call('status.get')
     const capabilities = status.ok ? readCapabilities(status.result) : []
     if (!plan.requiredCapabilities.every((capability) => capabilities.includes(capability))) {
-      source.migrationUnavailable()
+      source.migrationUnavailable(status.ok ? 'unsupported' : 'refused')
       return 'unavailable'
     }
     const proof = await plan.key.sign(
@@ -39,14 +39,14 @@ export async function migrateWebRuntimeToDeviceKey(args: {
     })
     const deviceId = registered.ok ? readDeviceId(registered.result) : null
     if (!deviceId) {
-      source.migrationUnavailable()
+      source.migrationUnavailable('refused')
       return 'unavailable'
     }
     await source.migrated(plan, deviceId)
     return 'migrated'
   } catch (error) {
-    console.warn('[web] Device key registration failed; staying on the pairing code.', error)
-    source.migrationUnavailable()
+    console.warn('[web] Device key registration interrupted.', error)
+    source.migrationUnavailable('interrupted')
     return 'unavailable'
   }
 }

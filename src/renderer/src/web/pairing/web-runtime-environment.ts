@@ -13,6 +13,7 @@ import {
 import { classifyRuntimeHostRePair } from '../../../../shared/remote-runtime/host-status/runtime-host-pairing-identity'
 import type { WebPairingOffer } from './web-pairing'
 import { readWebDeviceKeySupport } from '../runtime/security/web-device-key-support'
+import { retireOtherLocalCredentials } from '../runtime/client/web-runtime-credentials'
 import { MIGRATED_DEVICE_TOKEN_PREFIX } from '../runtime/security/web-runtime-credential-source'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { translate } from '@/i18n/i18n'
@@ -24,6 +25,8 @@ export type StoredWebRuntimeEnvironment = Omit<PublicKnownRuntimeEnvironment, 'e
   hostDescriptor?: RuntimeHostDescriptor
   /** Paired where no key can be persisted: kept in memory only, never in localStorage. */
   sessionOnly?: true
+  /** New local pairings can replace an unreadable key without unwrapping it. */
+  mygoKeyByRevision?: true
   endpoints: {
     id: string
     kind: 'websocket'
@@ -97,6 +100,7 @@ export function saveStoredWebRuntimeEnvironment(environment: StoredWebRuntimeEnv
     }
     // A launch invitation must stay in memory until its device key is active.
     if (!endpoint.deviceToken.startsWith(MIGRATED_DEVICE_TOKEN_PREFIX)) {
+      retireOtherLocalCredentials(environment)
       sessionEnvironment = environment
       return
     }
@@ -117,6 +121,9 @@ export function saveStoredWebRuntimeEnvironment(environment: StoredWebRuntimeEnv
     ENVIRONMENT_STORAGE_KEY,
     JSON.stringify(keepMigratedPlaceholders(environment, stored))
   )
+  if (hasMygo()) {
+    retireOtherLocalCredentials(environment, stored)
+  }
 }
 
 // Stale tabs must retain another tab’s migrated placeholder; only re-pair’s new revision may store a fresh code.
@@ -142,7 +149,18 @@ function pairingRevision(environment: StoredWebRuntimeEnvironment): number {
   return environment.pairingRevision ?? environment.createdAt
 }
 
-export function clearStoredWebRuntimeEnvironment(): void {
+export function clearStoredWebRuntimeEnvironment(expected?: StoredWebRuntimeEnvironment): void {
+  if (hasMygo()) {
+    const stored = readStoredWebRuntimeEnvironment()
+    if (
+      expected &&
+      stored &&
+      (stored.id !== expected.id || pairingRevision(stored) !== pairingRevision(expected))
+    ) {
+      return
+    }
+    retireOtherLocalCredentials()
+  }
   sessionEnvironment = null
   window.localStorage.removeItem(ENVIRONMENT_STORAGE_KEY)
 }
@@ -185,6 +203,7 @@ export function createStoredWebRuntimeEnvironment(args: {
     ...(compatibleEnvironmentIds.length > 0 ? { compatibleEnvironmentIds } : {}),
     ...(pin ? { hostDescriptor: pin } : {}),
     ...(isSessionOnlyBrowser() ? { sessionOnly: true as const } : {}),
+    ...(hasMygo() ? { mygoKeyByRevision: true as const } : {}),
     preferredEndpointId: `ws-${id}`,
     endpoints: [
       {
@@ -206,6 +225,7 @@ export function redactStoredWebRuntimeEnvironment(
     compatibleEnvironmentIds: _compatibleEnvironmentIds,
     hostDescriptor: _hostDescriptor,
     sessionOnly: _sessionOnly,
+    mygoKeyByRevision: _mygoKeyByRevision,
     ...publicEnvironment
   } = environment
   return {

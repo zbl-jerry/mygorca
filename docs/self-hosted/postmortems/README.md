@@ -6,6 +6,7 @@
 - [002 · 合并后的 mobile 导入与 controller](002-mobile-merge.md)（已定位修正）：`distribution`、`MobileSessionSheetsController`。
 - [003 · CI 与 Release 取消排查](003-ci-release-cancellation.md)（根因未确认）：`cancel-in-progress`、并发组、runner。
 - [004 · 无头宿主误注册上游更新器](004-host-updater.md)（风险防护）：`configureOrcadRemoteUpdaterForLaunch`、Linux x64、手动升级。
+- [005 · MyGo 反复请求 WebCrypto 钥匙串授权](005-webcrypto-keychain.md)（隔离验证，实机升级待查）：`kcacl`、`getWebCryptoMasterKey`、设备密钥加载。
 
 ## 记录规则
 

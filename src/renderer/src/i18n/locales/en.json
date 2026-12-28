@@ -36496,6 +36496,8 @@
       "pairServerFirst": "Pair this web client with an Orca server first."
     },
     "mygo": {
+      "keyStorage": "Mygorca could not access the local device key. Automatic retries have stopped. Reopen Mygorca to try again.",
+      "localPairing": "Mygorca could not verify the local pairing. Choose Host → Repair Local Pairing to replace the device key.",
       "claudeProfilesDescription": "Configure Claude gateways and models for this host. Claude CLI handles authentication.",
       "claude": {
         "applyError": "Change cancelled or refused. Check the gateway and host connection.",

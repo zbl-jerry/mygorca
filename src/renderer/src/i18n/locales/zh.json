@@ -36390,6 +36390,8 @@
       "pairServerFirst": "请先将此网页客户端与 Orca 服务器配对。"
     },
     "mygo": {
+      "keyStorage": "Mygorca 无法访问本机设备密钥，已停止自动重试。请重新打开 Mygorca 再试。",
+      "localPairing": "Mygorca 无法验证本机配对。请选择 Host → Repair Local Pairing 更换设备密钥。",
       "statsTitle": "统计",
       "statsDescription": "本地智能体活动、工作时长与 PR 统计。",
       "hostProxyTitle": "主机代理",
