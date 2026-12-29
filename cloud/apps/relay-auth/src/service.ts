@@ -299,19 +299,21 @@ export async function createService(config: Config) {
   app.post('/v1/desktop/auth/profile', async c => {
     const limit = rate(c, 'profile', 60, 10)
     if (limit.limited) return fail('rate_limited', 429)
+    limit.failure()
+    const authToken = bearer(c.req.header('authorization'))
+    if (!authToken) return fail('unauthorized', 401)
     const input = z.object({ refreshToken: str, orgId: str.optional(), name: str.optional() }).safeParse(await body(c.req.raw))
+    if (!input.success) return fail('invalid_request')
+    if (input.data.orgId) return fail('organization_not_found', 403)
     db.exec('BEGIN IMMEDIATE')
     try {
-      const s = getSession(bearer(c.req.header('authorization')))
+      const s = getSession(authToken)
       if (!s) { db.exec('COMMIT'); return fail('unauthorized', 401) }
       if (!identityAllowed(s)) { db.exec('COMMIT'); audit('session_identity_denied'); return fail('invalid_grant', 401) }
-      if (!input.success) { db.exec('COMMIT'); return fail('invalid_request') }
-      if (input.data.orgId) { db.exec('COMMIT'); return fail('organization_not_found', 403) }
       const refresh = db.prepare('SELECT session FROM refresh WHERE hash=? AND used=0').get(hash(input.data.refreshToken)) as { session: string } | undefined
       if (refresh?.session !== s.id) { db.exec('COMMIT'); return fail('invalid_grant', 401) }
       const activeCount = (db.prepare('SELECT COUNT(*) as count FROM sessions WHERE user_id IS ? AND revoked=0 AND expires>?').get(s.user_id, Date.now()) as { count: number }).count
       if (activeCount >= 64) { db.exec('COMMIT'); return fail('too_many_sessions', 429) }
-      limit.failure()
       const next = { ...s, id: randomUUID(), profile: randomUUID(), revoked: 0 }
       persistSession(next)
       const result = issue(next); db.exec('COMMIT'); return c.json(result)

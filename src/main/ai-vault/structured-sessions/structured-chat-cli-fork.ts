@@ -86,7 +86,7 @@ export async function prepareStructuredChatCliFork(
     throw new Error('Send a message after rewinding this chat, then open it in a terminal.')
   }
   const profiles = record.provider === 'claude' ? hostClaudeProfiles() : undefined
-  if (profiles?.resolve(record.sessionId)) {
+  if (profiles?.hasBinding(record.sessionId)) {
     throw new Error('Open this managed Claude conversation in a chat to keep its profile.')
   }
   const requireCurrent = (): void => {

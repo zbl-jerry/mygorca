@@ -3,6 +3,7 @@
 // electron-builder install-app-deps lacks ignoreModules (26.x); this script also serves beforeBuild.
 
 import { rebuild } from '@electron/rebuild'
+import { skipElectronPostinstallIfDisabled } from './self-hosted-postinstall-skip.mjs'
 import {
   hasAdoptedSharedElectronDist,
   resolveSharedElectronDistEntry
@@ -52,6 +53,7 @@ try {
   console.error(`[rebuild] ${formatError(error)}`)
   process.exit(2)
 }
+skipElectronPostinstallIfDisabled()
 const rebuildPlatform = cliOptions.platform ?? osPlatform()
 const rebuildArch = cliOptions.arch ?? process.arch
 // Resolve download target once so child installer and usability check agree on expected binary.

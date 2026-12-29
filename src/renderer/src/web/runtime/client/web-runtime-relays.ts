@@ -7,6 +7,18 @@ export const relays = new Map<
   { environment: StoredWebRuntimeEnvironment; client?: WebRuntimeClient }
 >()
 
+export function sameRelayIdentity(
+  left: StoredWebRuntimeEnvironment,
+  right: StoredWebRuntimeEnvironment
+): boolean {
+  return (
+    left === right ||
+    (left.id === right.id &&
+      (left.pairingRevision ?? '') === (right.pairingRevision ?? '') &&
+      left.pairedDeviceId === right.pairedDeviceId)
+  )
+}
+
 export function disconnectRelay(id: string): boolean {
   const relay = relays.get(id)
   if (!relay) {

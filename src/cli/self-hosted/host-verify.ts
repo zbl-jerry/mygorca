@@ -97,20 +97,45 @@ export async function verifyArchiveBundleContents(
   }
 }
 
-function isGithubReleaseDownloadUrl(url: URL): boolean {
-  if (url.hostname.toLowerCase() !== 'github.com') {
-    return false
+function githubReleasePrefix(url: URL): string | null {
+  const host = url.hostname.toLowerCase().replace(/\.+$/, '')
+  if (host !== 'github.com' || url.port !== '') {
+    return null
+  }
+  if (url.pathname.includes('%') || url.pathname.split('/').includes('..')) {
+    return null
   }
   const parts = url.pathname.replace(/^\/+/, '').split('/')
-  if (parts.length < 3 || !parts[0] || !parts[1] || parts[2] !== 'releases') {
-    return false
+  if (parts.length < 3 || !parts[0] || !parts[1] || parts[2].toLowerCase() !== 'releases') {
+    return null
   }
-  return !(parts[0].toLowerCase() === 'stablyai' && parts[1].toLowerCase() === 'orca')
+  if (parts[0].toLowerCase() === 'stablyai' && parts[1].toLowerCase() === 'orca') {
+    return null
+  }
+  return `/${parts[0].toLowerCase()}/${parts[1].toLowerCase()}/releases/`
 }
 
-function isGithubAssetRedirectHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().replace(/\.+$/, '')
-  return host === 'objects.githubusercontent.com' || host === 'release-assets.githubusercontent.com'
+function isOfficialGithubRepoUrl(url: URL): boolean {
+  const host = url.hostname.toLowerCase().replace(/\.+$/, '')
+  if (host !== 'github.com') {
+    return false
+  }
+  let decodedPath = url.pathname
+  try {
+    decodedPath = decodeURIComponent(url.pathname)
+  } catch {
+    return true
+  }
+  const parts = decodedPath.replace(/^\/+/, '').split('/')
+  return parts[0]?.toLowerCase() === 'stablyai' && parts[1]?.toLowerCase() === 'orca'
+}
+
+function isGithubAssetRedirectUrl(url: URL): boolean {
+  const host = url.hostname.toLowerCase().replace(/\.+$/, '')
+  return (
+    url.port === '' &&
+    (host === 'objects.githubusercontent.com' || host === 'release-assets.githubusercontent.com')
+  )
 }
 
 export async function fetchSameOriginHttpsBytes(urlString: string): Promise<Buffer> {
@@ -119,11 +144,12 @@ export async function fetchSameOriginHttpsBytes(urlString: string): Promise<Buff
     initial.protocol !== 'https:' ||
     initial.username ||
     initial.password ||
-    isOfficialOrcaHost(initial.hostname)
+    isOfficialOrcaHost(initial.hostname) ||
+    isOfficialGithubRepoUrl(initial)
   ) {
     throw new Error('Only self-hosted HTTPS URLs without credentials are allowed')
   }
-  const allowGithubAssetRedirect = isGithubReleaseDownloadUrl(initial)
+  const githubPrefix = githubReleasePrefix(initial)
   let current = initial
   for (let hops = 0; hops < 5; hops++) {
     const response = await fetch(current.toString(), {
@@ -138,14 +164,16 @@ export async function fetchSameOriginHttpsBytes(urlString: string): Promise<Buff
         )
       }
       const next = new URL(location, current)
-      const sameOrigin = next.origin === initial.origin
-      const allowedGithubAsset =
-        allowGithubAssetRedirect && isGithubAssetRedirectHost(next.hostname)
+      const sameOrigin = githubPrefix
+        ? next.origin === initial.origin && githubReleasePrefix(next) === githubPrefix
+        : next.origin === initial.origin
+      const allowedGithubAsset = githubPrefix !== null && isGithubAssetRedirectUrl(next)
       if (
         next.protocol !== 'https:' ||
         next.username ||
         next.password ||
         isOfficialOrcaHost(next.hostname) ||
+        isOfficialGithubRepoUrl(next) ||
         (!sameOrigin && !allowedGithubAsset)
       ) {
         throw new Error(
@@ -172,6 +200,9 @@ export function verifyExtractedChecksums(extractedRoot: string): void {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean)
+  if (lines.length === 0) {
+    throw new Error('Empty SHA256SUMS inside host archive')
+  }
   for (const line of lines) {
     const match = /^([a-f0-9]{64})\s+\*?(.+)$/.exec(line)
     if (!match) {

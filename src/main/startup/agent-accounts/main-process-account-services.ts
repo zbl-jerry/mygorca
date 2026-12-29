@@ -112,6 +112,8 @@ export async function initializeMainProcessAccountServices(
         core.keybindings?.committedFloatingWorkspaceShortcutsActive()
     }))
   )
-  setAgentBrowserUseEnabledResolver(() => store.getSettings().agentBrowserUseEnabled !== false)
+  setAgentBrowserUseEnabledResolver(
+    () => !isSelfHostedBuild() && store.getSettings().agentBrowserUseEnabled !== false
+  )
   setGiteaApiBaseUrlResolver(() => store.getSettings().giteaApiBaseUrl)
 }

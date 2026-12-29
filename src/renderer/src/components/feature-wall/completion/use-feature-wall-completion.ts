@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { FeatureWallWorkflowId } from '../../../../../shared/feature-education/explore/feature-wall-workflows'
 import type { AgentsStepId } from '../../../../../shared/feature-education/explore/agents-orchestration-steps'
@@ -98,6 +99,9 @@ export function useFeatureWallCompletion(
   )
 
   const readUsageAccountState = useCallback(async (): Promise<boolean> => {
+    if (selfHosted) {
+      return false
+    }
     const [claude, codex] = await Promise.all([
       window.api.claudeAccounts.list().catch(() => null),
       window.api.codexAccounts.list().catch(() => null)
@@ -131,22 +135,16 @@ export function useFeatureWallCompletion(
 
   // Refresh on open and after external sign-in returns focus.
   useEffect(() => {
-    if (isOpen) {
-      void fetchRateLimits()
-    }
-  }, [fetchRateLimits, isOpen])
-
-  useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || selfHosted) {
       return
     }
+    void fetchRateLimits()
     let stale = false
     const refresh = async (): Promise<void> => {
       const nextHasUsageAccount = await readUsageAccountState()
-      if (stale) {
-        return
+      if (!stale) {
+        setHasUsageAccount(nextHasUsageAccount)
       }
-      setHasUsageAccount(nextHasUsageAccount)
     }
     void refresh()
     const onFocus = (): void => void refresh()
@@ -155,7 +153,7 @@ export function useFeatureWallCompletion(
       stale = true
       window.removeEventListener('focus', onFocus)
     }
-  }, [isOpen, readUsageAccountState])
+  }, [fetchRateLimits, isOpen, readUsageAccountState])
 
   const currentProgress = useMemo(
     () =>

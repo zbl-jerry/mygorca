@@ -68,9 +68,17 @@ function validateSafeLine(value: string, label: string): string {
   return value
 }
 
+function escapeSystemdPath(value: string): string {
+  return value.replaceAll('%', '%%')
+}
+
 function escapeSystemdValue(value: string): string {
   const escaped = value.replaceAll('%', '%%').replaceAll('\\', '\\\\').replaceAll('"', '\\"')
-  return /[\s"\\]/.test(value) ? `"${escaped}"` : escaped
+  return /[\s"'\\]/.test(value) ? `"${escaped}"` : escaped
+}
+
+function escapeSystemdExecArg(value: string): string {
+  return escapeSystemdValue(value.replaceAll('$', () => '$$'))
 }
 
 export function renderServiceUnit(options: {
@@ -109,14 +117,14 @@ export function renderServiceUnit(options: {
       '[Service]',
       'Type=simple',
       'UMask=0077',
-      `WorkingDirectory=${escapeSystemdValue(dataDir)}`,
+      `WorkingDirectory=${escapeSystemdPath(dataDir)}`,
       'Environment=ORCA_SELF_HOSTED=1',
       `Environment=${escapeSystemdValue(`ORCA_USER_DATA=${dataDir}`)}`,
       `Environment=${escapeSystemdValue(`ORCA_CLOUD_API_URL=${origin}`)}`,
       `Environment=${escapeSystemdValue(`ORCA_RELAY_URL=${origin}`)}`,
       `Environment=${escapeSystemdValue(`ORCA_CLOUD_CLIENT_ID=${validateSafeLine(options.clientId, 'client-id')}`)}`,
       `Environment=${escapeSystemdValue(`ORCA_CLOUD_SERVER_CLIENT_ID=${validateSafeLine(options.serverClientId, 'server-client-id')}`)}`,
-      `ExecStart=${escapeSystemdValue(orcadBin)} --bind 127.0.0.1 --port 0 --no-pairing --json`,
+      `ExecStart=${escapeSystemdExecArg(orcadBin)} --bind 127.0.0.1 --port 0 --no-pairing --json`,
       'Restart=on-failure',
       'RestartSec=5',
       '',

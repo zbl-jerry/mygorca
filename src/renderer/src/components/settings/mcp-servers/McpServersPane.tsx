@@ -386,7 +386,7 @@ export function McpServersPane({
           servers={list.servers}
           open={adding}
           onOpenChange={setAdding}
-          onSignIn={selfHosted ? () => {} : setSigningIn}
+          onSignIn={selfHosted ? undefined : setSigningIn}
           onManage={(server) => onOpenServer(server.id, mcpServerTitle(server.name))}
         />
       )}

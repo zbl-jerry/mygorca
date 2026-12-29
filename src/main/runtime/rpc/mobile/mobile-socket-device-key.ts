@@ -77,7 +77,9 @@ export function resolveSocketDeviceKey(
   if (
     lookup.device.scope === 'runtime' &&
     lookup.device.pairingReach === 'relay' &&
-    (metadata.transport !== 'relay' || !isBoundRuntimeRelayDevice(lookup.device))
+    (metadata.transport !== 'relay' ||
+      metadata.relayHostId !== lookup.device.relayBinding?.relayHostId ||
+      !isBoundRuntimeRelayDevice(lookup.device))
   ) {
     return { kind: 'refused' }
   }

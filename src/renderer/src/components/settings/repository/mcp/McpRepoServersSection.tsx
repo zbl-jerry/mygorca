@@ -20,6 +20,8 @@ import {
   SettingsGroupScrollRows,
   SettingsGroupSubsection
 } from '../../section-layout/SettingsGroup'
+import { selfHosted } from '@/lib/self-hosted'
+import { isMygoRelaySettingsTarget } from '../../host-scope/settings-host-scope'
 import { useMcpServers, useStableMcpTarget } from '../../mcp-servers/use-mcp-servers'
 import { isMcpWorkspaceOn, withMcpWorkspace } from '../../mcp-servers/mcp-server-workspace-choice'
 import {
@@ -106,6 +108,7 @@ export function McpRepoServersSection({
   const t = useTranslate()
   const isFolder = isFolderRepo(repo)
   const target = useStableMcpTarget(given)
+  const isRelay = isMygoRelaySettingsTarget(target)
   const hostName = useSettingsHostLabel(target)
   const { list, error, refreshing, refresh } = useMcpServers(target)
   const files = useRepoMcpConfigs(repo)
@@ -247,7 +250,7 @@ export function McpRepoServersSection({
                     {scopeLabel ? (
                       <span className="text-xs text-muted-foreground">{scopeLabel}</span>
                     ) : null}
-                    {needsSignIn ? (
+                    {!selfHosted && !isRelay && needsSignIn ? (
                       <Button
                         variant="secondary"
                         size="pill"
@@ -257,7 +260,7 @@ export function McpRepoServersSection({
                       >
                         {t('settings.mcpServers.signIn', 'Sign in')}
                       </Button>
-                    ) : keyMissing && !server.plugin ? (
+                    ) : !isRelay && keyMissing && !server.plugin ? (
                       <Button
                         variant="secondary"
                         size="pill"
@@ -270,7 +273,7 @@ export function McpRepoServersSection({
                     ) : null}
                     <Switch
                       checked={isOn}
-                      disabled={saving}
+                      disabled={saving || isRelay}
                       pending={saving ? 'saving' : undefined}
                       aria-label={title}
                       onCheckedChange={(on) => setOn(server, on)}
@@ -281,19 +284,21 @@ export function McpRepoServersSection({
             )
           })}
         </SettingsGroupScrollRows>
-        <McpAddServerRow
-          label={
-            isFolder
-              ? t('settings.mcpServers.folder.add', 'Add a server for this folder')
-              : t('settings.mcpServers.repo.add', 'Add a server for this repo')
-          }
-          disabled={list === null}
-          onOpen={() => {
-            if (list !== null) {
-              setAdding(true)
+        {!isRelay ? (
+          <McpAddServerRow
+            label={
+              isFolder
+                ? t('settings.mcpServers.folder.add', 'Add a server for this folder')
+                : t('settings.mcpServers.repo.add', 'Add a server for this repo')
             }
-          }}
-        />
+            disabled={list === null}
+            onOpen={() => {
+              if (list !== null) {
+                setAdding(true)
+              }
+            }}
+          />
+        ) : null}
       </SettingsGroupSubsection>
       {fileServers.length > 0 || broken.length > 0 || files.inspectionUnavailableMessage ? (
         <SettingsGroupSubsection
@@ -365,23 +370,25 @@ export function McpRepoServersSection({
           ) : null}
         </SettingsGroupSubsection>
       ) : null}
-      {list !== null ? (
+      {list !== null && !isRelay ? (
         <McpServersAddDialog
           target={target}
           servers={list.servers}
           open={adding}
           onOpenChange={setAdding}
-          onSignIn={setSigningIn}
+          onSignIn={selfHosted ? undefined : setSigningIn}
           workspaces={{ later: false, on: [repo.id], off: [] }}
           onManage={(server) => openMcpServersSettings(target, server.id)}
         />
       ) : null}
-      <McpServerSignInDialog
-        target={target}
-        hostName={hostName}
-        server={signingIn}
-        onClose={() => setSigningIn(null)}
-      />
+      {!selfHosted && !isRelay ? (
+        <McpServerSignInDialog
+          target={target}
+          hostName={hostName}
+          server={signingIn}
+          onClose={() => setSigningIn(null)}
+        />
+      ) : null}
     </SettingsGroup>
   )
 }

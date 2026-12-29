@@ -9,6 +9,7 @@ import { useConnectedHostPicker } from '../../host-catalog/selection/use-connect
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
 import { useOpenMobileTasks } from '../../tasks/use-open-mobile-tasks'
 import { lastVisitedHostId } from '../../worktree/navigation/last-visited-worktree-by-host'
+import { selfHosted } from '../../distribution'
 import { HOME_BAR_SLOTS, useHomeTabOrder } from './home-tab-order'
 import type { HomeBarItemId, HomeTabId } from './home-tabs'
 import { HomeMoreSheet } from './HomeMoreSheet'
@@ -37,9 +38,10 @@ export function MobileHomeNavigation(props: {
   } | null>(null)
   const openTasks = useOpenMobileTasks()
   const tasksPicker = useConnectedHostPicker(connectedHosts)
-  const artifactsInBar = order.indexOf('artifacts') < HOME_BAR_SLOTS
+  const artifactsIndex = order.indexOf('artifacts')
+  const artifactsInBar = !selfHosted && artifactsIndex !== -1 && artifactsIndex < HOME_BAR_SLOTS
   const navigationRequest = useRef(0)
-  const artifacts = useArtifactHosts(connectedHosts, moreOpen)
+  const artifacts = useArtifactHosts(connectedHosts, !selfHosted && moreOpen)
   const currentOffer = useRef(artifacts.offer)
   useLayoutEffect(() => {
     currentOffer.current = artifacts.offer
@@ -153,7 +155,7 @@ export function MobileHomeNavigation(props: {
         active={props.active}
         bottomInset={props.bottomInset}
         badges={badges}
-        showArtifacts={artifactsInBar || artifacts.offer.hosts.length > 0}
+        showArtifacts={!selfHosted && (artifactsInBar || artifacts.offer.hosts.length > 0)}
         onOpen={openFromMore}
         onClose={closeMore}
         onAfterClose={() => {

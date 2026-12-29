@@ -150,11 +150,13 @@ export function updateHttpProxyBypassRulesDraftState(
 type AdvancedNetworkSettingsSectionProps = {
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => void
+  forceVisible?: boolean
 }
 
 export function AdvancedNetworkSettingsSection({
   settings,
-  updateSettings
+  updateSettings,
+  forceVisible = false
 }: AdvancedNetworkSettingsSectionProps): React.JSX.Element {
   const t = useTranslate()
   if (isWebClientLocation()) {
@@ -174,6 +176,7 @@ export function AdvancedNetworkSettingsSection({
           'Proxy URL for Orca network requests and local terminal children.'
         )}
         keywords={keywords}
+        forceVisible={forceVisible}
         className="space-y-3 py-3"
       >
         <WebHostProxySettings key={environmentId} environmentId={environmentId} />

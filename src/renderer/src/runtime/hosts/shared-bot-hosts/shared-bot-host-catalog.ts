@@ -78,8 +78,13 @@ export function installSharedBotHostCatalog(
   onHostsChanged: SharedBotHostsChanged = () => {}
 ): () => void {
   hostsChanged = onHostsChanged
-  const stop = window.api.sharedBotHosts.onChanged(setState)
-  firstAnswer = window.api.sharedBotHosts.list().then(setState, () => {})
+  const stop = selfHosted ? () => {} : window.api.sharedBotHosts.onChanged(setState)
+  if (selfHosted) {
+    setState({ sharing: false, hosts: [], requests: [] })
+    firstAnswer = Promise.resolve()
+  } else {
+    firstAnswer = window.api.sharedBotHosts.list().then(setState, () => {})
+  }
   return () => {
     stop()
     firstAnswer = Promise.resolve()
@@ -113,7 +118,7 @@ export function readSharedBotHosts(): readonly SharedBotHostView[] {
 /** The shared hosts' environment ids once main has said which are; null before then (or after a
  *  failed read), so no caller takes "not listed yet" for "not shared". A paired web window keeps none. */
 export function listedSharedBotHostEnvironmentIds(): readonly string[] | null {
-  if (isPairedWebClientWindow()) {
+  if (selfHosted || isPairedWebClientWindow()) {
     return []
   }
   return hydrated ? catalog.views.map((view) => view.environmentId) : null
@@ -131,7 +136,7 @@ export function sharedBotHostFor(target: RuntimeClientTarget): SharedBotHostView
 /** Whether `environmentId` is a shared agent's host, once main has said which are: before then (or
  *  after a failed read) it waits, never answering "not shared". A paired web window keeps none. */
 export async function isSharedBotHostOnceListed(environmentId: string): Promise<boolean> {
-  if (isPairedWebClientWindow()) {
+  if (selfHosted || isPairedWebClientWindow()) {
     return false
   }
   await listed
@@ -141,7 +146,7 @@ export async function isSharedBotHostOnceListed(environmentId: string): Promise<
 /** Whether `environmentId` may be a shared agent's host: one listed, or any before main has said which
  *  are. A paired web window keeps no shares of its own. */
 export function maybeSharedBotHost(environmentId: string): boolean {
-  if (isPairedWebClientWindow()) {
+  if (selfHosted || isPairedWebClientWindow()) {
     return false
   }
   return !hydrated || catalog.byEnvironment.has(environmentId)

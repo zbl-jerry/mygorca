@@ -1,7 +1,8 @@
 import {
   relays,
   manuallyDisconnectedEnvironmentIds,
-  refreshWebRelays as readRelays
+  refreshWebRelays as readRelays,
+  sameRelayIdentity
 } from './web-runtime-relays'
 import type {
   RuntimeHostStatusSnapshot,
@@ -118,7 +119,7 @@ export function getClientForEnvironment(
     throw new Error('runtime_manually_disconnected')
   }
   const relay = relays.get(environment.id)
-  if (relay && relay.environment !== environment) {
+  if (relay && !sameRelayIdentity(relay.environment, environment)) {
     throw new Error(PAIRING_CHANGED_MESSAGE)
   }
   if (relay) {
@@ -141,7 +142,7 @@ export function getClientForEnvironment(
         },
         verified: (response) => {
           if (response.ok) {
-            environment.runtimeId = response._meta.runtimeId
+            relay.environment.runtimeId = response._meta.runtimeId
           }
         }
       }

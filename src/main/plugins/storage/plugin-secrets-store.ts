@@ -27,6 +27,9 @@ const UNREADABLE_VAULT_ERROR = 'secret vault exists but could not be read; refus
 
 /** At-rest protection plugin secrets get; backs the `secrets.protection` host method. */
 export function pluginSecretsProtection(): SecretProtectionAssessment {
+  if (isSelfHostedBuild()) {
+    return { level: 'unavailable', gap: 'Plugin secret storage is disabled in self-hosted mode.' }
+  }
   return assessSecretProtection()
 }
 
@@ -129,6 +132,9 @@ export class PluginSecretsStore {
   }
 
   delete(key: string): void {
+    if (isSelfHostedBuild()) {
+      return
+    }
     const file = this.read()
     if (!file) {
       // Rewriting what we could not read would drop every other secret in the vault.

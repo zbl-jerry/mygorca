@@ -122,10 +122,11 @@ async function runHostUpgrade(argv: string[]): Promise<void> {
   verifyHostArchiveSignature(metadata, sigRaw, pin)
   await verifyArchiveBundleContents(archiveData, bundleName, target, build)
 
-  const stageParent = dryRun
-    ? mkdtempSync(join(tmpdir(), 'mygorca-host-upgrade-'))
-    : (mkdirSync(dirname(installDir), { recursive: true }),
-      mkdtempSync(join(dirname(installDir), '.mygorca-host-upgrade-')))
+  const stageParent =
+    dryRun || !confirmed
+      ? mkdtempSync(join(tmpdir(), 'mygorca-host-upgrade-'))
+      : (mkdirSync(dirname(installDir), { recursive: true }),
+        mkdtempSync(join(dirname(installDir), '.mygorca-host-upgrade-')))
   try {
     const archiveTmp = join(stageParent, expectedArchiveName)
     writeFileSync(archiveTmp, archiveData, { mode: 0o600 })
@@ -157,7 +158,6 @@ async function runHostUpgrade(argv: string[]): Promise<void> {
     const timestamp = new Date().toISOString().replaceAll(':', '').replaceAll('.', '')
     const backupDir = dataDir ? backupDataMetadata(resolve(dataDir), timestamp) : null
 
-    mkdirSync(dirname(installDir), { recursive: true })
     const stagedTarget = `${installDir}.next-${timestamp}`
     const previousDir = `${installDir}.previous-${timestamp}`
     renameSync(extractedDir, stagedTarget)

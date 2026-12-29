@@ -40,8 +40,12 @@ export function mayDrawHostSections(args: {
     args.visibleWorkspaceHostIds,
     args.workspaceHostScope
   )
+  const hostById = new Map(args.hostOptions.map((host) => [host.id, host]))
   const distinctHostCount = args.hostOptions.filter((host) => !host.mergedIntoHostId).length
-  return (!visibleHostIds || visibleHostIds.length > 1) && distinctHostCount > 1
+  const distinctVisibleCount = visibleHostIds
+    ? new Set(visibleHostIds.map((id) => hostById.get(id)?.mergedIntoHostId ?? id)).size
+    : distinctHostCount
+  return distinctVisibleCount > 1 && distinctHostCount > 1
 }
 
 // Use identical host filtering for visible cards and Cmd+1–9 numbering.

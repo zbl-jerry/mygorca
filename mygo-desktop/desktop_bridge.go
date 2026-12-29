@@ -284,6 +284,8 @@ func validCustomEditorEntry(id, appPath string) bool {
 		if err != nil || !withinApplicationsPrefix(filepath.Clean(resolved)) {
 			return false
 		}
+	} else if !os.IsNotExist(err) {
+		return false
 	}
 	return true
 }

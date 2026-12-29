@@ -155,7 +155,7 @@ export function McpServersAddDialog({
   servers: readonly McpServerView[]
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSignIn: (server: McpSignInServer) => void
+  onSignIn?: (server: McpSignInServer) => void
   onManage: (server: McpServerView) => void
   /** Where an added server is on from the start (a repo's "Add a server for this repo"). */
   workspaces?: McpServerWorkspaces
@@ -172,7 +172,7 @@ export function McpServersAddDialog({
   /** After an add: on to its sign-in when Orca signs in to it, else done. */
   const added = (server: McpServerView): void => {
     close()
-    if (mcpServerNeedsSignIn(server)) {
+    if (onSignIn && mcpServerNeedsSignIn(server)) {
       onSignIn({ id: server.id, name: server.name, detail: server.detail })
       return
     }

@@ -149,9 +149,11 @@ export function initializeMainProcessRuntime(
   })
   deps.registerCleanup(() => sessionSearch?.dispose())
   // Desktop and headless hosts each evaluate their own panes' rules.
-  startAgentStateRulesLiveUpdates(store, (rules) =>
-    recordDurableCrashBreadcrumb('agent_state_rules_active', rules)
-  )
+  if (!isSelfHostedBuild()) {
+    startAgentStateRulesLiveUpdates(store, (rules) =>
+      recordDurableCrashBreadcrumb('agent_state_rules_active', rules)
+    )
+  }
   wireRecipeWorkspaceRemoval(runtime, store, () => userDataPath)
   // Each host titles its own workspaces' untitled GitHub issue links once, when they are linked.
   const disposeIssueLinkTitleFill = wireGitHubIssueLinkTitleFill(store, runtime)

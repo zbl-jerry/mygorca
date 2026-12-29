@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import { markRestoredStaleCodexSessionsForRestart } from './codex-session-restart'
 import type { CodexPaneScanResult } from './codex-pane-scan'
 import { isForeignMachineCodexPtyId } from '../codex-pane-selection-lane'
@@ -14,7 +15,7 @@ let flushTimerDueAt: number | null = null
 
 /** Queue on real pane/PTY binding; startup hydration alone has no attached PTYs to inspect and would never retry. */
 export function notifyCodexPaneBoundForStaleSweep(ptyId: string): void {
-  if (notifiedPtyIds.has(ptyId)) {
+  if (selfHosted || notifiedPtyIds.has(ptyId)) {
     return
   }
   // Foreign PTYs never have daemon host registry entries; reject before queueing pointless 15s RPC retries.

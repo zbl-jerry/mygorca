@@ -10,6 +10,7 @@ import type { MobilePairingConnectionMode } from '../../../../shared/remote-runt
 import type { MobileRelayMintFailure } from '../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
 import { MobileHeroPairingStep } from './MobileHeroPairingStep'
 import { MobileAndroidInstallHelp } from './MobileAndroidInstallHelp'
+import { selfHosted } from '@/lib/self-hosted'
 import { useTranslate } from '@/i18n/use-translate'
 
 export type Platform = 'ios' | 'android'
@@ -149,26 +150,28 @@ export function HeroFlow({
                   "Scan this download QR with your phone's camera. Already have Orca Mobile? Continue to step 2 for the pairing QR."
                 )}
               </p>
-              <div className="mp-tab-toggle">
-                <button
-                  type="button"
-                  className={cn(platform === 'ios' && 'is-active')}
-                  aria-pressed={platform === 'ios'}
-                  onClick={() => onPlatformChange('ios')}
-                >
-                  <IosBrandIcon />
-                  {t('auto.components.mobile.MobileHero.711e6f4b47', 'iOS')}
-                </button>
-                <button
-                  type="button"
-                  className={cn(platform === 'android' && 'is-active')}
-                  aria-pressed={platform === 'android'}
-                  onClick={() => onPlatformChange('android')}
-                >
-                  <AndroidLogo />
-                  {t('auto.components.mobile.MobileHero.ac1eb64952', 'Android')}
-                </button>
-              </div>
+              {!selfHosted ? (
+                <div className="mp-tab-toggle">
+                  <button
+                    type="button"
+                    className={cn(platform === 'ios' && 'is-active')}
+                    aria-pressed={platform === 'ios'}
+                    onClick={() => onPlatformChange('ios')}
+                  >
+                    <IosBrandIcon />
+                    {t('auto.components.mobile.MobileHero.711e6f4b47', 'iOS')}
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(platform === 'android' && 'is-active')}
+                    aria-pressed={platform === 'android'}
+                    onClick={() => onPlatformChange('android')}
+                  >
+                    <AndroidLogo />
+                    {t('auto.components.mobile.MobileHero.ac1eb64952', 'Android')}
+                  </button>
+                </div>
+              ) : null}
               <div className="mp-inline-actions">
                 <button type="button" className="mp-ghost-action" onClick={onOpenInstallUrl}>
                   {installCopy.ctaLabel}
@@ -182,7 +185,7 @@ export function HeroFlow({
                     t('auto.components.mobile.MobilePage.fad833de8d', 'Install link copied')}
                 </span>
               </div>
-              {platform === 'android' ? (
+              {platform === 'android' || selfHosted ? (
                 <MobileAndroidInstallHelp onOpenGuide={onOpenAndroidInstallGuide} />
               ) : null}
             </div>

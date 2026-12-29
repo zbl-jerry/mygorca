@@ -63,6 +63,7 @@ export class WebRuntimeConnectionTransport {
       ...lifecycle,
       retryLater: () => {
         if (this.lifecycle.reconnect === false) {
+          this.intentionallyClosed = true
           this.connectionWaiters.rejectUnavailable()
           return
         }

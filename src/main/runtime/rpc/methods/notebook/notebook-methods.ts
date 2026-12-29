@@ -70,6 +70,9 @@ function resolveStream(owner: string, kernelId?: string): FrameStream | undefine
   }
   // A legacy start has no token. Never guess between windows using the same pairing.
   const matches = [...streams.values()].filter((stream) => stream.owner === owner)
+  if (matches.length === 0) {
+    throw new InvalidArgumentError('Notebook frame subscription is no longer active.')
+  }
   if (matches.length > 1) {
     throw new InvalidArgumentError('Ambiguous notebook frame subscription.')
   }

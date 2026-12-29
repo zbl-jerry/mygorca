@@ -194,8 +194,11 @@ async function serveMygoRequests(
             : `${JSON.stringify({ id, ok: false })}\n`,
           flush ? () => flush.resolve() : undefined
         )
+      } else {
+        flush?.resolve()
       }
     } catch (error) {
+      flush?.resolve()
       const message = error instanceof Error ? error.message : String(error)
       console.error(`[mygorca-control] ${op} failed:`, message)
       if (!connection.destroyed) {

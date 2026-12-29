@@ -219,7 +219,7 @@ export async function initializeReadyFoundation(): Promise<void> {
   )
   installElectronProxyRequestGuard(session.defaultSession)
   void state.initialProxyApplicationReady.then(async () => {
-    if (app.isPackaged) {
+    if (!isSelfHostedBuild() && app.isPackaged) {
       const { scheduleBunAotPolicyLiveUpdates } =
         await import('../runtime/bun-aot-runtime-early-safety')
       scheduleBunAotPolicyLiveUpdates({
@@ -229,7 +229,7 @@ export async function initializeReadyFoundation(): Promise<void> {
         onWillQuit: (cleanup) => app.once('will-quit', cleanup)
       })
     }
-    if (!state.isServeMode && process.platform === 'win32') {
+    if (!isSelfHostedBuild() && !state.isServeMode && process.platform === 'win32') {
       const { startWslHostsPolicyLiveUpdates } =
         await import('../wsl/host-lifecycle/wsl-hosts-policy-live-update')
       startWslHostsPolicyLiveUpdates()

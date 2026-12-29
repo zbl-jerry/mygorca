@@ -4,7 +4,7 @@
 
 ## 构建
 
-按仓库工具版本文件准备 Node、pnpm、Bun 和 Go。在已安装根目录、`cloud` 和 `mobile` 工作区依赖的干净副本中执行。原生终端、sidecar 和 provider-exec 的构建步骤见 [验证工作流](../../.github/workflows/mygorca-verify.yml)。
+按仓库工具版本文件准备 Node、pnpm、Bun 和 Go。在已安装根目录、`cloud` 和 `mobile` 工作区依赖的干净副本中执行（本地安装根目录依赖时带上 `ORCA_SELF_HOSTED=1` 或 `ELECTRON_SKIP_BINARY_DOWNLOAD=1`，`postinstall` 会跳过 Electron 二进制下载与 Electron ABI 重建，仅构建工作区包与 Node/Bun 工具链）。原生终端、sidecar 和 provider-exec 的构建步骤见 [验证工作流](../../.github/workflows/mygorca-verify.yml)。
 
 ```sh
 export ORCA_BACKGROUND_LAUNCH=1 ORCA_SELF_HOSTED=1 ORCAD_OMIT_AGENT_BROWSER=1

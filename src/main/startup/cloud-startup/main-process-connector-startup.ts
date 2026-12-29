@@ -3,7 +3,10 @@ import { teamSharingOn } from '../../bots/team-share/team-sharing-switch'
 import { app } from 'electron'
 import { SharedBotHostStore } from '../../bots/shared-with-me/shared-bot-host-store'
 import { keptSharedHostRegistry } from '../../bots/shared-with-me/shared-bot-host-key'
-import { setSharedHosts } from '../../../shared/remote-runtime/pairing/shared-host-keys'
+import {
+  NO_SHARED_HOSTS,
+  setSharedHosts
+} from '../../../shared/remote-runtime/pairing/shared-host-keys'
 import { join } from 'node:path'
 import type { ConnectorHost } from '../../connector-cloud/connector-host-install'
 import { registerSharedBotHostsHandlers } from '../../ipc/shared-bot-hosts'
@@ -27,7 +30,11 @@ import {
  * Created before the window exists, so its sign-in and sign-out hooks always find it.
  */
 export function installMainProcessConnectorCloud(serve: boolean): void {
-  if (isSelfHostedBuild() || isMainProcessCloudFenced() || !state.core.runtime || !state.store) {
+  if (isSelfHostedBuild()) {
+    setSharedHosts(NO_SHARED_HOSTS)
+    return
+  }
+  if (isMainProcessCloudFenced() || !state.core.runtime || !state.store) {
     return
   }
   const runtime = state.core.runtime

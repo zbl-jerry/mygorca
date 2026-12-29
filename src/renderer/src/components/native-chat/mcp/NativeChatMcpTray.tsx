@@ -29,6 +29,8 @@ import {
   McpServerSignInDialog,
   type McpSignInServer
 } from '@/components/settings/mcp-servers/McpServerSignInDialog'
+import { selfHosted } from '@/lib/self-hosted'
+import { isMygoRelaySettingsTarget } from '@/components/settings/host-scope/settings-host-scope'
 import { useStableMcpTarget } from '@/components/settings/mcp-servers/use-mcp-servers'
 import { useSettingsHostLabel } from '@/components/settings/host-scope/use-host-setting'
 import { NativeChatComposerTabStrip } from '../composer/controls/NativeChatComposerTabStrip'
@@ -119,6 +121,7 @@ export function NativeChatMcpTray({
     [agent, panel.servers, problems]
   )
   const hostName = useSettingsHostLabel(host)
+  const canSignInWithOrca = !selfHosted && !isMygoRelaySettingsTarget(host)
   const [signingIn, setSigningIn] = useState<McpSignInServer | null>(null)
   const signInWithOrca = useCallback((server: AgentSessionMcpServer) => {
     if (server.orca?.url) {
@@ -130,7 +133,7 @@ export function NativeChatMcpTray({
       <NativeChatMcpTrayView
         state={servers === panel.servers ? panel : { ...panel, servers }}
         hostName={hostName}
-        signInWithOrca={signInWithOrca}
+        signInWithOrca={canSignInWithOrca ? signInWithOrca : undefined}
         agentLabel={agentLabel}
         runtime={panel.runtime}
         run={(operation) => void panel.run(operation)}
@@ -142,15 +145,17 @@ export function NativeChatMcpTray({
         onClose={onClose}
         {...(managed ? { manageServers: () => openMcpServersSettings(host) } : {})}
       />
-      <McpServerSignInDialog
-        target={host}
-        hostName={hostName}
-        server={signingIn}
-        onClose={() => {
-          setSigningIn(null)
-          void readAgain()
-        }}
-      />
+      {canSignInWithOrca ? (
+        <McpServerSignInDialog
+          target={host}
+          hostName={hostName}
+          server={signingIn}
+          onClose={() => {
+            setSigningIn(null)
+            void readAgain()
+          }}
+        />
+      ) : null}
     </>
   )
 }

@@ -18,6 +18,25 @@ import {
 } from './gh-retry-policy'
 
 const DEFAULT_GLAB_EXEC_TIMEOUT_MS = 30_000
+const SELF_HOSTED_GLAB_TOKEN_KEYS = new Set(['GITLAB_TOKEN', 'GLAB_TOKEN'])
+
+function stripSelfHostedGlabEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const next: NodeJS.ProcessEnv = {}
+  for (const key of Object.keys(env)) {
+    if (SELF_HOSTED_GLAB_TOKEN_KEYS.has(key.toUpperCase())) {
+      continue
+    }
+    const value = env[key]
+    next[key] =
+      key.toUpperCase() === 'WSLENV'
+        ? value
+            ?.split(':')
+            .filter((part) => !SELF_HOSTED_GLAB_TOKEN_KEYS.has(part.split('/')[0].toUpperCase()))
+            .join(':')
+        : value
+  }
+  return next
+}
 
 export type GlabExecOptions = Omit<GitExecOptions, 'cwd'> & {
   cwd?: string
@@ -56,11 +75,7 @@ export async function glabExecFileAsync(
   ;({ args, options } = redirectPortedHostnameToEnv(args, options))
   // WSLENV is not extended, so wsl.exe-routed glab keeps the distro's proxy like WSL terminals.
   const baseEnv = isSelfHostedBuild()
-    ? Object.fromEntries(
-        Object.entries(options.env ?? process.env).filter(
-          ([key]) => key !== 'GITLAB_TOKEN' && key !== 'GLAB_TOKEN'
-        )
-      )
+    ? stripSelfHostedGlabEnv(options.env ?? process.env)
     : options.env
   const env = withConfiguredProxyEnv(baseEnv)
   let resolved = await resolveCommandAsync('glab', args, options.cwd, options.wslDistro, { env })

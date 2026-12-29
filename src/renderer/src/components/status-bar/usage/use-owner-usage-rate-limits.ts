@@ -1,3 +1,4 @@
+import { selfHosted } from '@/lib/self-hosted'
 import type { RpcResultByMethod } from '../../../../../shared/rpc-contract/rpc-result-by-method'
 import { visibleAccountHostId } from '@/lib/workspace/ownership/visible-account-surface'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
@@ -139,7 +140,7 @@ export function useOwnerUsageRateLimits(
   useEffect(() => {
     const returnedToLocal = isOwnerReturnToLocal(previousOwner.current, owner)
     previousOwner.current = owner
-    if (returnedToLocal) {
+    if (!selfHosted && returnedToLocal) {
       void window.api.rateLimits
         .refreshOnOwnerReturn()
         .catch((error) => console.warn('[usage] owner-return refresh failed', error))

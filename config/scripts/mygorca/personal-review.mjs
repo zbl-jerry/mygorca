@@ -64,9 +64,32 @@ export function verifyFeed(dir, work, app, version, pins) {
   assert(
     Array.isArray(manifest.deltas) && manifest.deltas.length >= 1 && manifest.deltas.length <= 3
   )
-  const assetBase = process.env.MYGORCA_PERSONAL_UPDATE_ASSET_URL
-    ? `${process.env.MYGORCA_PERSONAL_UPDATE_ASSET_URL.replace(/\/+$/, '')}/`
-    : updates.url
+  let assetBase = updates.url
+  const rawAssetUrl = process.env.MYGORCA_PERSONAL_UPDATE_ASSET_URL?.trim()
+  if (rawAssetUrl) {
+    const parsed = new URL(rawAssetUrl)
+    const feedUrl = new URL(updates.url)
+    assert(
+      parsed.protocol === 'https:' &&
+        parsed.origin === feedUrl.origin &&
+        !parsed.username &&
+        !parsed.password &&
+        !parsed.search &&
+        !parsed.hash &&
+        /^\/[A-Za-z0-9._~/-]*$/.test(parsed.pathname) &&
+        !parsed.pathname.split('/').includes('..'),
+      `Invalid MYGORCA_PERSONAL_UPDATE_ASSET_URL: ${rawAssetUrl}`
+    )
+    const feedGithub = updates.url.match(/^(https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/)/i)
+    parsed.pathname = `${parsed.pathname.replace(/\/+$/, '')}/`
+    if (feedGithub) {
+      assert(
+        parsed.href.toLowerCase().startsWith(feedGithub[1].toLowerCase()),
+        `MYGORCA_PERSONAL_UPDATE_ASSET_URL must stay under ${feedGithub[1]}`
+      )
+    }
+    assetBase = parsed.href
+  }
   const files = { [name]: sha256(raw), [`${name}.sig`]: sha256(sig) }
   function artifact(record, kind, from) {
     const suffix = kind === 'archive' ? '.tar.gz' : `-from-${from}.delta`

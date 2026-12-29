@@ -52,7 +52,7 @@ function WebSelfHostedAdvancedPane(props: AdvancedPaneProps): React.JSX.Element 
     <div className="space-y-10">
       {showHostProxy ? (
         <SettingsGroup title={t('web.mygo.hostProxyTitle', 'Host proxy')}>
-          <AdvancedNetworkSettingsSection {...props} />
+          <AdvancedNetworkSettingsSection {...props} forceVisible />
         </SettingsGroup>
       ) : null}
       <SearchableSetting {...entries.claudeProfiles}>
