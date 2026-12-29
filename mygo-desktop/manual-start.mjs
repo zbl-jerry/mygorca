@@ -33,7 +33,7 @@ export function enableManualStart(work, tools) {
   const rollback = readFileSync(source, 'utf8')
   if (
     createHash('sha256').update(rollback).digest('hex') !==
-    'd23ddcbe3f337c5ba87e8bb6d5d461e3d4ea1d43d3018ee2726ccd2dcaf9d68c'
+    '07e09341cf117958509af4c8a2ddc63411d9df3118c99bdbfe374d052ff930e0'
   ) {
     throw new Error('Review MyGo startup confirmation before changing the pinned version')
   }
@@ -106,7 +106,7 @@ func checkUpdatedStart(target, version string) bool {
   const install = readFileSync(updater, 'utf8')
   if (
     createHash('sha256').update(install).digest('hex') !==
-    'c50d52ff57add4aa9b05c1caefa276e87d0f769bfd5d7dab63ffcabe44392d2e'
+    '193db99a31177177027761ef7a0204d440019874cb839431389520dcded9930d'
   ) {
     throw new Error('Review the MyGo bundle swap before changing the pinned version')
   }

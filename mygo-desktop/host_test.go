@@ -220,7 +220,7 @@ func TestBundledHost(t *testing.T) {
 	if err := os.Symlink(filepath.Join(assets, "renderer-web"), filepath.Join(other, "renderer-web")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(filepath.Join(other, "orcad"), 0700); err != nil {
+	if err := os.Mkdir(filepath.Join(other, bundledOrcadDir), 0700); err != nil {
 		t.Fatal(err)
 	}
 	for _, build := range []struct{ version, hash string }{
@@ -228,7 +228,7 @@ func TestBundledHost(t *testing.T) {
 		{h.recovery.Build, "0123456789abcdef"},
 	} {
 		for name, value := range map[string]string{".version": build.version, ".build-hash": build.hash} {
-			if err := os.WriteFile(filepath.Join(other, "orcad", name), []byte(value+"\n"), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(other, bundledOrcadDir, name), []byte(value+"\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
 		}

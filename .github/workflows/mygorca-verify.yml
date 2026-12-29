@@ -191,7 +191,7 @@ jobs:
           set -euo pipefail
           signing_home=$(mktemp -d "$RUNNER_TEMP/mygorca-signing.XXXXXXXX")
           trap 'rm -rf -- "$signing_home"' EXIT
-          export MYGORCA_HOST="$PWD/mygo-desktop/resources/orcad" MYGORCA_WEB="$PWD/mygo-desktop/resources/renderer-web"
+          export MYGORCA_HOST="$PWD/mygo-desktop/resources/orcad-runtime" MYGORCA_WEB="$PWD/mygo-desktop/resources/renderer-web"
           GOPATH=$(go env GOPATH)
           GOCACHE=$(go env GOCACHE)
           export GOPATH GOCACHE
@@ -208,13 +208,13 @@ jobs:
           (cd out/mygorca-macos && shasum -a 256 -c ./*.dmg.sha256 && codesign --verify --strict --deep Mygorca.app)
           export MYGORCA_SMOKE_RESOURCES="$PWD/out/mygorca-macos/Mygorca.app/Contents/Resources"
           (cd mygo-desktop && go test -count=1 ./... && go vet ./...)
-          MYGORCA_HOST="$MYGORCA_SMOKE_RESOURCES/orcad" node config/scripts/mygorca/package-host.mjs
+          MYGORCA_HOST="$MYGORCA_SMOKE_RESOURCES/orcad-runtime" node config/scripts/mygorca/package-host.mjs
       - name: Sign and verify the final host archive with an ephemeral identity
         shell: bash
         run: |
           set -euo pipefail
           host=out/orcad-bun
-          if [ "$RUNNER_OS" = macOS ]; then host=out/mygorca-macos/Mygorca.app/Contents/Resources/orcad; fi
+          if [ "$RUNNER_OS" = macOS ]; then host=out/mygorca-macos/Mygorca.app/Contents/Resources/orcad-runtime; fi
           target=$(cat "$host/.server-target")
           build=$(cat "$host/.build-hash")
           version=$(node config/scripts/mygorca/release-inventory.mjs version)

@@ -122,7 +122,7 @@ try {
   cpSync(resolve(source, config.macos.icon), join(work, 'AppIcon.icns'))
   config.macos.icon = 'AppIcon.icns'
   writeFileSync(join(work, 'mygo.json'), JSON.stringify(config))
-  cpSync(orcad, join(work, 'resources/orcad'), { recursive: true, verbatimSymlinks: true })
+  cpSync(orcad, join(work, 'resources/orcad-runtime'), { recursive: true, verbatimSymlinks: true })
   cpSync(
     join(source, '../resources/notification-sounds'),
     join(work, 'resources/notification-sounds'),

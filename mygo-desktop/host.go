@@ -70,9 +70,12 @@ var portOccupied = errors.New("local port occupied")
 var versionPattern = regexp.MustCompile(`^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\+[a-f0-9]{12}$`)
 var hashPattern = regexp.MustCompile(`^[a-f0-9]{16}$`)
 
+// Keep the host directory name distinct from the `orcad` binary so a sibling `resources/` folder is not treated as a macOS shallow bundle.
+const bundledOrcadDir = "orcad-runtime"
+
 func bundledBuild(assets string) (string, string, error) {
 	read := func(name string, pattern *regexp.Regexp) string {
-		path := filepath.Join(assets, "orcad", name)
+		path := filepath.Join(assets, bundledOrcadDir, name)
 		info, err := os.Lstat(path)
 		if err != nil || !info.Mode().IsRegular() {
 			return ""
@@ -330,7 +333,7 @@ func startWithRecovery(root, assets string, save func(recovery) error) (*host, e
 	} else if !os.IsNotExist(err) {
 		return nil, err
 	}
-	orcadPath := filepath.Join(assets, "orcad", "orcad")
+	orcadPath := filepath.Join(assets, bundledOrcadDir, "orcad")
 	cmd := exec.Command(orcadPath, args...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Dir = root

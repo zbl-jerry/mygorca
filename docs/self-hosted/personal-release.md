@@ -25,7 +25,7 @@ shasum -a 256 "$base/Contents/MacOS/Mygorca"
 export MYGORCA_VERSION=1.4.214.28
 node mygo-desktop/package.mjs --self-signed || exit 1
 app="$PWD/out/mygorca-macos/Mygorca.app"
-MYGORCA_HOST="$app/Contents/Resources/orcad" node config/scripts/mygorca/package-host.mjs
+MYGORCA_HOST="$app/Contents/Resources/orcad-runtime" node config/scripts/mygorca/package-host.mjs
 ```
 
 `personal-update-key.mjs` creates the owner-only `~/.mygorca/macos/personal-update.key` once. Rerunning it prints the existing base64 public key without replacing the private key. Back up the private key securely outside the delivery directory. Reuse the same signing identity, feed URL and public key for every base and target.

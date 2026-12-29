@@ -6,7 +6,7 @@
 
 - **Isolated host launch (`host.go`)**:
   - Uses `~/Library/Application Support/Mygorca` (`0700`) and Keychain service `com.mygorca.desktop`.
-  - Spawns bundled `Resources/orcad/orcad --bind 127.0.0.1 --port <port> --web-client-root <Resources/renderer-web> --json` in its own session (`Setsid: true`) with `ORCA_SELF_HOSTED=1`, `UV_THREADPOOL_SIZE>=16`, and default `BUN_OPTIONS=--smol`.
+  - Spawns bundled `Resources/orcad-runtime/orcad --bind 127.0.0.1 --port <port> --web-client-root <Resources/renderer-web> --json` in its own session (`Setsid: true`) with `ORCA_SELF_HOSTED=1`, `UV_THREADPOOL_SIZE>=16`, and default `BUN_OPTIONS=--smol`.
   - Verifies `orca_server_ready` schema, `runtimeId`, `boundEndpoint`, terminal daemon health, build version/hash, and byte-for-byte `/web-index.html` integrity before opening the window.
   - Auto-imports the first-run local runtime pairing fragment; subsequent runs pass `--no-pairing` and reuse the migrated WebCrypto device key.
 - **Origin & bridge isolation (`main.go`, `desktop_bridge.go`, `restart.go`)**:

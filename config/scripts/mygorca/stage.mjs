@@ -154,7 +154,7 @@ if (!review && !process.argv.includes('--check')) {
   }
   const temp = mkdtempSync(join(root, 'mygo-desktop/.resources-'))
   try {
-    cpSync(host, join(temp, 'orcad'), { recursive: true })
+    cpSync(host, join(temp, 'orcad-runtime'), { recursive: true })
     cpSync(web, join(temp, 'renderer-web'), { recursive: true })
     renameSync(temp, destination)
   } finally {

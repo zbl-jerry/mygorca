@@ -156,7 +156,7 @@ export function verifyPackages(dir, work, candidate, pins, checkFeed) {
       run('plutil', '-extract', 'CFBundleVersion', 'raw', join(app, 'Contents/Info.plist')).trim(),
       version
     )
-    const root = join(app, 'Contents/Resources/orcad')
+    const root = join(app, 'Contents/Resources/orcad-runtime')
     const actual = inventory(root).map(({ name, sha256 }) => ({ name, sha256 }))
     assert.deepEqual(
       actual.sort((a, b) => a.name.localeCompare(b.name)),

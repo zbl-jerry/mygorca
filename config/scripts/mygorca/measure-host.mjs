@@ -22,7 +22,7 @@ import { summarizeBenchmarkSamples } from '../performance/measurement/benchmark-
 assert(process.platform === 'darwin' && process.arch === 'arm64')
 assert.equal(process.env.ORCA_BACKGROUND_LAUNCH, '1')
 const app = realpathSync(resolve('out/mygorca-macos/Mygorca.app'))
-const folder = join(app, 'Contents/Resources/orcad')
+const folder = join(app, 'Contents/Resources/orcad-runtime')
 const host = join(folder, 'orcad')
 const hashHost = () => createHash('sha256').update(readFileSync(host)).digest('hex')
 const hostSha256 = hashHost()

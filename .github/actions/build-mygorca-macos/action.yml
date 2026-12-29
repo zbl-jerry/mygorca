@@ -123,7 +123,7 @@ runs:
         GOPATH=$(go env GOPATH)
         GOCACHE=$(go env GOCACHE)
         export GOPATH GOCACHE
-        export MYGORCA_HOST="$PWD/mygo-desktop/resources/orcad"
+        export MYGORCA_HOST="$PWD/mygo-desktop/resources/orcad-runtime"
         export MYGORCA_WEB="$PWD/mygo-desktop/resources/renderer-web"
 
         if [ -n "$MYGORCA_PERSONAL_UPDATE_PRIVATE_KEY" ]; then
@@ -139,7 +139,7 @@ runs:
         HOME="$signing_home" node mygo-desktop/package.mjs --self-signed
         (cd out/mygorca-macos && shasum -a 256 -c ./*.dmg.sha256 && codesign --verify --strict --deep Mygorca.app)
 
-        host="$PWD/out/mygorca-macos/Mygorca.app/Contents/Resources/orcad"
+        host="$PWD/out/mygorca-macos/Mygorca.app/Contents/Resources/orcad-runtime"
         MYGORCA_HOST="$host" node config/scripts/mygorca/package-host.mjs
         target=$(cat "$host/.server-target")
         build=$(cat "$host/.build-hash")

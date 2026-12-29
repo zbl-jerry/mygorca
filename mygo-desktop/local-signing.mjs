@@ -239,7 +239,7 @@ export function prepareLocalSigner(work, init, output) {
     }
   }
   return (app, config) => {
-    const orcad = join(app, 'Contents/Resources/orcad')
+    const orcad = join(app, 'Contents/Resources/orcad-runtime')
     const identity = signHost(orcad, config.identifier, sign, work)
     sign(app, config.identifier)
     const volume = join(work, 'volume')

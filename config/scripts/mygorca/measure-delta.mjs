@@ -16,7 +16,7 @@ const pkg = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'))
 const bun = execFileSync('which', ['bun'], { encoding: 'utf8' }).trim()
 assert.equal(execFileSync(bun, ['-v'], { encoding: 'utf8' }).trim(), pkg.devDependencies.bun)
 const variants = ['compiled', 'node', 'bun']
-const folder = (kind, rev) => join(work, kind, rev, 'Contents/Resources/orcad')
+const folder = (kind, rev) => join(work, kind, rev, 'Contents/Resources/orcad-runtime')
 const sqlite = 'out/mygorca-libs/darwin-arm64/orcad.libsqlite3.dylib'
 for (const rev of ['old', 'new']) {
   if (rev === 'new') {
