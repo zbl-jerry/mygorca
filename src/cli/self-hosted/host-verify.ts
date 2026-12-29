@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process'
+import { runProcessSync, spawnProcess } from '@orca/process-host'
 import { createHash, createPublicKey, verify } from 'node:crypto'
 import { once } from 'node:events'
 import { existsSync, readFileSync } from 'node:fs'
@@ -64,35 +64,74 @@ export async function verifyArchiveBundleContents(
     ['.server-target', target],
     ['.build-hash', build]
   ] as const) {
-    const content = execFileSync('/usr/bin/tar', ['-xzOf', '-', `${bundleDirName}/${file}`], {
+    const read = runProcessSync({
+      program: '/usr/bin/tar',
+      args: ['-xzOf', '-', `${bundleDirName}/${file}`],
       input: archiveData,
-      encoding: 'utf8',
-      maxBuffer: 4096,
-      timeout: 60000,
+      maxOutputBytes: 4096,
+      timeoutMs: 60000,
       env: { PATH: '/usr/bin:/bin' }
     })
-    if (content !== `${expected}\n`) {
+    if (read.timedOut) {
+      throw new Error(`Timed out reading archive ${file}`)
+    }
+    if (read.code !== 0) {
+      throw new Error(
+        `Failed to read archive ${file}: ${read.stderr.trim() || read.signal || read.code}`
+      )
+    }
+    if (read.stdout !== `${expected}\n`) {
       throw new Error(`Unexpected archive ${file}`)
     }
   }
-  const tar = spawn('/usr/bin/tar', ['-xzOf', '-', `${bundleDirName}/orcad`], {
+  const tar = spawnProcess({
+    program: '/usr/bin/tar',
+    args: ['-xzOf', '-', `${bundleDirName}/orcad`],
     env: { PATH: '/usr/bin:/bin' },
-    timeout: 60000,
     stdio: ['pipe', 'pipe', 'inherit']
   })
+  if (!tar.stdin || !tar.stdout) {
+    tar.kill('SIGKILL')
+    throw new Error('Failed to open tar streams while verifying archive')
+  }
   const hash = createHash('sha256')
+  const closed = once(tar, 'close')
   let size = 0
-  const [[code]] = await Promise.all([
-    once(tar, 'close'),
-    pipeline([archiveData], tar.stdin),
-    pipeline(tar.stdout, async (chunks) => {
-      for await (const chunk of chunks) {
-        size += (chunk as Buffer).length
-        hash.update(chunk as Buffer)
-      }
-    })
-  ])
-  if (code !== 0 || !size || hash.digest('hex').slice(0, 16) !== build) {
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    tar.kill('SIGKILL')
+  }, 60000)
+  timer.unref?.()
+  let code: unknown
+  try {
+    const [[exitCode]] = await Promise.all([
+      closed,
+      pipeline([archiveData], tar.stdin),
+      pipeline(tar.stdout, async (chunks) => {
+        for await (const chunk of chunks) {
+          size += (chunk as Buffer).length
+          hash.update(chunk as Buffer)
+        }
+      })
+    ])
+    code = exitCode
+  } catch (error) {
+    tar.kill('SIGKILL')
+    await closed.catch(() => {})
+    if (!timedOut) {
+      throw error
+    }
+  } finally {
+    clearTimeout(timer)
+  }
+  if (timedOut) {
+    throw new Error('Timed out reading orcad from host archive')
+  }
+  if (code !== 0) {
+    throw new Error(`Failed to read orcad from host archive: ${tar.signalCode || code}`)
+  }
+  if (!size || hash.digest('hex').slice(0, 16) !== build) {
     throw new Error('Missing or mismatched orcad executable inside archive')
   }
 }

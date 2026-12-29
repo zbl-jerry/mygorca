@@ -15,7 +15,7 @@ function writeVersionIfRequested(argv: readonly string[]): boolean {
   }
   const version = readOrcaCliVersion()
   if (!version) {
-    process.stderr.write('Could not determine the Orca version for this build.\n')
+    process.stderr.write('Could not determine the CLI version for this build.\n')
     process.exitCode = 1
     return true
   }
@@ -49,20 +49,22 @@ export async function main(
 }
 
 export async function runCliEntry(argv: string[]): Promise<void> {
-  if (writeVersionIfRequested(argv)) {
-    return
+  try {
+    if (writeVersionIfRequested(argv)) {
+      return
+    }
+    const cwd = resolveInvocationCwd()
+    if (await runEarlyCommand(argv, cwd)) {
+      return
+    }
+    const { runCliExecutable } = await import('./cli-main.js')
+    await runCliExecutable(argv, cwd)
+  } catch (error) {
+    process.stderr.write(`${errorMessage(error)}\n`)
+    process.exitCode = 1
   }
-  const cwd = resolveInvocationCwd()
-  if (await runEarlyCommand(argv, cwd)) {
-    return
-  }
-  const { runCliExecutable } = await import('./cli-main.js')
-  await runCliExecutable(argv, cwd)
 }
 
 if (require.main === module) {
-  void runCliEntry(process.argv.slice(2)).catch((error) => {
-    process.stderr.write(`${errorMessage(error)}\n`)
-    process.exitCode = 1
-  })
+  void runCliEntry(process.argv.slice(2))
 }

@@ -1,8 +1,7 @@
-import { execFile } from 'node:child_process'
+import { runProcess } from '@orca/process-host'
 import { constants } from 'node:fs'
 import { access, stat } from 'node:fs/promises'
 import { delimiter, isAbsolute, join } from 'node:path'
-import { promisify } from 'node:util'
 
 export async function detectExternalTools() {
   if (process.env.ORCA_SELF_HOSTED !== '1' || !['darwin', 'linux'].includes(process.platform)) {
@@ -29,15 +28,20 @@ export async function detectExternalTools() {
       throw new Error('Cannot check Cua Driver')
     }
     try {
-      const { stdout } = await promisify(execFile)(file, ['--version'], {
+      const result = await runProcess({
+        program: file,
+        args: ['--version'],
         cwd: '/',
         env: { PATH: '/usr/bin:/bin', ORCA_BACKGROUND_LAUNCH: '1' },
-        timeout: 2500,
-        killSignal: 'SIGKILL',
-        maxBuffer: 4096
+        timeoutMs: 2500,
+        maxOutputBytes: 4096,
+        killOnOutputLimit: true
       })
+      if (result.timedOut || result.outputTruncated || result.code !== 0) {
+        return { installed: true, version: null }
+      }
       const version = /^(?:cua-driver\s+)?v?(\d+\.\d+\.\d+(?:[-+][\w.-]+)?)\b/i.exec(
-        stdout.trim()
+        result.stdout.trim()
       )?.[1]
       return { installed: true, version: version ?? null }
     } catch {

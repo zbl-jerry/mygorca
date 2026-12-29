@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { runProcessSync } from '@orca/process-host'
 import { isIP } from 'node:net'
 import { matchesProxyBypassRules } from '../../shared/network/proxy-bypass-rules'
 import {
@@ -118,21 +118,25 @@ export function readSystemProxy(): Env {
   if (process.platform !== 'darwin') {
     return {}
   }
-  let output: string
+  let result: ReturnType<typeof runProcessSync>
   try {
-    output = execFileSync('/usr/sbin/scutil', ['--proxy'], {
-      encoding: 'utf8',
-      timeout: 1500,
-      maxBuffer: 65536,
+    result = runProcessSync({
+      program: '/usr/sbin/scutil',
+      args: ['--proxy'],
+      timeoutMs: 1500,
+      maxOutputBytes: 65536,
       stdio: ['ignore', 'pipe', 'ignore']
     })
-  } catch (error) {
-    if (error instanceof Error && 'code' in error && error.code === 'ETIMEDOUT') {
-      throw new ProxySettingsError('macOS proxy lookup timed out.')
-    }
+  } catch {
     throw new ProxySettingsError('Could not read macOS system proxy settings.')
   }
-  return parseMacSystemProxy(output)
+  if (result.timedOut) {
+    throw new ProxySettingsError('macOS proxy lookup timed out.')
+  }
+  if (result.code !== 0) {
+    throw new ProxySettingsError('Could not read macOS system proxy settings.')
+  }
+  return parseMacSystemProxy(result.stdout)
 }
 
 function get(env: Env, key: string): string | undefined {

@@ -116,6 +116,8 @@ jobs:
             src/main/runtime/rpc/methods/client-state/host-setting-writers.test.ts \
             src/main/persistence/bot-workspaces-cleanup-cohort.test.ts \
             src/main/runtime/rpc/server/relayed-browser-settings.test.ts \
+            src/main/runtime/rpc/server/runtime-client-relay-admission.test.ts \
+            src/renderer/src/components/editor/notebook/kernel/ipynb-kernel-session.test.ts \
             src/main/github/accounts/auth-diagnose.test.ts \
             src/main/rate-limits/providers/claude/claude-oauth-credentials.test.ts \
             --maxWorkers=2
@@ -133,6 +135,7 @@ jobs:
             src/main/antigravity/sessions/antigravity-session-store.test.ts \
             src/main/orcad/credentials/orcad-plaintext-credential-migration.test.ts \
             src/main/persistence/loading-store/profile-loading/legacy-opencode-go-api-key-migration.test.ts \
+            src/main/managed-data-accounts/profile-removal-recovery.test.ts \
             --maxWorkers=2
 
   mygo-desktop:

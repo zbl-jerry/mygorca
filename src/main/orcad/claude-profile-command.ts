@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { normalizeProxyUrl } from '../../shared/network/network-proxy'
 import { readProfileStateDomain } from '../persistence/profile-state/documents/profile-state-domain-reader'
-import { spawn } from 'node:child_process'
+import { spawnProcess } from '@orca/process-host'
 import { once } from 'node:events'
 import { join } from 'node:path'
 import { ClaudeEnvProfiles } from '../claude/claude-env-profiles'
@@ -69,7 +69,9 @@ async function runAdmittedCommand(
       !managed && automationId ? Number(automationId) : undefined
     )
     admission.assertActive()
-    const child = spawn(executable, ['--setting-sources=', '--session-id', providerId], {
+    const child = spawnProcess({
+      program: executable,
+      args: ['--setting-sources=', '--session-id', providerId],
       env,
       stdio: 'inherit'
     })

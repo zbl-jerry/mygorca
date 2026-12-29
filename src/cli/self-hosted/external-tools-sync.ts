@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { runProcessSync } from '@orca/process-host'
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -73,27 +73,33 @@ function probeCommandVersion(
   const candidates = [command, ...fallbackPaths]
   for (const candidate of candidates) {
     try {
-      const resolved =
-        candidate.includes('/') || candidate.includes('\\')
-          ? existsSync(candidate)
-            ? candidate
-            : null
-          : execFileSync('/usr/bin/which', [candidate], {
-              encoding: 'utf8',
-              stdio: ['ignore', 'pipe', 'ignore'],
-              timeout: 2000
-            }).trim() || null
+      let resolved: string | null = null
+      if (candidate.includes('/') || candidate.includes('\\')) {
+        resolved = existsSync(candidate) ? candidate : null
+      } else {
+        const whichResult = runProcessSync({
+          program: '/usr/bin/which',
+          args: [candidate],
+          stdio: ['ignore', 'pipe', 'ignore'],
+          timeoutMs: 2000
+        })
+        resolved =
+          !whichResult.timedOut && whichResult.code === 0 ? whichResult.stdout.trim() || null : null
+      }
       if (!resolved) {
         continue
       }
       let version: string | null = null
       try {
-        const out = execFileSync(resolved, ['--version'], {
-          encoding: 'utf8',
+        const versionResult = runProcessSync({
+          program: resolved,
+          args: ['--version'],
           stdio: ['ignore', 'pipe', 'ignore'],
-          timeout: 2000
-        }).trim()
-        version = out.split(/\r?\n/)[0] || null
+          timeoutMs: 2000
+        })
+        if (!versionResult.timedOut && versionResult.code === 0) {
+          version = versionResult.stdout.trim().split(/\r?\n/)[0] || null
+        }
       } catch {
         version = null
       }

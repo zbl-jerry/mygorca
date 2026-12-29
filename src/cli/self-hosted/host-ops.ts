@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { runProcessSync } from '@orca/process-host'
 import {
   copyFileSync,
   existsSync,
@@ -130,10 +130,18 @@ async function runHostUpgrade(argv: string[]): Promise<void> {
   try {
     const archiveTmp = join(stageParent, expectedArchiveName)
     writeFileSync(archiveTmp, archiveData, { mode: 0o600 })
-    execFileSync('/usr/bin/tar', ['-xzf', archiveTmp, '-C', stageParent], {
+    const extract = runProcessSync({
+      program: '/usr/bin/tar',
+      args: ['-xzf', archiveTmp, '-C', stageParent],
       env: { PATH: '/usr/bin:/bin' },
-      timeout: 60000
+      timeoutMs: 60000
     })
+    if (extract.timedOut) {
+      throw new Error('Timed out extracting host archive')
+    }
+    if (extract.code !== 0) {
+      throw new Error(extract.stderr.trim() || 'Failed to extract host archive')
+    }
     const extractedDir = join(stageParent, bundleName)
     verifyExtractedChecksums(extractedDir)
 
@@ -172,11 +180,19 @@ async function runHostUpgrade(argv: string[]): Promise<void> {
       }
       renameSync(stagedTarget, installDir)
       swappedIn = true
-      execFileSync(join(installDir, 'orcad'), ['--version'], {
-        encoding: 'utf8',
-        timeout: 15000,
+      const smoke = runProcessSync({
+        program: join(installDir, 'orcad'),
+        args: ['--version'],
+        timeoutMs: 15000,
         env: { ...process.env, ORCA_SELF_HOSTED: '1', ORCA_BACKGROUND_LAUNCH: '1' }
       })
+      if (smoke.timedOut || smoke.code !== 0) {
+        throw new Error(
+          smoke.timedOut
+            ? 'Timed out verifying upgraded orcad'
+            : smoke.stderr.trim() || `orcad --version exited with code ${smoke.code ?? 'unknown'}`
+        )
+      }
     } catch (error) {
       if (swappedIn && existsSync(installDir)) {
         rmSync(installDir, { recursive: true, force: true })
