@@ -126,7 +126,7 @@ async function main() {
         window.dispatchEvent(new Event(name))
       }
     })
-    // Cover the renderer’s 15s probe and the host’s randomized 15–45s update timer.
+    // ast-grep-ignore: test-no-real-time-wait -- A negative egress check must observe the 15s renderer probe and randomized 15–45s host timer across processes.
     await delay(50000)
     assert((await device()) === id)
     await browser.close()
