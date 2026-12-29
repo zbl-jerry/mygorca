@@ -1,6 +1,6 @@
 import { createHmac, randomBytes } from 'node:crypto'
 import { isIP } from 'node:net'
-import type { NetworkProxySettings } from '../../shared/network/network-proxy'
+import { firstNonEmptyEnv, type NetworkProxySettings } from '#shared/network/network-proxy'
 import { executionHostProxy, ProxySettingsError } from './execution-host-proxy'
 
 export function validBypass(rule: string): boolean {
@@ -35,7 +35,7 @@ function readHostProxy(settings: NetworkProxySettings): {
     for (const key of ['HTTP', 'HTTPS']) {
       const address = env[`${key}_PROXY`]
       const inherited = [key, 'ALL'].some((protocol) =>
-        (process.env[`${protocol.toLowerCase()}_proxy`] ?? process.env[`${protocol}_PROXY`])?.trim()
+        firstNonEmptyEnv(process.env, [`${protocol.toLowerCase()}_proxy`, `${protocol}_PROXY`])
       )
       const source = mode === 'system' && inherited ? 'environment' : mode
       const proxy = address ? new URL(address) : null

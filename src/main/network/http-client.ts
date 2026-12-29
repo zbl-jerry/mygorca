@@ -1,4 +1,3 @@
-import { executionHostRequestProxy } from './execution-host-proxy'
 import type { Session } from 'electron'
 import {
   buildConfiguredProxyEnv,
@@ -82,12 +81,11 @@ const nodeHttpClient: MainHttpClient = {
       if (local) {
         requestInit.redirect ??= 'error'
       }
-      return fetchWithNodeEnvProxy(
-        url,
-        requestInit,
-        local && requestInit.redirect !== 'follow' ? {} : executionHostRequestProxy(),
-        beforeSend
-      )
+      const proxy =
+        local && requestInit.redirect !== 'follow'
+          ? {}
+          : (await import('./execution-host-proxy.js')).executionHostRequestProxy()
+      return fetchWithNodeEnvProxy(url, requestInit, proxy, beforeSend)
     }
     if (init?.beforeSend) {
       const { beforeSend, ...requestInit } = init

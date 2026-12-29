@@ -3,6 +3,7 @@ import { isIP } from 'node:net'
 import { matchesProxyBypassRules } from '../../shared/network/proxy-bypass-rules'
 import {
   buildConfiguredProxyEnv,
+  firstNonEmptyEnv,
   normalizeProxyUrl,
   normalizeNoProxyRules,
   PROXY_BYPASS_RULES_MAX_LENGTH,
@@ -139,8 +140,8 @@ export function readSystemProxy(): Env {
   return parseMacSystemProxy(result.stdout)
 }
 
-function get(env: Env, key: string): string | undefined {
-  return (env[key.toLowerCase()] ?? env[key])?.trim() || undefined
+function proxyValue(env: Env, key: string): string | null {
+  return firstNonEmptyEnv(env, [key.toLowerCase(), key])
 }
 
 function httpProxy(raw: string): string {
@@ -208,10 +209,10 @@ export function executionHostRequestProxy(
     let selectedGeneralProxy = false
     for (const key of keys) {
       const source =
-        sources.find((layer) => get(layer, key) || get(layer, 'ALL_PROXY')) ??
+        sources.find((layer) => proxyValue(layer, key) || proxyValue(layer, 'ALL_PROXY')) ??
         (fallback ??= system())
-      const specific = get(source, key)
-      const raw = specific ?? get(source, 'ALL_PROXY')
+      const specific = proxyValue(source, key)
+      const raw = specific ?? proxyValue(source, 'ALL_PROXY')
       if (!raw && !source[socksFallback]) {
         continue
       }
@@ -221,7 +222,8 @@ export function executionHostRequestProxy(
           (layer) =>
             layer === source || layer.no_proxy !== undefined || layer.NO_PROXY !== undefined
         ) ?? source
-      const selected = normalizeNoProxyRules(checkBypassLength(get(rules, 'NO_PROXY') ?? ''))
+      const bypassRules = (rules.no_proxy ?? rules.NO_PROXY ?? '').trim()
+      const selected = normalizeNoProxyRules(checkBypassLength(bypassRules))
         .split(';')
         .filter((rule) => rule && rule.toLowerCase() !== '<-loopback>')
       const value = noProxyValue(selected)

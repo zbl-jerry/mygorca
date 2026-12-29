@@ -129,7 +129,9 @@ export async function verifyArchiveBundleContents(
     throw new Error('Timed out reading orcad from host archive')
   }
   if (code !== 0) {
-    throw new Error(`Failed to read orcad from host archive: ${tar.signalCode || code}`)
+    throw new Error(
+      `Failed to read orcad from host archive: ${tar.signalCode ?? tar.exitCode ?? 'unknown'}`
+    )
   }
   if (!size || hash.digest('hex').slice(0, 16) !== build) {
     throw new Error('Missing or mismatched orcad executable inside archive')
