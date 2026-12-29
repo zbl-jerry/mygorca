@@ -23,12 +23,13 @@ type PersistedSecretsFile = {
 
 export type PluginSecretsResult<T> = { ok: true; value: T } | { ok: false; error: string }
 
+const DISABLED_VAULT_ERROR = 'Plugin secret storage is disabled in self-hosted mode'
 const UNREADABLE_VAULT_ERROR = 'secret vault exists but could not be read; refusing to overwrite it'
 
 /** At-rest protection plugin secrets get; backs the `secrets.protection` host method. */
 export function pluginSecretsProtection(): SecretProtectionAssessment {
   if (isSelfHostedBuild()) {
-    return { level: 'unavailable', gap: 'Plugin secret storage is disabled in self-hosted mode.' }
+    return { level: 'unavailable', gap: DISABLED_VAULT_ERROR }
   }
   return assessSecretProtection()
 }
@@ -77,7 +78,7 @@ export class PluginSecretsStore {
 
   get(key: string): PluginSecretsResult<string | null> {
     if (isSelfHostedBuild()) {
-      return { ok: false, error: 'Plugin secret storage is disabled in self-hosted mode' }
+      return { ok: false, error: DISABLED_VAULT_ERROR }
     }
     const file = this.read()
     if (!file) {
@@ -99,7 +100,7 @@ export class PluginSecretsStore {
 
   set(key: string, value: string): PluginSecretsResult<true> {
     if (isSelfHostedBuild()) {
-      return { ok: false, error: 'Plugin secret storage is disabled in self-hosted mode' }
+      return { ok: false, error: DISABLED_VAULT_ERROR }
     }
     if (!safeStorage.isEncryptionAvailable()) {
       return { ok: false, error: 'OS-backed encryption is unavailable; secret not stored' }
@@ -133,7 +134,7 @@ export class PluginSecretsStore {
 
   delete(key: string): void {
     if (isSelfHostedBuild()) {
-      return
+      throw new Error(DISABLED_VAULT_ERROR)
     }
     const file = this.read()
     if (!file) {

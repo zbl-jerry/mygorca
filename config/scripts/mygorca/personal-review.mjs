@@ -67,10 +67,11 @@ export function verifyFeed(dir, work, app, version, pins) {
   let assetBase = updates.url
   const rawAssetUrl = process.env.MYGORCA_PERSONAL_UPDATE_ASSET_URL?.trim()
   if (rawAssetUrl) {
-    const parsed = new URL(rawAssetUrl)
+    const parsed = URL.parse(rawAssetUrl)
     const feedUrl = new URL(updates.url)
     assert(
-      parsed.protocol === 'https:' &&
+      parsed &&
+        parsed.protocol === 'https:' &&
         parsed.origin === feedUrl.origin &&
         !parsed.username &&
         !parsed.password &&
@@ -78,7 +79,7 @@ export function verifyFeed(dir, work, app, version, pins) {
         !parsed.hash &&
         /^\/[A-Za-z0-9._~/-]*$/.test(parsed.pathname) &&
         !parsed.pathname.split('/').includes('..'),
-      `Invalid MYGORCA_PERSONAL_UPDATE_ASSET_URL: ${rawAssetUrl}`
+      'Invalid MYGORCA_PERSONAL_UPDATE_ASSET_URL'
     )
     const feedGithub = updates.url.match(/^(https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/)/i)
     parsed.pathname = `${parsed.pathname.replace(/\/+$/, '')}/`

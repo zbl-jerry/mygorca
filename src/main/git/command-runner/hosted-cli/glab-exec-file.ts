@@ -18,7 +18,12 @@ import {
 } from './gh-retry-policy'
 
 const DEFAULT_GLAB_EXEC_TIMEOUT_MS = 30_000
-const SELF_HOSTED_GLAB_TOKEN_KEYS = new Set(['GITLAB_TOKEN', 'GLAB_TOKEN'])
+const SELF_HOSTED_GLAB_TOKEN_KEYS = new Set([
+  'GITLAB_TOKEN',
+  'GLAB_TOKEN',
+  'GITLAB_ACCESS_TOKEN',
+  'OAUTH_TOKEN'
+])
 
 function stripSelfHostedGlabEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const next: NodeJS.ProcessEnv = {}

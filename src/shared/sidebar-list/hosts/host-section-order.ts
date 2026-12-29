@@ -132,13 +132,11 @@ export function foldLocalSection(
     const ownerIdx = ownerKey
       ? result.findIndex((r) => r.type === 'header' && r.key === ownerKey)
       : -1
-    const insertAt =
-      ownerIdx !== -1
-        ? subtreeEnd(result, ownerIdx)
-        : (() => {
-            const firstHeaderIdx = result.findIndex((r) => r.type === 'header')
-            return firstHeaderIdx === -1 ? result.length : firstHeaderIdx
-          })()
+    // Direct entries precede child headers so collapsing a subgroup cannot hide its siblings.
+    let insertAt = ownerIdx + 1
+    while (insertAt < result.length && result[insertAt].type !== 'header') {
+      insertAt++
+    }
     result.splice(insertAt, 0, row)
   }
   rows.set(servingId, result)
