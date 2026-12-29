@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import type { GitHubRepoContext } from '../../../github/repositories/github-repository-identity'
-import { normalizeGhAccountBinding } from '../../../../shared/github/accounts/account-binding'
+import { normalizeGhAccountBinding } from '#shared/github/accounts/account-binding'
 import type { GhExecOptions } from './gh-exec-file'
 import { collectGhArgvHostSignals } from './gh-host-args'
 import type { ResolvedCommand } from '../host-routing/wsl-command-resolution'

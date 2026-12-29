@@ -1,3 +1,4 @@
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import { callAbortableRuntimeEnvironment } from '../../../runtime/rpc/calls/abortable-runtime-environment-call'
 import { unwrapRuntimeRpcResult } from '../../../runtime/rpc/calls/runtime-rpc-result'
 import type { PreloadApi } from '../../../../../preload/api-types'
@@ -5,7 +6,6 @@ import type { SearchResult } from '../../../../../shared/file-search/code-search
 import { assertFileMutationOwnershipCapability } from '../../../../../shared/file-write/file-mutation-ownership'
 import type { DirEntry } from '../../../../../shared/file-listing/directory-entry'
 import type { RuntimeRpcResponse } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
-import type { RuntimeStatus } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { SshConnectionState } from '../../../../../shared/remote-runtime/ssh/ssh-types'
 import { toRuntimeWorktreeSelector } from '../../../runtime/rpc/targets/runtime-worktree-selector'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
@@ -77,16 +77,20 @@ export function createFileApi(): Omit<NonNullable<PreloadApi['fs']>, keyof Route
     },
     readDir: async ({ executionHost, dirPath }) => {
       const { file, callRuntimeResult } = await resolveRead(dirPath, executionHost)
-      return callRuntimeResult<DirEntry[]>('files.readDir', {
-        worktree: toRuntimeWorktreeSelector(file.worktree.id),
-        relativePath: file.relativePath
-      })
+      return callRuntimeResult<Extract<RpcResultByMethod['files.readDir'], DirEntry[]>>(
+        'files.readDir',
+        {
+          worktree: toRuntimeWorktreeSelector(file.worktree.id),
+          relativePath: file.relativePath
+        }
+      )
     },
     grantRuntimeFilePreview,
     // Never minted here, so no viewer asks.
     readPreviewRange: async () => {
       throw new Error('Preview ranges are not available in the web client')
     },
+    forgetPreviewRevision: async () => {},
     readFile: async ({ executionHost, filePath }) => {
       const { file, callRuntimeResult } = await resolveRead(filePath, executionHost)
       return callRuntimeResult('files.readPreview', {
@@ -153,14 +157,10 @@ export function createFileApi(): Omit<NonNullable<PreloadApi['fs']>, keyof Route
     },
     listFiles: async ({ executionHost, rootPath, excludePaths }) => {
       const { file, callRuntimeResult } = await resolveRead(rootPath, executionHost)
-      const result = await callRuntimeResult<{ files: { relativePath: string }[] }>(
-        'files.listAll',
-        {
-          worktree: toRuntimeWorktreeSelector(file.worktree.id),
-          excludePaths
-        }
-      )
-      return result.files.map((entry) => entry.relativePath)
+      return callRuntimeResult('files.listAll', {
+        worktree: toRuntimeWorktreeSelector(file.worktree.id),
+        excludePaths
+      })
     },
     cancelListFiles: async () => {
       // Runtime RPC owns its timeout; no host-side search cancellation exists here.
@@ -189,6 +189,7 @@ export function createFileApi(): Omit<NonNullable<PreloadApi['fs']>, keyof Route
             useRegex: args.useRegex,
             includePattern: args.includePattern,
             excludePattern: args.excludePattern,
+            includeSkipsIgnored: args.includeSkipsIgnored,
             maxResults: args.maxResults
           },
           15_000,
@@ -214,6 +215,7 @@ export function createFileApi(): Omit<NonNullable<PreloadApi['fs']>, keyof Route
     abortAgentSessionAttachmentUpload: abortWebAgentSessionAttachmentUpload,
     onAgentSessionAttachmentUploadProgress: onWebAgentSessionAttachmentUploadProgress,
     // Why: the paired web client watches nothing, so there is no symlinked folder to add a watch for.
+    canWatchLinkedFolder: () => Promise.resolve(false),
     findSymlinkBelowRoot: () => Promise.resolve(null),
     resolveSymlinkedFiles: ({ filePaths }) => Promise.resolve(filePaths.map(() => null)),
     watchWorktree: () => Promise.resolve(undefined),
@@ -280,7 +282,7 @@ export function captureWebFileMutationSession(
       ),
     assertMutationSupported: async ({ pinConnection }) => {
       const epochBeforeProbe = client.connectionEpoch
-      const probe = await callBoundRuntimeEnvelope<RuntimeStatus>('status.get', undefined, 15000)
+      const probe = await callBoundRuntimeEnvelope('status.get', undefined, 15000)
       const status = unwrapRuntimeRpcResult(probe)
       assertFileMutationOwnershipCapability(status)
       if (!pinConnection && !environment.id.startsWith('mygorca-')) {
@@ -297,7 +299,7 @@ export function captureWebFileMutationSession(
     callRuntimeResult: callBoundRuntimeResult,
     getSshState: async (targetId) =>
       (
-        await callBoundRuntimeResult<{ state: SshConnectionState | null }>('ssh.getState', {
+        await callBoundRuntimeResult('ssh.getState', {
           targetId
         })
       ).state

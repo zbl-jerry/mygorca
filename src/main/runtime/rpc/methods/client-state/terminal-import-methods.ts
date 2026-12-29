@@ -13,7 +13,7 @@ import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 
 function settingsStoreForImport(context: RpcContext): { getSettings: () => GlobalSettings } {
   const base = getDefaultSettings('~')
-  const runtimeSettings = context.runtime.getClientSettings()
+  const runtimeSettings = context.runtime.parts.host.getClientSettings()
   return {
     getSettings: (): GlobalSettings => ({
       ...base,
@@ -29,6 +29,7 @@ export const terminalImportMethods = [
     name: 'settings.listFonts',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async () => ({ fonts: await listSystemFontFamilies() })
   }),
@@ -36,6 +37,7 @@ export const terminalImportMethods = [
     name: 'settings.previewGhosttyImport',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: TerminalConfigImportPreviewParam,
     handler: async (params, context) => {
       if (context.plugin || !isPersonCaller(context)) {
@@ -56,6 +58,7 @@ export const terminalImportMethods = [
     name: 'settings.previewKittyImport',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: TerminalConfigImportPreviewParam,
     handler: async (params, context) => {
       if (context.plugin || !isPersonCaller(context)) {
@@ -71,6 +74,7 @@ export const terminalImportMethods = [
     name: 'settings.previewWarpThemeImport',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: WarpThemeImportPreviewParam,
     handler: async (params, context) => {
       if (context.plugin || !isPersonCaller(context)) {

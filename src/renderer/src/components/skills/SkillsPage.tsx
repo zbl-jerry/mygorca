@@ -394,12 +394,12 @@ export default function SkillsPage(): React.JSX.Element {
                   onSelectResults={(results) =>
                     setSelectedSkillIds((current) => addSelected(current, results))
                   }
-                  onShare={(skill) => {
+                  onShare={(skills) => {
                     if (!selfHosted) {
-                      setShareSkills([skill])
+                      setShareSkills(skills)
                     }
                   }}
-                  onDelete={(skill) => void deleteFlow.requestDelete([skill])}
+                  onDelete={deleteFlow.requestDelete}
                 />
               ) : skills.length > 0 ? (
                 <SkillsNoMatchesState onClearFilters={() => setFilters(NO_FILTERS)} />

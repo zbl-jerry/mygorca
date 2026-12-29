@@ -21,19 +21,19 @@ import { build } from 'esbuild'
 import {
   buildOrcadCli,
   ORCAD_BUNDLE_PLUGINS,
-  ORCAD_ENTRY_POINT,
   shippedOrcadChildEntries,
-  ORCAD_COMMONJS_MODULE_OPTIONS,
+  ORCAD_BUN_COMMONJS_MODULE_OPTIONS,
   ORCAD_EXTERNAL_MODULES,
   ORCAD_PRODUCTION_DEFINES,
   ORCAD_SERVER_BUILD_TARGET,
   orcadChildOutputFilename
 } from './orcad-entry-build.mjs'
-import { assertOrcadBundleGraph } from './orcad-node-javascript.mjs'
+import { assertOrcadBundleGraph, assertOrcadMainGraph } from './orcad-node-javascript.mjs'
 import {
   ORCAD_CLI_ENTRY_FILENAME,
   ORCAD_CLI_PACKAGE_FILENAME,
   ORCAD_COMPUTER_USE_RUNTIME_ARTIFACTS,
+  ORCAD_PLUGIN_AUTHORING_ARTIFACTS,
   ORCAD_EMOJI_SHORTCODE_DATASET,
   ORCAD_SERVER_TARGET_FILENAME,
   ORCAD_VERSION_FILENAME,
@@ -52,6 +52,7 @@ import { findOrcadNativeHelper } from './orcad-native-helper-lookup.mjs'
 import { assertSafeOrcadBunOutDir } from './orcad-bun-out-dir-guard.mjs'
 import { stageOrcadMacosSqlite, verifyOrcadSqlite } from './orcad-bundled-sqlite.mjs'
 import { stageOrcadMobileWebBundle } from './orcad-mobile-web-bundle.mjs'
+import { stageOrcadPdfCharacterMaps } from './orcad-pdf-character-maps.mjs'
 import { stageOrcadWindowsCliLauncher } from './orcad-windows-cli-launcher.mjs'
 import { stageOrcadWindowsProcessTree } from './orcad-windows-process-tree.mjs'
 import { stageOrcadWindowsSecurity } from './orcad-windows-security.mjs'
@@ -59,6 +60,7 @@ import { stageOrcadWindowsRegistry } from './orcad-windows-registry.mjs'
 import { resolveBuildSourceCommit } from '../../build-identity/build-source-commit.mjs'
 import { verifyNativeBinaryFormat } from '../../native-build/native-binary-format.mjs'
 import { windowsConptyRuntimeDir } from '../prebuilds/orcad-prebuild-slot-contents.mjs'
+import { prepareAgentLaunchSmoke, verifyAgentLaunch } from './orcad-agent-launch-smoke.mjs'
 import { recordOrcadAotOrderProfile, resolveOrcadAotOrderConfig } from './orcad-aot-order.mjs'
 import { BUN_AOT_TYPED_SOURCE_ARGS } from '../../desktop-build/bun-aot-typed-source.mjs'
 
@@ -220,21 +222,7 @@ const bunArgs = [
   '--outfile',
   orcadBinPath
 ]
-// Fail fast before `bun build --compile` if `orcad` (including lazy RPC groups) imports Electron or node:sqlite.
-const mainGraphCheck = await build({
-  entryPoints: [join(ROOT, ORCAD_ENTRY_POINT)],
-  bundle: true,
-  write: false,
-  platform: 'node',
-  target: ORCAD_SERVER_BUILD_TARGET,
-  format: 'esm',
-  external: ORCAD_EXTERNAL_MODULES,
-  plugins: ORCAD_BUNDLE_PLUGINS,
-  metafile: true,
-  define: ORCAD_PRODUCTION_DEFINES,
-  logLevel: 'error'
-})
-assertOrcadBundleGraph([mainGraphCheck.metafile])
+await assertOrcadMainGraph()
 
 const compileResult = spawnSync(bunExecutable, bunArgs, { cwd: ROOT, stdio: 'inherit' })
 if (compileResult.status !== 0) {
@@ -320,7 +308,7 @@ if (targetPlatform === 'darwin') {
 const childAndCliBuilds = await Promise.all([
   ...shippedOrcadChildEntries().map((entry) =>
     build({
-      ...ORCAD_COMMONJS_MODULE_OPTIONS,
+      ...ORCAD_BUN_COMMONJS_MODULE_OPTIONS,
       entryPoints: [join(ROOT, entry)],
       bundle: true,
       platform: 'node',
@@ -333,7 +321,7 @@ const childAndCliBuilds = await Promise.all([
       minify: true,
       sourcemap: false,
       define: {
-        ...ORCAD_COMMONJS_MODULE_OPTIONS.define,
+        ...ORCAD_BUN_COMMONJS_MODULE_OPTIONS.define,
         'process.env.NODE_ENV': '"production"'
       },
       logLevel: 'error'
@@ -413,6 +401,11 @@ cpSync(join(ROOT, 'resources', 'licenses', 'ripgrep'), join(outDir, 'ripgrep', '
 cpSync(join(ROOT, 'resources', 'native-chat-visuals'), join(outDir, 'native-chat-visuals'), {
   recursive: true
 })
+for (const artifact of ORCAD_PLUGIN_AUTHORING_ARTIFACTS) {
+  mkdirSync(dirname(join(outDir, artifact)), { recursive: true })
+  copyFileSync(join(ROOT, artifact), join(outDir, artifact))
+}
+stageOrcadPdfCharacterMaps(ROOT, outDir)
 for (const artifact of selfHosted ? [] : ORCAD_COMPUTER_USE_RUNTIME_ARTIFACTS) {
   mkdirSync(dirname(join(outDir, artifact)), { recursive: true })
   copyFileSync(join(ROOT, 'native', ...artifact.split('/')), join(outDir, ...artifact.split('/')))
@@ -540,10 +533,13 @@ if (shouldSmoke) {
     }
     const userDataDir = join(isolatedCwd, 'user-data')
     mkdirSync(userDataDir, { recursive: true })
+    const agentLaunchEnv = isWindowsTarget
+      ? null
+      : prepareAgentLaunchSmoke(isolatedCwd, userDataDir)
     await new Promise((resolveSmoke, rejectSmoke) => {
       const child = spawn(orcadBinPath, ['--port', '0', '--json', '--no-pairing'], {
         cwd: isolatedCwd,
-        env: { ...process.env, ORCA_USER_DATA: userDataDir },
+        env: { ...process.env, ...agentLaunchEnv, ORCA_USER_DATA: userDataDir },
         stdio: ['ignore', 'pipe', 'pipe']
       })
       let stdout = ''
@@ -583,6 +579,19 @@ if (shouldSmoke) {
             child.kill('SIGKILL')
             rejectSmoke(new Error(`Unexpected startup error during Bun orcad boot:\n${stderr}`))
             return
+          }
+          if (agentLaunchEnv) {
+            try {
+              verifyAgentLaunch(orcadBinPath, {
+                folder: isolatedCwd,
+                userDataDir,
+                timeout: SMOKE_PROBE_TIMEOUT_MS
+              })
+            } catch (error) {
+              child.kill('SIGKILL')
+              rejectSmoke(error)
+              return
+            }
           }
           child.kill('SIGTERM')
           const shutdownTimer = setTimeout(() => {

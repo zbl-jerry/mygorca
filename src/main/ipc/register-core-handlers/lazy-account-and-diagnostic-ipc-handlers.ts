@@ -21,12 +21,20 @@ const DIAGNOSTICS_CHANNELS = [
   'diagnostics:deleteBundle'
 ] as const
 
-const DEVELOPER_PERMISSION_CHANNELS = [
+export const DEVELOPER_PERMISSION_CHANNELS = [
   'developerPermissions:getStatus',
   'developerPermissions:request',
   'developerPermissions:openSettings',
   'developerPermissions:testLocalNetworkConnection'
 ] as const
+
+export function registerLazyDeveloperPermissionHandlers(): void {
+  registerLazyIpcHandleGroup(DEVELOPER_PERMISSION_CHANNELS, async (ipc) => {
+    const { registerDeveloperPermissionHandlers } =
+      await import('../developer-permissions/developer-permissions')
+    registerDeveloperPermissionHandlers(ipc)
+  })
+}
 
 const COMPUTER_USE_PERMISSION_CHANNELS = [
   'computerUsePermissions:openSetup',
@@ -93,7 +101,7 @@ export function registerLazyAccountAndDiagnosticIpcHandlers(
 ): void {
   if (providers) {
     registerLazyClaudeAccountHandlers(providers.claudeAccounts, (change, held) =>
-      runtime.moveRunningClaudePanes(change, held)
+      runtime.parts.usageLimits.moveRunningClaudePanes(change, held)
     )
   }
   registerDiagnosticHandlers()
@@ -116,11 +124,7 @@ function registerDiagnosticHandlers(): void {
     registerFrameWindowStateHandler(ipc)
   })
 
-  registerLazyIpcHandleGroup(DEVELOPER_PERMISSION_CHANNELS, async (ipc) => {
-    const { registerDeveloperPermissionHandlers } =
-      await import('../developer-permissions/developer-permissions')
-    registerDeveloperPermissionHandlers(ipc)
-  })
+  registerLazyDeveloperPermissionHandlers()
 
   if (!isSelfHostedBuild()) {
     registerLazyIpcHandleGroup(COMPUTER_USE_PERMISSION_CHANNELS, async (ipc) => {

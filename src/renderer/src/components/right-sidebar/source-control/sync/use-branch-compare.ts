@@ -42,6 +42,7 @@ function branchCompareAllowedAt(pacing: BranchComparePacing | undefined): number
 
 export function useSourceControlBranchCompare(
   options: BranchCompareRequestOptions & {
+    defaultBaseRefPending: boolean
     isBranchVisible: boolean
     activeGitStatusHead: string | null
     remoteStatus: GitUpstreamStatus | undefined
@@ -51,6 +52,7 @@ export function useSourceControlBranchCompare(
     activeWorktreeId,
     worktreePath,
     compareBaseRef,
+    defaultBaseRefPending,
     isFolder,
     isBranchVisible,
     remoteStatus
@@ -255,9 +257,10 @@ export function useSourceControlBranchCompare(
   ])
 
   useEffect(() => {
-    // Wait for loaded upstream status before clearing a missing base to avoid flicker.
+    // Reopening the panel can leave upstream status ready while the default is still loading.
     if (
       !activeWorktreeId ||
+      defaultBaseRefPending ||
       !shouldClearBranchCompareForMissingBase({
         isFolder,
         compareBaseRef,
@@ -267,7 +270,7 @@ export function useSourceControlBranchCompare(
       return
     }
     appStoreActions.clearGitBranchCompare(activeWorktreeId)
-  }, [activeWorktreeId, compareBaseRef, isFolder, remoteStatus])
+  }, [activeWorktreeId, compareBaseRef, defaultBaseRefPending, isFolder, remoteStatus])
 
   return {
     refreshBranchCompare,

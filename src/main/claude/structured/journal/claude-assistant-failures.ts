@@ -1,17 +1,17 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import {
   agentSessionFailureFact,
   providerDiagnostic
-} from '../../../../shared/agent-session/failures/agent-session-failure'
+} from '#shared/agent-session/failures/agent-session-failure'
 import {
   agentSessionFailureWords,
   type AgentSessionFailureRowWords
-} from '../../../../shared/agent-session/failures/agent-session-failure-words'
-import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
-import type { AgentJournalItemBody } from '../../../../shared/agent-session/journal/agent-session-journal-types'
-import { BoundedMap } from '../../../../shared/collections/bounded-map'
+} from '#shared/agent-session/failures/agent-session-failure-words'
+import type { AgentJournalItemIdentity } from '#shared/agent-session/journal/agent-session-journal-identity'
+import type { AgentJournalItemBody } from '#shared/agent-session/journal/agent-session-journal-types'
+import { BoundedMap } from '#shared/collections/bounded-map'
 import { claudeText } from './claude-structured-item-translation'
-import type { AgentSessionAccountKind } from '../../../../shared/agent-session/failures/agent-session-availability'
+import type { AgentSessionAccountKind } from '#shared/agent-session/failures/agent-session-availability'
 import { isRootClaudeFrame } from '../turns/claude-turn-opening'
 import {
   GENERIC_ASSISTANT_AUTH_TEXT,
@@ -22,6 +22,11 @@ import {
   isClaudeApiErrorResult,
   isFirstPartySignInApiError
 } from './claude-auth-error-classification'
+import { savedModelLabel } from '#shared/agent-session/options/model-catalog/model-id-label'
+import { isAddedClaudeModel } from '../../model-catalog/claude-published-models'
+import { track } from '../../../telemetry/client'
+import { HEALTH_SAMPLE_RATE } from '../../../telemetry/event-sampling'
+import { claudeGatewayModelUnavailableFrame } from './claude-gateway-model-unavailable'
 
 /** Claude refreshes a rejected login before its second attempt, and on a dead login it gives up
  *  itself after that attempt (`authentication_failed`, about 2 s). A 401 still retried at a
@@ -72,7 +77,8 @@ export class ClaudeAssistantFailures {
   constructor(
     private readonly account?: () => AgentSessionAccountKind | undefined,
     private readonly model?: () => string | undefined,
-    private readonly externalAuth?: () => boolean
+    private readonly externalAuth?: () => boolean,
+    private readonly cliVersion?: () => string | null
   ) {}
 
   private isExternalAuth(): boolean {
@@ -206,21 +212,32 @@ export class ClaudeAssistantFailures {
 
   /** Classify without recording it as shown; a caller that keeps the row must write it. */
   notice(message: Record<string, unknown>) {
-    const unavailable =
-      message.error === 'model_not_found' && (message.parent_tool_use_id ?? null) === null
-    if (
-      message.type !== 'assistant' ||
-      (!unavailable && message.error !== 'authentication_failed')
-    ) {
+    if (message.type !== 'assistant') {
+      return null
+    }
+    if ((message.parent_tool_use_id ?? null) === null) {
+      const providerFrame = claudeGatewayModelUnavailableFrame(message)
+      if (message.error === 'model_not_found' || providerFrame) {
+        const model = this.model?.()
+        if (
+          model &&
+          !providerFrame &&
+          !this.isExternalAuth() &&
+          isAddedClaudeModel(model, this.cliVersion?.() ?? null)
+        ) {
+          track('claude_added_model_refused', { sample_rate: HEALTH_SAMPLE_RATE })
+        }
+        const row = this.failureRow(
+          'modelUnavailable',
+          providerDiagnostic(model ? savedModelLabel('claude', model) : 'this model', 'log')
+        )
+        return providerFrame ? { ...row, providerFrame } : row
+      }
+    }
+    if (message.error !== 'authentication_failed') {
       return null
     }
     const text = claudeAssistantText(message)
-    if (unavailable) {
-      return this.failureRow(
-        'modelUnavailable',
-        providerDiagnostic(this.model?.() ?? 'this model', 'log')
-      )
-    }
     const kind = claudeAuthFailureKind(message, text, this.isExternalAuth())
     const row = this.failureRow(kind, providerDiagnostic(text, 'person'))
     if (kind === 'notSignedIn' && isFirstPartySignInApiError(message)) {
@@ -302,7 +319,7 @@ export class ClaudeAssistantFailures {
     const fact = agentSessionFailureFact(kind, {
       account: this.account?.(),
       detail,
-      // Only Claude's own model_not_found gives this kind.
+      // Claude's model_not_found, or the gateway's own refusal, gives this kind.
       ...(kind === 'modelUnavailable' ? { modelConfirmedGone: true as const } : {})
     })
     const context = { agentName: 'Claude', provider: 'claude', surface: 'row' } as const

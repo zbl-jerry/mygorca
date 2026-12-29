@@ -36,6 +36,7 @@ it('keeps only signed-in mcpOAuth server identities and never their secrets', ()
           serverUrl: 'https://ha.local/api/mcp',
           accessToken: 'secret-access-token',
           refreshToken: 'secret-refresh-token',
+          expiresAt: 1_800_000_000_000,
           clientId: 'secret-client-id',
           clientSecret: 'secret-client-secret'
         },
@@ -52,7 +53,12 @@ it('keeps only signed-in mcpOAuth server identities and never their secrets', ()
   )
 
   expect(result.mcpOAuthServers).toEqual([
-    { name: 'home-assistant', url: 'https://ha.local/api/mcp' }
+    {
+      name: 'home-assistant',
+      url: 'https://ha.local/api/mcp',
+      hasRefreshToken: true,
+      expiresAt: 1_800_000_000_000
+    }
   ])
   expect(result.unavailable).toBeUndefined()
   expect(JSON.stringify(result)).not.toMatch(/secret-/)

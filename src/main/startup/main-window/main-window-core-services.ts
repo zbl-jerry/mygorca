@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import type { BrowserWindow } from 'electron'
 import { registerCoreHandlers } from '../../ipc/register-core-handlers/register-core-handlers'
 import { attachMainWindowServices } from '../../window/attach-main-window-services'
@@ -123,12 +123,14 @@ async function installMainWindowCoreServices(
           await import('../../providers/accounts/agent-auth-restart-preservation')
         await Promise.all([
           preserveAgentAuthBeforeRestart({ codexRuntimeHome, store }),
-          state.core.runtime?.bots.slackIcons.shownRecords.finalSave()
+          state.core.runtime?.parts.bots.records.slackIcons.shownRecords.finalSave()
         ])
       },
       onQuit: quitFromUserCommand,
       orcaAccount,
       rendererCheckpoint: state.core.rendererCheckpoint ?? undefined,
+      getPairedDevices: () => state.core.runtimeRpc?.getDeviceRegistry() ?? null,
+      pairedDevicesSettled: () => state.core.runtimeRpc?.pairedDevicesSettled() ?? false,
       getPluginService: () => state.core.pluginService,
       isPluginInitializationInFlight: () => Boolean(state.core.pendingPluginInitialization),
       ensurePluginsInitialized: state.core.ensurePluginsInitialized ?? undefined,

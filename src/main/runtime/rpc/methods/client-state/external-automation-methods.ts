@@ -46,6 +46,7 @@ export const EXTERNAL_AUTOMATION_METHODS = [
     name: 'automations.listExternalManagerForOwner',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: ExternalAutomationRequestParam,
     handler: async (params, context) =>
       scopedFor(context).listManager(
@@ -57,6 +58,7 @@ export const EXTERNAL_AUTOMATION_METHODS = [
     name: 'automations.runExternalActionForOwner',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: ExternalAutomationRequestParam,
     handler: async (params, context) => {
       if (context.plugin || !isPersonCaller(context)) {
@@ -73,6 +75,7 @@ export const EXTERNAL_AUTOMATION_METHODS = [
     name: 'automations.retainExternalScopes',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: ExternalAutomationRequestParam,
     handler: (params) => {
       const owners: AutomationOwnerRef[] = []
@@ -92,13 +95,14 @@ export const EXTERNAL_AUTOMATION_METHODS = [
     name: 'automations.snapshotWorkspaceName',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: AutomationSnapshotWorkspaceNameParam,
     handler: (params, context) => {
       const store = agentCliConsentOwner(context.runtime)?.store
       const host = parseExecutionHostId(params.hostId)
       const count =
         store && host
-          ? store.snapshotAutomationRunWorkspaceDisplayName(
+          ? store.parts.automations.snapshotAutomationRunWorkspaceDisplayName(
               hostWorktreeTarget({ id: params.workspaceId, hostId: host.id }),
               params.displayName
             )

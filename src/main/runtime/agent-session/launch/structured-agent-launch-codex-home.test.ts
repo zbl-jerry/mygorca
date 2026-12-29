@@ -30,6 +30,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+function prepareChatHome(runtime: OrcaRuntimeService) {
+  return runtime.parts.chatHost['selectedCodexHomeForChat'].prepare()
+}
+
 function makeSources(
   provider: 'claude' | 'codex',
   overrides: Partial<StructuredAgentLaunchSources> = {}
@@ -101,7 +105,9 @@ it('can identify the Claude home before the selected profile supplies its proxy'
     agentDefaultEnv: { claude: { CLAUDE_CONFIG_DIR: '/fixture/.claude' } }
   }
   const runtime = new OrcaRuntimeService(partialRuntimeStore({ getSettings: () => settings }))
-  await expect(runtime.resolveStructuredAgentAccountHome('claude')).resolves.toMatchObject({
+  await expect(
+    runtime.parts.chatHost.resolveStructuredAgentAccountHome('claude')
+  ).resolves.toMatchObject({
     path: '/fixture/.claude'
   })
   expect(() => structuredAgentLaunchEnv('claude', settings, {})).toThrow('unsupported proxy')
@@ -250,7 +256,7 @@ describe('structured chat selected CODEX_HOME (#63518)', () => {
     })
 
     // WSL-only selection never runs host Codex preparation.
-    await expect(desktopRuntime.selectedCodexHomeForChat.prepare()).resolves.toBeNull()
+    await expect(prepareChatHome(desktopRuntime)).resolves.toBeNull()
     expect(prepareRuns).toBe(0)
 
     // Ten concurrent and sequential launches for one managed account prepare once.
@@ -258,10 +264,10 @@ describe('structured chat selected CODEX_HOME (#63518)', () => {
       activeCodexManagedAccountIdsByRuntime: { host: 'host-acct-1', wsl: {} }
     }
     const burst = await Promise.all(
-      Array.from({ length: 10 }, () => desktopRuntime.selectedCodexHomeForChat.prepare())
+      Array.from({ length: 10 }, () => prepareChatHome(desktopRuntime))
     )
     expect(burst).toEqual(Array(10).fill(HOST_CODEX_HOME_A))
-    await expect(desktopRuntime.selectedCodexHomeForChat.prepare()).resolves.toBe(HOST_CODEX_HOME_A)
+    await expect(prepareChatHome(desktopRuntime)).resolves.toBe(HOST_CODEX_HOME_A)
     expect(prepareRuns).toBe(1)
 
     // Switching the host account prepares the new home once.
@@ -269,7 +275,7 @@ describe('structured chat selected CODEX_HOME (#63518)', () => {
     settings = {
       activeCodexManagedAccountIdsByRuntime: { host: 'host-acct-2', wsl: {} }
     }
-    await expect(desktopRuntime.selectedCodexHomeForChat.prepare()).resolves.toBe(HOST_CODEX_HOME_B)
+    await expect(prepareChatHome(desktopRuntime)).resolves.toBe(HOST_CODEX_HOME_B)
     expect(prepareRuns).toBe(2)
 
     // ABA selection change mid-prep must never cache or return another account's home under A.
@@ -330,8 +336,8 @@ describe('structured chat selected CODEX_HOME (#63518)', () => {
         }
       }
     )
-    await expect(notifiedRuntime.selectedCodexHomeForChat.prepare()).resolves.toBe(HOST_CODEX_HOME_A)
-    await expect(notifiedRuntime.selectedCodexHomeForChat.prepare()).resolves.toBe(HOST_CODEX_HOME_A)
+    await expect(prepareChatHome(notifiedRuntime)).resolves.toBe(HOST_CODEX_HOME_A)
+    await expect(prepareChatHome(notifiedRuntime)).resolves.toBe(HOST_CODEX_HOME_A)
     expect(notifiedCall).toBe(2)
 
     // 2. Silent A -> B -> A (no listener fired) returning B's home is caught by expected-home check.
@@ -352,8 +358,8 @@ describe('structured chat selected CODEX_HOME (#63518)', () => {
         }
       }
     )
-    await expect(silentRuntime.selectedCodexHomeForChat.prepare()).resolves.toBe(HOST_CODEX_HOME_A)
-    await expect(silentRuntime.selectedCodexHomeForChat.prepare()).resolves.toBe(HOST_CODEX_HOME_A)
+    await expect(prepareChatHome(silentRuntime)).resolves.toBe(HOST_CODEX_HOME_A)
+    await expect(prepareChatHome(silentRuntime)).resolves.toBe(HOST_CODEX_HOME_A)
     expect(silentCall).toBe(2)
 
     // Cross-platform boundary: Windows host never receives a WSL UNC or Linux path.
@@ -363,13 +369,13 @@ describe('structured chat selected CODEX_HOME (#63518)', () => {
     settings = {
       activeCodexManagedAccountIdsByRuntime: { host: 'host-acct-unc', wsl: {} }
     }
-    await expect(desktopRuntime.selectedCodexHomeForChat.prepare()).resolves.toBeNull()
+    await expect(prepareChatHome(desktopRuntime)).resolves.toBeNull()
 
     preparedHome = '/home/dev/.local/share/orca/codex-accounts/a/home'
     settings = {
       activeCodexManagedAccountIdsByRuntime: { host: 'host-acct-posix', wsl: {} }
     }
-    await expect(desktopRuntime.selectedCodexHomeForChat.prepare()).resolves.toBeNull()
+    await expect(prepareChatHome(desktopRuntime)).resolves.toBeNull()
 
     // WSL guest orcad (Linux, no local account services) reads the desktop-pushed Linux path.
     vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
@@ -384,7 +390,7 @@ describe('structured chat selected CODEX_HOME (#63518)', () => {
         CODEX_HOME: '/home/dev/.local/share/orca/codex-accounts/wsl-1/home'
       }
     })
-    await expect(wslRuntime.selectedCodexHomeForChat.prepare()).resolves.toBe(
+    await expect(prepareChatHome(wslRuntime)).resolves.toBe(
       '/home/dev/.local/share/orca/codex-accounts/wsl-1/home'
     )
   })

@@ -1,7 +1,7 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
-import type { GitHubProjectViewError } from '../../../shared/github/projects/project-result-types'
-import { githubProjectHost } from '../../../shared/github/projects/project-identity'
-import { isDefaultGitHubHost } from '../../../shared/github/repositories/repository-identity-key'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import type { GitHubProjectViewError } from '#shared/github/projects/project-result-types'
+import { githubProjectHost } from '#shared/github/projects/project-identity'
+import { isDefaultGitHubHost } from '#shared/github/repositories/repository-identity-key'
 import { canDelegateGitHubHost } from '../repositories/github-host-auth-inventory'
 import { isGitHubHostAuthenticatedForGlobalCli } from '../repositories/github-enterprise-repository'
 

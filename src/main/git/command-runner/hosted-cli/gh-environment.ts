@@ -1,9 +1,9 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import {
   GH_TOKEN_ENV_KEYS,
   ghTokenUnsetPrefix,
   snapshotGhEnv
-} from '../../../../shared/self-hosted/github-environment'
+} from '#shared/self-hosted/github-environment'
 
 export { GH_TOKEN_ENV_KEYS, ghTokenUnsetPrefix, snapshotGhEnv }
 

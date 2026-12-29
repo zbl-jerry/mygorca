@@ -1,4 +1,4 @@
-import { isMygoRelaySettingsTarget } from '../host-scope/settings-host-scope'
+import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-host-scope'
 import { isSettingsFileActive } from '../../../../../shared/settings/settings-file/settings-file-types'
 import { shallow } from '@/store/shallow'
 import {
@@ -62,8 +62,6 @@ import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/h
 import { useTranslate } from '@/i18n/use-translate'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
 import { buildSettingsNavigationMetadata } from './build-settings-navigation-metadata'
-
-export { buildSettingsNavigationMetadata }
 
 const NO_SETTINGS_NAV_SECTIONS: SettingsNavSection[] = []
 

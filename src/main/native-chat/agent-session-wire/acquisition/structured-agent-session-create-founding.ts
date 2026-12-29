@@ -10,23 +10,23 @@ import { CommandReceiptExistsError } from '../../agent-session-journal/writing/c
 
 import { readForkHydration } from './agent-session-fork-founding'
 
-import { agentSessionConversationView } from '../../../../shared/agent-session/lifecycle/leases/agent-session-conversation-view'
+import { agentSessionConversationView } from '#shared/agent-session/lifecycle/leases/agent-session-conversation-view'
 
-import { isFloatingWorkspaceId } from '../../../../shared/workspace/identity/floating-workspace-worktree'
+import { isFloatingWorkspaceId } from '#shared/workspace/identity/floating-workspace-worktree'
 
-import { isAgentSessionCreateAdmissionRefusal } from '../../../../shared/agent-session/failures/agent-session-definitive-refusal'
+import { isAgentSessionCreateAdmissionRefusal } from '#shared/agent-session/failures/agent-session-definitive-refusal'
 
-import { agentSessionSendBodyFingerprint } from '../../../../shared/agent-session/requests/structured-agent-session-send-mutation'
+import { agentSessionSendBodyFingerprint } from '#shared/agent-session/requests/structured-agent-session-send-mutation'
 
 import {
   refuse,
   agentSessionRefusalError
-} from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+} from '#shared/agent-session/failures/agent-session-wire-refusals'
 
 import type {
   AgentSessionAttachResult,
   AgentSessionMutationResult
-} from '../../../../shared/agent-session/agent-session-wire'
+} from '#shared/agent-session/agent-session-wire'
 
 import type { StructuredAgentSessionCaller } from '../host/structured-agent-session-host-types'
 
@@ -153,7 +153,7 @@ export async function foundConversation(
   if (replayed) {
     await params.prepareChatRoute?.(false)
   }
-  const prepared = replayed
+  const prepared: Awaited<ReturnType<typeof prepareCreateTranscript>> = replayed
     ? { ok: true as const, items: null }
     : await prepareCreateTranscript(context, params)
   if (!prepared.ok) {
@@ -165,6 +165,7 @@ export async function foundConversation(
         : refusal
     }
   }
+  request.conversationName ??= prepared.conversationName
   if (!replayed) {
     await params.fork?.revalidate()
   }

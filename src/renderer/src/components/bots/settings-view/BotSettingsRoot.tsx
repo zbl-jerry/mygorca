@@ -1,5 +1,5 @@
 import { selfHosted } from '@/lib/self-hosted'
-// The settings view's root: the bot's card, then Agent, Schedule, Soul and memory, Access and Notifications, then Delete.
+// The settings view's root: the bot's card, then Agent, how it works, Schedule, Soul and memory, Access and Notifications, then Delete.
 import { useContext, useState } from 'react'
 import {
   Activity,
@@ -46,7 +46,7 @@ import { useBotPictureSetting } from '../../settings/bots/use-bot-picture-settin
 import { BotNameInlineEdit } from './BotNameInlineEdit'
 import { BotPictureButton } from '../avatars/BotPictureButton'
 import { ACCOUNT_CONNECTORS, useBotConnectorState } from '../connectors/bot-connectors'
-import { botAgentLabel } from '../bot-presentation'
+import { botAgentLabel } from '../core/bot-presentation'
 import {
   countValue,
   lookAroundValue,
@@ -55,15 +55,16 @@ import {
   whoCanAskValue
 } from './bot-settings-row-states'
 import { useBotTools } from '../tools/bot-tool-checks'
-import { useDeleteBot } from '../use-delete-bot'
+import { useDeleteBot } from '../core/use-delete-bot'
 import { useTeamSharingOffered } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { BotShareFlow } from '../sharing/BotShareFlow'
 import { BotSharedFromLine } from './BotSharedFromLine'
 import { BotSharingGroup } from './BotSharingPage'
 import { useBotComputerName } from './BotComputerPage'
-import type { BotSettingsPage } from './bot-settings-place'
+import type { BotSettingsPage } from '@/lib/bots/settings/bot-settings-place'
 import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 import { BotItemsSettingsGroup } from './BotItemsSettingsGroup'
+import { BotWorkChoiceRows } from '../../settings/bots/BotWorkChoiceRows'
 import { BotProjectBindingGroup } from './BotProjectBindingGroup'
 import { appStoreActions } from '@/store/actions'
 
@@ -381,12 +382,13 @@ export function BotSettingsRoot({
         />
       </SettingsInsetGroup>
       <SettingsInsetGroup>
+        <BotWorkChoiceRows bot={bot} update={update} />
+        <BotItemsSettingsGroup bot={bot} update={update} />
+      </SettingsInsetGroup>
+      <SettingsInsetGroup>
         <BotProjectBindingGroup bot={bot} update={update} />
       </SettingsInsetGroup>
       {tidyUpSupported(bot.agent) ? <ScheduleGroup bot={bot} update={update} open={open} /> : null}
-      <SettingsInsetGroup>
-        <BotItemsSettingsGroup bot={bot} update={update} />
-      </SettingsInsetGroup>
       {home ? <SoulAndMemoryGroup home={home} open={open} /> : null}
       <AccessGroup bot={bot} open={open} />
       {!selfHosted && <BotSharingGroup bot={bot} open={open} />}

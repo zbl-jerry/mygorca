@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import type {
-  KernelFrame,
-  KernelFrameEvent
-} from '../../../../../shared/editor/notebooks/notebook-kernel-types'
+import type { KernelFrame } from '../../../../../shared/editor/notebooks/notebook-kernel-types'
 import { notebookVenvParent } from '../../../../../shared/editor/notebooks/notebook-venv-location'
 import {
   NotebookCreateVenvParam,
@@ -36,7 +33,7 @@ import { isPersonCaller } from '../orchestration/access/worker-approval-access'
 
 type FrameStream = {
   owner: string
-  send: (event: KernelFrameEvent, kernelId?: string) => void
+  send: (event: { filePath: string; frame: KernelFrame }, kernelId?: string) => void
 }
 type KernelOwner = {
   owner: string
@@ -50,6 +47,13 @@ const streams = new Map<string, FrameStream>()
 
 function callerKey({ caller }: RpcContext): string {
   return caller?.kind === 'paired-device' ? `device:${caller.deviceId}` : 'desktop'
+}
+
+// A path is not a kernel identity: two windows can run the same notebook independently.
+function kernelKey(params: { filePath: string; kernelId?: string }, context: RpcContext): string {
+  return (
+    params.kernelId ?? JSON.stringify([callerKey(context), context.connectionId, params.filePath])
+  )
 }
 
 function owns(entry: KernelOwner | undefined, context: RpcContext, kernelId?: string): boolean {
@@ -98,6 +102,7 @@ export const NOTEBOOK_METHODS = [
     name: 'notebook.listPythonEnvironments',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: NotebookListEnvsParam,
     handler: async (params, context) => {
       assertNotebookPerson(context)
@@ -111,6 +116,7 @@ export const NOTEBOOK_METHODS = [
     name: 'notebook.describePython',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: NotebookDescribePythonParam,
     handler: async (params, context) => {
       assertNotebookPerson(context)
@@ -121,6 +127,7 @@ export const NOTEBOOK_METHODS = [
     name: 'notebook.startKernel',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: NotebookStartKernelParam,
     handler: async (params, context) => {
       assertNotebookPerson(context)
@@ -133,31 +140,26 @@ export const NOTEBOOK_METHODS = [
         stream,
         legacyConnectionId: kernelId ? undefined : context.connectionId
       }
-      pendingStarts.set(filePath, entry)
+      const key = kernelKey(params, context)
+      pendingStarts.set(key, entry)
       let cwd: string
       try {
         cwd = dirname(await assertExistingRegularFile(filePath))
-        if (pendingStarts.get(filePath) !== entry) {
+        if (pendingStarts.get(key) !== entry) {
           throw new InvalidArgumentError('Notebook start was cancelled.')
         }
       } finally {
-        if (pendingStarts.get(filePath) === entry) {
-          pendingStarts.delete(filePath)
+        if (pendingStarts.get(key) === entry) {
+          pendingStarts.delete(key)
         }
       }
-      const previous = activeKernels.get(filePath)
+      const previous = activeKernels.get(key)
       if (previous) {
-        activeKernels.delete(filePath)
+        activeKernels.delete(key)
         previous.kernel.shutdown()
-        if (!owns(previous, context, kernelId)) {
-          previous.stream?.send(
-            { filePath, frame: { type: 'exit', detail: 'Kernel replaced.' } },
-            previous.kernelId
-          )
-        }
       }
       const onFrame = (frame: KernelFrame): void => {
-        if (activeKernels.get(filePath)?.kernel === kernel) {
+        if (activeKernels.get(key)?.kernel === kernel) {
           stream?.send({ filePath, frame }, kernelId)
         }
       }
@@ -166,22 +168,22 @@ export const NOTEBOOK_METHODS = [
         cwd,
         onFrame
       })
-      activeKernels.set(filePath, { ...entry, kernel })
+      activeKernels.set(key, { ...entry, kernel })
       trackRunningNotebookKernel({
         cwd,
         python: params.python,
         exited,
         shutdown: () => {
-          if (activeKernels.get(filePath)?.kernel === kernel) {
+          if (activeKernels.get(key)?.kernel === kernel) {
             kernel.shutdown()
             onFrame({ type: 'exit', detail: '' })
-            activeKernels.delete(filePath)
+            activeKernels.delete(key)
           }
         }
       })
       void exited.then(() => {
-        if (activeKernels.get(filePath)?.kernel === kernel) {
-          activeKernels.delete(params.filePath)
+        if (activeKernels.get(key)?.kernel === kernel) {
+          activeKernels.delete(key)
         }
       })
       return ready
@@ -191,6 +193,7 @@ export const NOTEBOOK_METHODS = [
     name: 'notebook.installIpykernel',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: NotebookInstallIpykernelParam,
     handler: async (params, context) => {
       assertNotebookPerson(context)
@@ -201,6 +204,7 @@ export const NOTEBOOK_METHODS = [
     name: 'notebook.createVenv',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: NotebookCreateVenvParam,
     handler: async (params, context) => {
       assertNotebookPerson(context)
@@ -212,10 +216,12 @@ export const NOTEBOOK_METHODS = [
     name: 'notebook.execute',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: NotebookExecuteParam,
     handler: (params, context) => {
       assertNotebookPerson(context)
-      const entry = activeKernels.get(params.filePath)
+      const key = kernelKey(params, context)
+      const entry = activeKernels.get(key)
       if (!entry || !owns(entry, context, params.kernelId)) {
         throw new InvalidArgumentError(
           'Notebook kernel is no longer running. Restart it before executing a cell.'
@@ -229,10 +235,12 @@ export const NOTEBOOK_METHODS = [
     name: 'notebook.interrupt',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: NotebookFilePathParam,
     handler: (params, context) => {
       assertNotebookPerson(context)
-      const entry = activeKernels.get(params.filePath)
+      const key = kernelKey(params, context)
+      const entry = activeKernels.get(key)
       if (entry && owns(entry, context, params.kernelId)) {
         entry.kernel.interrupt()
       }
@@ -243,15 +251,17 @@ export const NOTEBOOK_METHODS = [
     name: 'notebook.shutdownKernel',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: NotebookFilePathParam,
     handler: (params, context) => {
       assertNotebookPerson(context)
-      const entry = activeKernels.get(params.filePath)
-      if (owns(pendingStarts.get(params.filePath), context, params.kernelId)) {
-        pendingStarts.delete(params.filePath)
+      const key = kernelKey(params, context)
+      const entry = activeKernels.get(key)
+      if (owns(pendingStarts.get(key), context, params.kernelId)) {
+        pendingStarts.delete(key)
       }
       if (entry && owns(entry, context, params.kernelId)) {
-        activeKernels.delete(params.filePath)
+        activeKernels.delete(key)
         entry.kernel.shutdown()
       }
       return { ok: true as const }
@@ -261,6 +271,7 @@ export const NOTEBOOK_METHODS = [
     name: 'notebook.subscribeFrames',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: (_params, context, emit) => {
       assertNotebookPerson(context)
@@ -276,14 +287,14 @@ export const NOTEBOOK_METHODS = [
           if (!streams.delete(streamId)) {
             return
           }
-          for (const [path, entry] of pendingStarts) {
+          for (const [key, entry] of pendingStarts) {
             if (entry.stream === stream) {
-              pendingStarts.delete(path)
+              pendingStarts.delete(key)
             }
           }
-          for (const [path, entry] of activeKernels) {
+          for (const [key, entry] of activeKernels) {
             if (entry.stream === stream) {
-              activeKernels.delete(path)
+              activeKernels.delete(key)
               entry.kernel.shutdown()
             }
           }

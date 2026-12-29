@@ -14,6 +14,7 @@ export type RpcDispatchStreamingOptions = Pick<
   | 'signal'
   | 'clientId'
   | 'pairedDeviceId'
+  | 'pairedDeviceHeldByOneClient'
   | 'pairedDeviceParentId'
   | 'caller'
   | 'plugin'
@@ -46,20 +47,6 @@ export type RpcDispatchStreamingOptions = Pick<
   onHandlerError?: (error: unknown) => void
 }
 
-export type PairedDeviceContext = Pick<
-  RpcDispatchStreamingOptions,
-  | 'updateClientCapabilities'
-  | 'isVerifiedMygoCaller'
-  | 'deviceSelf'
-  | 'renewPhonePass'
-  | 'mobileRelayHosts'
-  | 'peerDesktops'
-  | 'delegatedMobileDevices'
-  | 'delegatedPhoneServerOffers'
-  | 'pairedDesktopMobileOffers'
-  | 'pairingDirectEndpoints'
->
-
 export function rpcContextFromTransport(
   runtime: OrcaRuntimeService,
   request: RpcRequest,
@@ -82,13 +69,14 @@ export function rpcContextFromTransport(
     structuredAgentCliSourceEvidence:
       request.method === 'agentSession.create'
         ? captureStructuredAgentCliSource(
-            () => runtime.getAgentProviderSessionRows(),
+            () => runtime.parts.agents.getAgentProviderSessionRows(),
             cliSourceCoordinates(params),
-            (source) => runtime.getStructuredAgentCliSourceRoute(source)
+            (source) => runtime.parts.chatHost.getStructuredAgentCliSourceRoute(source)
           )
         : undefined,
     clientId: options?.clientId,
     pairedDeviceId: options?.pairedDeviceId,
+    pairedDeviceHeldByOneClient: options?.pairedDeviceHeldByOneClient,
     pairedDeviceParentId: options?.pairedDeviceParentId,
     caller: resolveRpcCallerIdentity(options),
     plugin: options?.plugin,

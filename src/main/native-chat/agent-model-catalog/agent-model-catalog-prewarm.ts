@@ -1,5 +1,5 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
-import type { AgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import type { AgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import type {
   AgentModelCatalogService,
   AgentModelCatalogServiceDeps

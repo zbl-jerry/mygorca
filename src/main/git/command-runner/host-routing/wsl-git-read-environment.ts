@@ -1,16 +1,13 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
-import {
-  ghTokenUnsetPrefix,
-  snapshotGhEnv
-} from '../../../../shared/self-hosted/github-environment'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import { ghTokenUnsetPrefix, snapshotGhEnv } from '#shared/self-hosted/github-environment'
 import { execFile } from 'node:child_process'
 import { assertWslDistroAllowed } from '@orca/process-host/wsl-distro-allowlist'
 import { windowsSystem32Binary } from '@orca/process-host/windows-system-binary'
 import {
   buildWslCapturedLoginShellCommand,
   buildWslExecArgs
-} from '../../../../shared/shell/wsl/wsl-login-shell-command'
-import { resolveWslInteropSpawnCwd } from '../../../wsl/execution/wsl-interop-spawn-directory'
+} from '#shared/shell/wsl/wsl-login-shell-command'
+import { resolveWslInteropSpawnCwdAsync } from '../../../wsl/execution/wsl-interop-spawn-directory'
 
 export type WslGitReadEnvironment = { gitPath: string; home: string; path: string }
 
@@ -79,7 +76,7 @@ function parseProbe(payload: string | null): WslGitReadEnvironment | null {
   return { gitPath, home, path }
 }
 
-function probeWslGitReadEnvironment(distro: string): Promise<ProbeOutcome> {
+async function probeWslGitReadEnvironment(distro: string): Promise<ProbeOutcome> {
   const probeCommand = [
     '_orca_git_path=$(command -v git 2>/dev/null || true)',
     'case "$_orca_git_path" in /*) [ -x "$_orca_git_path" ] || exit 127 ;; *) exit 127 ;; esac',
@@ -89,6 +86,7 @@ function probeWslGitReadEnvironment(distro: string): Promise<ProbeOutcome> {
   const captured = buildWslCapturedLoginShellCommand(ghTokenUnsetPrefix() + probeCommand)
   const args = buildWslExecArgs(distro, ['sh', '-lc', captured.command])
   const wslExe = windowsSystem32Binary('wsl.exe')
+  const cwd = await resolveWslInteropSpawnCwdAsync()
   return new Promise((resolve) => {
     try {
       assertWslDistroAllowed(wslExe, args)
@@ -105,7 +103,7 @@ function probeWslGitReadEnvironment(distro: string): Promise<ProbeOutcome> {
         timeout: PROBE_TIMEOUT_MS,
         windowsHide: true,
         ...(isSelfHostedBuild() ? { env: snapshotGhEnv() } : {}),
-        cwd: resolveWslInteropSpawnCwd()
+        cwd
       },
       (error, stdout) => {
         if (error) {

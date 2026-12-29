@@ -1,6 +1,6 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { ghRepoExecOptions, githubRepoContext } from '../../repositories/github-repository-identity'
-import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { getRepoExecutionHostId } from '#shared/execution-host/execution-host'
 import {
   hostedReviewRepoScope,
   scopeGeneration

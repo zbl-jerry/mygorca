@@ -181,7 +181,7 @@ export function useMobileDictation(options: UseMobileDictationOptions): UseMobil
   }, [finishDictation])
 
   const start = useCallback(
-    async (startClient?: RpcClient | null) => {
+    async (startClient?: RpcClient | null, setupIfHost = false) => {
       // The caller's client, set before the next render commits it: one hook serves whichever session starts.
       if (startClient !== undefined) {
         clientRef.current = startClient
@@ -197,7 +197,7 @@ export function useMobileDictation(options: UseMobileDictationOptions): UseMobil
       // A new dictation replaces a failed one's kept recording.
       setKeptFailure(null)
       recordingRef.current.clear()
-      await startMobileDictation(run, capture)
+      await startMobileDictation(run, capture, setupIfHost)
     },
     [capture, run, setKeptFailure]
   )

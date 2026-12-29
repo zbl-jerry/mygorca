@@ -19,6 +19,7 @@ export const PET_METHODS = [
     name: 'pet.import',
     permission: 'settings-write',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: PetImportPathParam,
     handler: async (params, context) => {
       if (context.plugin || !isPersonCaller(context)) {
@@ -31,6 +32,7 @@ export const PET_METHODS = [
     name: 'pet.importBundle',
     permission: 'settings-write',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: PetImportPathParam,
     handler: async (params, context) => {
       if (context.plugin || !isPersonCaller(context)) {
@@ -43,6 +45,7 @@ export const PET_METHODS = [
     name: 'pet.read',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: PetFileParam,
     handler: async (params) => {
       const buffer = await readPetFile(params.id, params.fileName, params.kind)
@@ -56,6 +59,7 @@ export const PET_METHODS = [
     name: 'pet.delete',
     permission: 'settings-write',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: PetFileParam,
     handler: async (params, context) => {
       if (context.plugin || !isPersonCaller(context)) {

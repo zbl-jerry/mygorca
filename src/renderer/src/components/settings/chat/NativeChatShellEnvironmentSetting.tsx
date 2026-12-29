@@ -11,7 +11,7 @@ import { getChatBehaviorEntriesByKey } from './chat-behavior-search'
 import {
   isMygoRelaySettingsTarget,
   type SettingsHostScope
-} from '../host-scope/settings-host-scope'
+} from '@/runtime/hosts/selection/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,

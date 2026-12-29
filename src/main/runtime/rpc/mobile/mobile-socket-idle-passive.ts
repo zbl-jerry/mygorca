@@ -3,13 +3,13 @@ import {
   IDLE_HOLDING_BROWSER_STREAMS,
   IDLE_PASSIVE_CLIENT_CAPABILITY,
   IDLE_PASSIVE_CONTROL_CLIENT_CAPABILITY
-} from '../../../../shared/remote-runtime/protocol/orcad-runtime-capabilities'
-import { ORCAD_DECLARE_CLIENT_METHOD } from '../../../../shared/remote-runtime/orcad-lifecycle/orcad-peer-desktops-contract'
-import { DECLARE_ORCA_ACCOUNT_METHOD } from '../../../../shared/remote-runtime/pairing/paired-desktop-account-contract'
+} from '#shared/remote-runtime/protocol/orcad-runtime-capabilities'
+import { ORCAD_DECLARE_CLIENT_METHOD } from '#shared/remote-runtime/orcad-lifecycle/orcad-peer-desktops-contract'
+import { DECLARE_ORCA_ACCOUNT_METHOD } from '#shared/remote-runtime/pairing/paired-desktop-account-contract'
 import {
   BinaryChannelOpcode,
   decodeBinaryChannelFrame
-} from '../../../../shared/remote-runtime/protocol/runtime-binary-channel'
+} from '#shared/remote-runtime/protocol/runtime-binary-channel'
 
 type CapabilityHolder = Pick<AuthenticatedMobileSocket, 'clientCapabilities'>
 
@@ -65,7 +65,7 @@ const EXEMPT_MESSAGE_MAX_CHARS = 16 * 1024
 export function isIdleExemptSocketMessage(
   socket: CapabilityHolder,
   plaintext: string,
-  streamingMethods: ReadonlySet<string>
+  isStreamingMethod: (method: string) => boolean
 ): boolean {
   const mygo = process.env.ORCA_SELF_HOSTED === '1' && process.env.MYGORCA_CONTROL === '1'
   if (!mygo) {
@@ -76,7 +76,7 @@ export function isIdleExemptSocketMessage(
       return false
     }
   }
-  return isIdleExemptControlMessage(plaintext, (method) => streamingMethods.has(method), mygo)
+  return isIdleExemptControlMessage(plaintext, isStreamingMethod, mygo)
 }
 
 /**

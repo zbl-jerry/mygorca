@@ -5,6 +5,7 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translateHostDisplayLabel } from '@/runtime/hosts/display/execution-host-label'
 import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
+import { getPairedWebClientEnvironmentId } from '@/app-shell/platform/paired-web-client-host'
 import { getRendererAppPlatform } from '@/app-shell/platform/renderer-app-platform'
 import { useRuntimeStatusByEnvironmentId } from '@/store/slices/runtime-status/views/use-runtime-status-view'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -30,6 +31,8 @@ export type BotCreateHostBlock = 'offline' | 'no-bots' | 'needs-server'
 export type BotCreateHost = {
   hostId: ExecutionHostId
   label: string
+  /** This window's own computer: in Orca Web, its one server. */
+  own?: boolean
   /** Why a bot can't be made there now; absent when it can. */
   blocked?: BotCreateHostBlock
   /** The paired server's environment; absent for this computer. */
@@ -49,6 +52,8 @@ export type BotCreateHost = {
 
 export type BotCreateHostsInput = Pick<AppState, 'runtimeEnvironments' | 'sshTargetLabels'> & {
   wslHostStatuses?: AppState['wslHostStatuses']
+  /** Orca Web's one server (`getPairedWebClientEnvironmentId`): its "this computer", so listed once. */
+  webServerId?: string | null
   /** WSL hosts this dialog started waking (`useBotWslWakes`). */
   waking?: ReadonlySet<string>
   runtimeStatusByEnvironmentId: RuntimeStatuses
@@ -75,6 +80,7 @@ export function botCreateHosts(input: BotCreateHostsInput): BotCreateHost[] {
       hostId,
       label: environment.id === mygoLocalId ? localLabel : (labels.get(hostId) ?? environment.name),
       environmentId: environment.id,
+      own: environment.id === (mygoLocalId ?? input.webServerId),
       ...(environment.orcadDeployment?.kind === 'wsl'
         ? { wslDistro: environment.orcadDeployment.distro }
         : {})
@@ -112,10 +118,14 @@ export function botCreateHosts(input: BotCreateHostsInput): BotCreateHost[] {
   if (embedded) {
     return [embedded, ...runtimes.filter((host) => host !== embedded), ...sshOnly]
   }
+  if (input.webServerId) {
+    return [...runtimes, ...sshOnly]
+  }
   return [
     {
       hostId: LOCAL_EXECUTION_HOST_ID,
       label: localLabel,
+      own: true,
       platform: getRendererAppPlatform()
     },
     ...runtimes,
@@ -216,11 +226,17 @@ export function useBotCreateHost(
       sshTargetLabels,
       wslHostStatuses,
       waking,
+      webServerId: getPairedWebClientEnvironmentId({ runtimeEnvironments }),
       settings: { hostSettingOverrides: settings },
       t
     })
     return allowed
-      ? all.filter((host) => host.blocked !== 'needs-server' && allowed.includes(host.hostId))
+      ? all.filter(
+          (host) =>
+            host.blocked !== 'needs-server' &&
+            (allowed.includes(host.hostId) ||
+              (host.own && allowed.includes(LOCAL_EXECUTION_HOST_ID)))
+        )
       : all
   }, [
     runtimeEnvironments,
@@ -240,7 +256,10 @@ export function useBotCreateHost(
       ? (startHost.mygoLocalHostId ?? localId)
       : (initialHostId ?? startHost.hostId)
   const requested = picked ?? defaultHostId
-  const hostId = allowed && !allowed.includes(requested) ? UNRESOLVED_OWNER_HOST_ID : requested
+  const hostId =
+    allowed && !hosts.some((host) => host.hostId === requested) && !allowed.includes(requested)
+      ? UNRESOLVED_OWNER_HOST_ID
+      : requested
   // The pick a WSL setup started from, given back when that setup is cancelled.
   const pickedBeforeSetup = useRef<ExecutionHostId | null>(null)
   const pickAddedWslHost = useCallback(

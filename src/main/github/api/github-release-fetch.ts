@@ -1,5 +1,5 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
-import { BoundedMap } from '../../../shared/collections/bounded-map'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import { BoundedMap } from '#shared/collections/bounded-map'
 import {
   getGhRateLimitBlockedUntilMs,
   ghRateLimitScopeKey,

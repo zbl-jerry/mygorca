@@ -12,7 +12,9 @@ import { RUNTIME_CONNECTION_CHANGED_MESSAGE } from '../../runtime/client/web-run
 
 export type NotebookRequest = { controller: AbortController; dispatched: boolean }
 export type NotebookSession = NotebookRequest & {
-  kernelId?: string
+  kernelId: string
+  filePath: string
+  wireId?: string
   execution?: NotebookRequest
   ready: boolean
 }
@@ -22,7 +24,7 @@ export type NotebookFrameStream = ReturnType<typeof openNotebookFrameStream>
 // Only a kernel start may open a socket. Never retry credentials on a timer.
 export function openNotebookFrameStream(deps: {
   hasListeners: () => boolean
-  getSession: (filePath: string) => NotebookSession | undefined
+  getSession: (wireId: string) => NotebookSession | undefined
   onAbort: (controller: AbortController) => void
   onFrame: (event: KernelFrameEvent) => void
 }) {
@@ -50,7 +52,7 @@ export function openNotebookFrameStream(deps: {
     }
   }
   const close = () => controller.abort()
-  const ready = new Promise<string | undefined>((resolve, reject) => {
+  const ready = new Promise<string>((resolve, reject) => {
     const timeout = setTimeout(close, 30_000)
     signal.addEventListener('abort', () => {
       clearTimeout(timeout)
@@ -81,27 +83,31 @@ export function openNotebookFrameStream(deps: {
               return
             }
             if (result.kind === 'ready') {
+              if (
+                !('streamId' in result) ||
+                typeof result.streamId !== 'string' ||
+                !result.streamId
+              ) {
+                return fail(new Error(RUNTIME_CONNECTION_CHANGED_MESSAGE))
+              }
               clearTimeout(timeout)
-              resolve(
-                'streamId' in result && typeof result.streamId === 'string'
-                  ? result.streamId
-                  : undefined
-              )
+              resolve(result.streamId)
             } else if (
               result.kind === 'frame' &&
+              'kernelId' in result &&
+              typeof result.kernelId === 'string' &&
               'event' in result &&
               result.event &&
-              typeof result.event === 'object'
+              typeof result.event === 'object' &&
+              'frame' in result.event &&
+              result.event.frame &&
+              typeof result.event.frame === 'object'
             ) {
-              // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: server emits KernelFrameEvent under { kind: 'frame', event }.
-              const event = result.event as KernelFrameEvent
-              const session = deps.getSession(event.filePath)
-              if (
-                session?.dispatched &&
-                session.kernelId === ('kernelId' in result ? result.kernelId : undefined) &&
-                (event.frame.type === 'exit' || session.execution?.dispatched)
-              ) {
-                deps.onFrame(event)
+              const session = deps.getSession(result.kernelId)
+              // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: notebook.subscribeFrames emits the host kernel's frame under event.frame.
+              const frame = result.event.frame as KernelFrameEvent['frame']
+              if (session?.dispatched && (frame.type === 'exit' || session.execution?.dispatched)) {
+                deps.onFrame({ kernelId: session.kernelId, frame })
               }
             }
           }

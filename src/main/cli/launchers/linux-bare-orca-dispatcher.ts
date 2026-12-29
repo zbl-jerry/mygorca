@@ -17,8 +17,8 @@ import { resolveGenerationStableLauncherPath } from '../appimage/appimage-genera
 import { withAppImageRegistrationLock } from '../appimage/appimage-registration-lock'
 import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 import { getBundledLauncherPath } from '../packaged-assets/bundled-cli-launcher-path'
-import { quotePosixShellDoubleQuotedApostrophe } from '../../../shared/shell/launch/shell-argument-quoting'
-import { hasErrorCode, isFileMissing } from '../../../shared/errors/errno-code'
+import { quotePosixShellDoubleQuotedApostrophe } from '#shared/shell/launch/shell-argument-quoting'
+import { hasErrorCode, isFileMissing } from '#shared/errors/errno-code'
 
 // Only marked dispatchers may be replaced; user-owned commands must survive repeat starts.
 const DISPATCHER_MARKER = '# orca-serve-bare-orca-dispatcher'

@@ -9,13 +9,15 @@ import {
   type HostChatNamingUpdate
 } from '../../../../../shared/settings/host-chat-naming-settings'
 import { hasMygo } from '../mygo'
-import { stripBrowserLocalRuntimeSettings } from './web-preference-normalization'
+import type { HostSettingsReply } from '#shared/rpc-contract/client-ui/client-settings-rpc-results'
+import { normalizeWorkspaceCleanupRules } from '#shared/workspace-cleanup/workspace-cleanup-policy'
 
 const MYGO_HOST_SYNCED_SETTING_KEYS = [
   'nestedWorkerMaxDepth',
   'orchestrationWorkerAutoReleaseEnabled',
   'orchestrationCoordinatorApprovalsEnabled',
   'codexTerminalServerIsolation',
+  'experimentalShallowCloneRepack',
   'deleteChatHistoryWithWorkspace',
   'deleteOrcaChatsWithWorkspace',
   'deleteAgentTranscriptsWithWorkspace',
@@ -24,7 +26,9 @@ const MYGO_HOST_SYNCED_SETTING_KEYS = [
   'agentDefaultSurface'
 ] as const
 
-function hostFields(settings: Partial<GlobalSettings>): Partial<GlobalSettings> {
+function hostFields(
+  settings: Partial<Pick<GlobalSettings, (typeof MYGO_HOST_SYNCED_SETTING_KEYS)[number]>>
+): Partial<GlobalSettings> {
   return Object.fromEntries(
     MYGO_HOST_SYNCED_SETTING_KEYS.filter((key) => settings[key] !== undefined).map((key) => [
       key,
@@ -122,11 +126,11 @@ export function takeMygoHostUpdates(
 
 export function readMygoHostSettings(
   local: Partial<GlobalSettings>,
-  reply: Partial<GlobalSettings>
+  reply: HostSettingsReply
 ): Partial<GlobalSettings> {
   const next = hostFields(reply)
   if (reply.workspaceCleanupPolicy !== undefined) {
-    next.workspaceCleanupPolicy = reply.workspaceCleanupPolicy
+    next.workspaceCleanupPolicy = normalizeWorkspaceCleanupRules(reply.workspaceCleanupPolicy)
   }
   const naming = readHostChatNamingSettings(reply)
   if (naming) {
@@ -175,14 +179,11 @@ function confirmsNaming(
 }
 
 export function runtimeSettingsWriteReply(
-  reply: Partial<GlobalSettings>,
+  reply: HostSettingsReply,
   sent: Record<string, unknown>,
   latest: () => GlobalSettings,
   sameEnvironment: boolean
 ): Partial<GlobalSettings> {
-  if (!hasMygo()) {
-    return stripBrowserLocalRuntimeSettings(reply)
-  }
   if (!sameEnvironment) {
     throw new Error('The paired host changed while saving settings.')
   }
@@ -190,8 +191,7 @@ export function runtimeSettingsWriteReply(
   const acknowledged = Object.fromEntries(
     Object.entries(reply).filter(([key]) => key !== 'chatNaming' && Object.hasOwn(sent, key))
   )
-  const next = stripBrowserLocalRuntimeSettings(acknowledged)
-  Object.assign(next, hostFields(acknowledged))
+  const next = hostFields(acknowledged)
   for (const key of MYGO_HOST_SYNCED_SETTING_KEYS) {
     if (sent[key] !== undefined && sent[key] !== next[key]) {
       throw new Error(`The host did not confirm ${key}.`)

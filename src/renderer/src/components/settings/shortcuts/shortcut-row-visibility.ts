@@ -81,7 +81,7 @@ export function buildShortcutRowVisibility(
           warnings: options.conflictByAction.get(item.id) ?? [],
           terminalStatus: getShortcutTerminalStatus(
             item,
-            options.terminalShortcutPolicy,
+            options,
             effective.length > 0 && !clearOnly,
             t
           )

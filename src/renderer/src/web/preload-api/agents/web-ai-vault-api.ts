@@ -3,8 +3,7 @@ import type { PreloadApi } from '../../../../../preload/api-types'
 import {
   AI_VAULT_COPY_COMMAND_TIMEOUT_MS,
   runtimeAiVaultResumeParams,
-  type AiVaultPrepareSessionResumeRequest,
-  type AiVaultPrepareSessionResumeResult
+  type AiVaultPrepareSessionResumeRequest
 } from '../../../../../shared/ai-vault/resume/ai-vault-resume-preparation'
 import type { AiVaultDeleteSessionArgs } from '../../../../../shared/ai-vault/contracts/ai-vault-session-deletion'
 import {
@@ -12,10 +11,7 @@ import {
   readAiVaultSessionHandoffResult,
   type AiVaultSessionHandoffArgs
 } from '../../../../../shared/ai-vault/contracts/ai-vault-session-handoff'
-import type {
-  AiVaultSessionTitlesArgs,
-  AiVaultSessionTitlesResult
-} from '../../../../../shared/ai-vault/contracts/ai-vault-session-title'
+import type { AiVaultSessionTitlesArgs } from '../../../../../shared/ai-vault/contracts/ai-vault-session-title'
 import type {
   AiVaultListArgs,
   AiVaultListResult
@@ -115,7 +111,7 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
     },
     resolveSessionTitles: async (args: AiVaultSessionTitlesArgs) => {
       const host = toRuntimeExecutionHostId(resolveWebExecutionHost(args.executionHostScope).id)
-      return callRuntimeResult<AiVaultSessionTitlesResult>(
+      return callRuntimeResult(
         'aiVault.resolveSessionTitles',
         { requests: args.requests },
         undefined,
@@ -135,7 +131,7 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
         }
         beforeSend = () => assertEnvironmentPairing(environment.id, args.hostPairingRevision)
       }
-      return callRuntimeResult<AiVaultPrepareSessionResumeResult>(
+      return callRuntimeResult(
         'aiVault.prepareSessionResume',
         runtimeAiVaultResumeParams(args),
         copying ? AI_VAULT_COPY_COMMAND_TIMEOUT_MS : undefined,
@@ -193,9 +189,10 @@ async function listHost(
   const executionHostId = toRuntimeExecutionHostId(environment.id)
   const hostPairingRevision = environment.pairingRevision ?? environment.createdAt
   // Why: no local filesystem in the browser, so every history scan runs on and is stamped as the paired runtime host.
-  return callRuntimeResult<AiVaultListResult>(
+  return callRuntimeResult(
     'aiVault.listSessions',
     {
+      includeArchived: args?.includeArchived,
       includeAntigravityIdeSessions: args?.includeAntigravityIdeSessions,
       limit: args?.limit,
       unlimited: args?.unlimited,

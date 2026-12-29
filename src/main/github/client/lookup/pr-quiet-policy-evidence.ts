@@ -2,7 +2,7 @@ import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environ
 import type {
   GitHubPRRefreshCandidate,
   PRRefreshOutcome
-} from '../../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
+} from '#shared/github/pull-requests/refresh/pull-request-refresh-types'
 import { githubPRPolicyProjects } from '../../accounts/github-project-account'
 import type { readTimedPROutcome } from './pr-last-outcome'
 

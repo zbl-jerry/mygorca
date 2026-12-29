@@ -1,3 +1,4 @@
+import type { HostSettingsReply } from '#shared/rpc-contract/client-ui/client-settings-rpc-results'
 import { Bot, MessageCircleQuestion, Siren } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
@@ -5,8 +6,8 @@ import type { HostNotificationSettings } from '../../../../../shared/notificatio
 import { Button } from '../../ui/button'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
-import { isMygoRelaySettingsTarget } from '../host-scope/settings-host-scope'
-import { useServerSettingValue, type HostSettingsReply } from '../host-scope/use-host-setting'
+import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-host-scope'
+import { useServerSettingValue } from '../host-scope/use-host-setting'
 import { NotificationSettingToggle } from './NotificationSettingToggle'
 
 function readHostNotificationSettings(

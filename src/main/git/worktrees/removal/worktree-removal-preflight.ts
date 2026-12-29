@@ -1,18 +1,21 @@
-import { snapshotGhEnv } from '../../../../shared/self-hosted/github-environment'
+import { snapshotGhEnv } from '#shared/self-hosted/github-environment'
 import { lstat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { resolveWorktreeHostPath } from '../../../../shared/git/metadata/git-metadata-path'
+import { errorMessage } from '#shared/errors/error-message'
+import { readGitCommandFailureStderr } from '#shared/git/commands/git-command-failure-text'
+import { resolveWorktreeHostPath } from '#shared/git/metadata/git-metadata-path'
 import { isWorktreePathMissing } from '../../../workspaces/removal/worktree-removal-safety'
 import {
   DIRTY_WORKTREE_REMOVAL_DETAIL,
   SUBMODULE_DIRTY_REMOVAL_DETAIL,
-  SUBMODULE_REMOVAL_REFUSAL
-} from '../../../../shared/worktree/removal/removal'
+  SUBMODULE_REMOVAL_REFUSAL,
+  UNCHECKED_REMOVAL_REFUSAL
+} from '#shared/worktree/removal/removal'
 import { gitExecFileAsync } from '../../command-runner/git-exec-file'
 import type { GitExecOptions } from '../../command-runner/git-exec-options'
 import { forEachPorcelainV1Record } from '../../source-control/status/porcelain-v1-records'
 import { resolveGitDir } from '../../source-control/resolve-git-dir'
-import { isAtOrInsideLink } from '../../../../shared/git/paths/git-shared-link-rows'
+import { isAtOrInsideLink } from '#shared/git/paths/git-shared-link-rows'
 import type {
   GitWorktreeExecOptions,
   WorktreeRemovalPreflightOptions
@@ -22,14 +25,16 @@ import {
   getErrorCode,
   gitExecOptions
 } from '../worktree-operation-options'
-import { hasWorktreeAtRiskLocalFiles } from '../../../../shared/worktree/removal/at-risk-local-files'
-import { forEachWithConcurrency } from '../../../../shared/concurrency/map-with-concurrency'
-import { waitForPromiseWithSignal } from '../../../../shared/concurrency/abort-signal-reason'
+import { hasWorktreeAtRiskLocalFiles } from '#shared/worktree/removal/at-risk-local-files'
+import { forEachWithConcurrency } from '#shared/concurrency/map-with-concurrency'
+import { waitForPromiseWithSignal } from '#shared/concurrency/abort-signal-reason'
+import { listHiddenTrackedEdits } from './hidden-tracked-edits'
 import { readWorktreeAtRiskLocalFiles } from './worktree-at-risk-local-files'
 import {
   SUBMODULE_CHECK_CONCURRENCY,
+  type SubmoduleCheckout,
   hasUnpushedLocalCommits,
-  readGitlinkPaths,
+  readCheckoutIndex,
   readWorktreeSubmodules
 } from './worktree-submodule-repositories'
 
@@ -82,7 +87,10 @@ export async function assertRemovableSubmodules(
         }
       }
     }
-    throw new Error(SUBMODULE_REMOVAL_REFUSAL)
+    // Callers take a plain "not a git repository" error for an orphan and delete on; a refusal stops them.
+    throw new WorktreeStatusRefusal(
+      `${UNCHECKED_REMOVAL_REFUSAL} Git reported: ${readGitCommandFailureStderr(error)?.trim() || errorMessage(error)}`
+    )
   }
   if (
     hasSubmodule &&
@@ -200,8 +208,26 @@ function removalCheckExecution(
   }
 }
 
+// A minimal stat check can miss a same-size replacement with a preserved mtime before deletion.
+export const REMOVAL_STAT_ARGS = [
+  '-c',
+  'core.checkStat=default',
+  '-c',
+  'core.trustctime=true'
+] as const
+
+// Git's own check obeys status.showUntrackedFiles, so "no" would let it delete new files.
+export const UNFORCED_WORKTREE_REMOVE_ARGS = [
+  ...REMOVAL_STAT_ARGS,
+  '-c',
+  'status.showUntrackedFiles=normal',
+  'worktree',
+  'remove'
+] as const
+
 function cleanStatusArgs(nullTerminated: boolean): string[] {
   return [
+    ...REMOVAL_STAT_ARGS,
     '-c',
     'core.quotePath=false',
     'status',
@@ -215,6 +241,7 @@ function cleanStatusArgs(nullTerminated: boolean): string[] {
 
 function booleanCleanStatusArgs(): string[] {
   return [
+    ...REMOVAL_STAT_ARGS,
     'status',
     '--porcelain',
     '--untracked-files=normal',
@@ -273,7 +300,7 @@ async function canForceRemoveWorktreeSubmodules(
 
 /** Parent status defers to each submodule's own ignore and untracked-files config, so check it directly. */
 async function hasSubmoduleCheckoutLocalWork(
-  checkout: string,
+  { path: checkout, hasHiddenFiles }: SubmoduleCheckout,
   execution: GitExecOptions
 ): Promise<boolean> {
   const { stdout } = await gitExecFileAsync(booleanCleanStatusArgs(), {
@@ -282,6 +309,17 @@ async function hasSubmoduleCheckoutLocalWork(
   })
   if (stdout.trim()) {
     return true
+  }
+  if (hasHiddenFiles) {
+    const { paths } = await listHiddenTrackedEdits(
+      checkout,
+      execution,
+      WORKTREE_REMOVAL_PREFLIGHT_TIMEOUT_MS,
+      'require-complete'
+    )
+    if (paths.length) {
+      return true
+    }
   }
   // Git never deleted ignored files inside submodules (it refused the removal), so refuse rather than lose them.
   const ignoredFiles = await readWorktreeAtRiskLocalFiles({
@@ -305,7 +343,8 @@ async function containsSubmoduleCheckout(
   if (adminDirectory && !(await isWorktreePathMissing(join(adminDirectory, 'modules')))) {
     return true
   }
-  for (const gitlink of await readGitlinkPaths(execution)) {
+  const { gitlinks } = await readCheckoutIndex(execution)
+  for (const gitlink of gitlinks) {
     if (!(await isWorktreePathMissing(join(hostWorktreePath, gitlink, '.git')))) {
       return true
     }

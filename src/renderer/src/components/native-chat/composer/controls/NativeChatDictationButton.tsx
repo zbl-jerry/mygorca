@@ -1,8 +1,9 @@
 import { selfHosted } from '@/lib/self-hosted'
-import { Mic, Square } from 'lucide-react'
+import { Mic } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { cn } from '@/lib/class-names'
 import { useOptionalShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 
 /** The composer's mic: a tap toggles dictation, or in hold mode it records while pressed. */
@@ -27,7 +28,7 @@ export function NativeChatDictationButton({
   const t = useTranslate()
   const label = isDictating
     ? t('components.native-chat.composer.stopDictation', 'Stop dictation')
-    : t('components.native-chat.composer.startDictation', 'Start dictation')
+    : t('components.native-chat.composer.startDictation', 'Start voice input')
   const shortcut = useOptionalShortcutLabel('voice.dictation')
   if (selfHosted && disabled) {
     return null
@@ -38,7 +39,7 @@ export function NativeChatDictationButton({
       <TooltipTrigger asChild>
         <Button
           type="button"
-          variant={isDictating ? 'secondary' : compact ? 'ghost-muted' : 'chat-ghost'}
+          variant={isDictating ? 'dictation-active' : compact ? 'ghost-muted' : 'chat-ghost'}
           size={compact ? 'icon-xs' : 'icon-sm'}
           aria-label={label}
           disabled={disabled}
@@ -75,11 +76,9 @@ export function NativeChatDictationButton({
           }}
           className={compact ? 'pointer-coarse:size-8' : 'pointer-coarse:size-11'}
         >
-          {isDictating ? (
-            <Square className={compact ? 'size-3 fill-current' : 'size-3.5 fill-current'} />
-          ) : (
-            <Mic className={compact ? 'size-3.5' : 'size-4'} />
-          )}
+          <Mic
+            className={cn(compact ? 'size-3.5' : 'size-4', isDictating && '[&>rect]:fill-current')}
+          />
         </Button>
       </TooltipTrigger>
       <TooltipContent side="top" sideOffset={4}>

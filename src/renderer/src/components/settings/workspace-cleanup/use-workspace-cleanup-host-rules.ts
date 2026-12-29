@@ -1,3 +1,4 @@
+import type { HostSettingsReply } from '#shared/rpc-contract/client-ui/client-settings-rpc-results'
 import { useEffect, useRef, useState } from 'react'
 import { hasMygo } from '@/web/preload-api/mygo'
 import { toast } from 'sonner'
@@ -23,12 +24,10 @@ export type WorkspaceCleanupHostRules =
   | { state: 'error'; message: string }
   | { state: 'ready'; rules: WorkspaceCleanupRules; supportsBotWorkspaces: boolean }
 
-type HostSettings = { settings: Partial<GlobalSettings> }
-
 const HOST_SETTINGS_TIMEOUT_MS = 15_000
 
 export function readWorkspaceCleanupHostRules(
-  settings: Partial<GlobalSettings>
+  settings: Pick<HostSettingsReply, 'workspaceCleanupPolicy'>
 ): WorkspaceCleanupHostRules {
   const parsed = readHostWorkspaceCleanupRules(settings)
   if (!parsed.supported) {
@@ -42,7 +41,7 @@ export function readWorkspaceCleanupHostRules(
 }
 
 function readRuntimeRules(owner: RuntimeClientTarget): Promise<WorkspaceCleanupHostRules> {
-  return callRuntimeRpc<HostSettings>(owner, 'settings.get', undefined, {
+  return callRuntimeRpc(owner, 'settings.get', undefined, {
     timeoutMs: HOST_SETTINGS_TIMEOUT_MS
   }).then(
     (result): WorkspaceCleanupHostRules => {
@@ -216,7 +215,7 @@ export function useWorkspaceCleanupHostRules(
           }
           return true
         }
-        const result = await callRuntimeRpc<HostSettings>(
+        const result = await callRuntimeRpc(
           owner,
           'settings.update',
           {

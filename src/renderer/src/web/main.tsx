@@ -1,6 +1,7 @@
 import '../assets/renderer.css'
 
 import { Suspense, useMemo, useState } from 'react'
+import { ignoreAnimationIterationEvents } from '@/app-shell/startup/ignore-animation-iteration-events'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import ReactDOM from 'react-dom/client'
 import { hasMygo, isMygoLocalEndpoint } from './preload-api/mygo'
@@ -29,6 +30,8 @@ import {
   WebRuntimeClientError
 } from './runtime/client/web-runtime-client-error'
 import { WebPairingSecurityNotice } from './pairing/WebPairingSecurityNotice'
+// Its listeners must attach before the keyboard router, which stops keys they need to see.
+import '../lib/keyboard/keyboard-input-modality'
 import { I18nProvider } from '../i18n/I18nProvider'
 import { useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
@@ -41,6 +44,7 @@ import.meta.hot?.dispose(disposeOsFileDropGuard)
 const disposeBodyOverlayAttributes = installBodyOverlayAttributes()
 import.meta.hot?.dispose(disposeBodyOverlayAttributes)
 installAppKeyboardRouter()
+ignoreAnimationIterationEvents()
 if (selfHosted) {
   document.title = 'Mygorca'
 }

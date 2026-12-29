@@ -8,7 +8,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { PER_REPO_FETCH_LIMIT } from '../../../../../shared/work-items/work-item-pagination'
 import { getLocalPreflightContext } from '@/runtime/hosts/preflight/local-preflight-context'
 import { cn } from '@/lib/class-names'
-import { SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME, HideSidebarMenu } from './sidebar-nav-controls'
+import {
+  SIDEBAR_NAV_DIMMED_ICON_CLASS_NAME,
+  HideSidebarMenu,
+  useHighlightedNavPage
+} from './sidebar-nav-controls'
 import { useAppStore } from '@/store/index'
 import { useAppStoreFields, useAppStoreKey } from '@/store/use-app-store-keys'
 import { useRepoMap } from '@/store/repos/use-repository-catalog'
@@ -56,7 +60,7 @@ export function SidebarTaskNavButton(): React.JSX.Element | null {
   const t = useTranslate()
   const openTaskPage = appStoreActions.openTaskPage
   const updateSettings = appStoreActions.updateSettings
-  const activeView = useAppStoreKey('activeView')
+  const highlightedPage = useHighlightedNavPage()
   const repos = useAppStoreKey('repos')
   const repoMap = useRepoMap()
   const showTasksButton = useAppStoreKey(
@@ -149,7 +153,7 @@ export function SidebarTaskNavButton(): React.JSX.Element | null {
     return null
   }
 
-  const tasksActive = activeView === 'tasks'
+  const tasksActive = highlightedPage === 'tasks'
 
   return (
     <ContextMenu>

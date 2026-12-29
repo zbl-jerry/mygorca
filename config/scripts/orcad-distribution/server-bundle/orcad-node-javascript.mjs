@@ -4,7 +4,10 @@ import { build } from 'esbuild'
 import {
   buildOrcadEntry,
   buildOrcadCli,
+  buildOrcadBoot,
   buildOrcadLauncher,
+  ORCAD_ENTRY_POINT,
+  ORCAD_PRODUCTION_DEFINES,
   ORCAD_SERVER_BUILD_TARGET,
   ORCAD_BUNDLE_PLUGINS,
   ORCAD_EXTERNAL_MODULES,
@@ -14,6 +17,7 @@ import {
 import {
   ORCAD_CLI_ENTRY_FILENAME,
   ORCAD_CLI_PACKAGE_FILENAME,
+  ORCAD_BOOT_FILENAME,
   ORCAD_LAUNCHER_FILENAME,
   ORCAD_SERVER_ENTRY_FILENAME
 } from '../../../../src/shared/remote-runtime/orcad-distribution/orcad-artifacts.ts'
@@ -58,6 +62,24 @@ function collectImporters(metafiles, matches) {
     }
   }
   return importers
+}
+
+// Fail fast before `bun build --compile` if `orcad` (including lazy RPC groups) imports Electron or node:sqlite.
+export async function assertOrcadMainGraph() {
+  const mainGraphCheck = await build({
+    entryPoints: [join(ROOT, ORCAD_ENTRY_POINT)],
+    bundle: true,
+    write: false,
+    platform: 'node',
+    target: ORCAD_SERVER_BUILD_TARGET,
+    format: 'esm',
+    external: ORCAD_EXTERNAL_MODULES,
+    plugins: ORCAD_BUNDLE_PLUGINS,
+    metafile: true,
+    define: ORCAD_PRODUCTION_DEFINES,
+    logLevel: 'error'
+  })
+  assertOrcadBundleGraph([mainGraphCheck.metafile])
 }
 
 export function assertOrcadBundleGraph(metafiles) {
@@ -112,13 +134,14 @@ export async function buildOrcadNodeJavaScript(outDir) {
     commit: resolveBuildSourceCommit()
   }
   writeFileSync(join(outDir, ORCAD_CLI_PACKAGE_FILENAME), `${JSON.stringify(cliPackage)}\n`)
-  const launcherResult = await buildOrcadLauncher(join(outDir, ORCAD_LAUNCHER_FILENAME))
+  const bootResult = await buildOrcadBoot(join(outDir, ORCAD_BOOT_FILENAME))
+  buildOrcadLauncher(join(outDir, ORCAD_LAUNCHER_FILENAME))
 
   const output = Object.values(result.metafile.outputs).find(
     (o) => o.entryPoint === 'src/main/orcad/main.ts'
   )
   assertOrcadBundleGraph([
-    launcherResult.metafile,
+    bootResult.metafile,
     result.metafile,
     cliResult.metafile,
     children.metafile

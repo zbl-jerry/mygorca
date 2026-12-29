@@ -8,10 +8,13 @@ import {
   RelayHttpError,
   type RelayAuthorization
 } from '../director/relay-http-client'
-import type { RelayHostCloseReason } from '../../../../shared/remote-runtime/relay/relay-host-close-reason'
-import { DEFAULT_CLOUD_SERVER } from '../../../../shared/settings/custom-cloud-server'
+import type { RelayHostCloseReason } from '#shared/remote-runtime/relay/relay-host-close-reason'
+import { DEFAULT_CLOUD_SERVER } from '#shared/settings/custom-cloud-server'
 import { StaleRelayBrokerError } from './relay-session-broker-contract'
-import type { RelaySessionBrokerOptions } from './relay-session-broker-contract'
+import type {
+  RelayAccessTokenRefresh,
+  RelaySessionBrokerOptions
+} from './relay-session-broker-contract'
 
 const hosted = getOrcaCloudAuthConfig({}, true, false, DEFAULT_CLOUD_SERVER)
 
@@ -49,6 +52,41 @@ export class RelayRenewalOrigin {
   }
 }
 
+/** The relay-token exchange, tried once more if a 401 for the access token yields a newer one. */
+export async function exchangeWithAccessTokenRetry(
+  input: Parameters<typeof exchangeRelayAuthorization>[0],
+  refreshAccessToken: RelaySessionBrokerOptions['refreshAccessToken']
+): Promise<RelayAuthorization> {
+  try {
+    return await exchangeRelayAuthorization(input)
+  } catch (error) {
+    const rejected = error instanceof RelayHttpError && error.statusCode === 401
+    if (!rejected || isBackgroundRefreshSuspended()) {
+      throw error
+    }
+    const { accessToken } = await refreshAccessToken(input.accessToken)
+    if (
+      accessToken === null ||
+      accessToken === input.accessToken ||
+      isBackgroundRefreshSuspended()
+    ) {
+      throw error
+    }
+    return await exchangeRelayAuthorization({ ...input, accessToken })
+  }
+}
+
+// A fault at the auth server can answer every connected desktop 401 at once; their sign-in
+// refreshes must not all follow in the same second.
+const REJECTED_TOKEN_SPREAD_MS = 30_000
+// Left for the refresh and the second exchange before the relay token expires.
+const REJECTED_TOKEN_RESERVE_MS = 15_000
+
+function rejectedTokenDelayMs(expiresAt: number, now: number, random: () => number): number {
+  const spare = Math.max(0, expiresAt - now - REJECTED_TOKEN_RESERVE_MS)
+  return Math.min(Math.floor(random() * REJECTED_TOKEN_SPREAD_MS), spare)
+}
+
 // One renewal attempt: a fresh access token from the configured auth base, then a relay token from
 // `authOrigin` (or the configured endpoint). 'refused': the account can no longer hold the relay.
 export type RelayRenewal =
@@ -59,9 +97,11 @@ export type RelayRenewal =
 export async function renewRelayAuthorization(
   options: Pick<
     RelaySessionBrokerOptions,
-    'authConfig' | 'refreshAccessToken' | 'keypair' | 'fetch' | 'isCurrent'
+    'authConfig' | 'refreshAccessToken' | 'keypair' | 'fetch' | 'isCurrent' | 'now' | 'random'
   >,
-  authOrigin: string | undefined
+  authOrigin: string | undefined,
+  /** The relay token a live control still runs on; undefined when there is nothing to wait behind. */
+  liveUntil: number | undefined
 ): Promise<RelayRenewal> {
   if (isBackgroundRefreshSuspended()) {
     return { kind: 'deferred' }
@@ -94,17 +134,39 @@ export async function renewRelayAuthorization(
       throw error
     }
   }
+  let refusal: RelayRenewal | null = null
+  const refreshRejected = async (rejected?: string): Promise<RelayAccessTokenRefresh> => {
+    if (liveUntil !== undefined) {
+      const now = (options.now ?? Date.now)()
+      const delay = rejectedTokenDelayMs(liveUntil, now, options.random ?? Math.random)
+      await new Promise<void>((resolve) => setTimeout(resolve, delay).unref())
+      if (isBackgroundRefreshSuspended()) {
+        return { accessToken: null }
+      }
+    }
+    const newer = await options.refreshAccessToken(rejected)
+    if (newer.accessToken === null) {
+      refusal = { kind: 'refused', hostCloseReason: newer.hostCloseReason }
+    }
+    return newer
+  }
   try {
-    const authorization = await exchangeRelayAuthorization({
-      endpoint: trustedOrigin
-        ? relayTokenEndpointAt(trustedOrigin)
-        : options.authConfig.relayTokenEndpoint,
-      accessToken: refresh.accessToken,
-      keypair: options.keypair,
-      fetch: observedFetch
-    })
+    const authorization = await exchangeWithAccessTokenRetry(
+      {
+        endpoint: trustedOrigin
+          ? relayTokenEndpointAt(trustedOrigin)
+          : options.authConfig.relayTokenEndpoint,
+        accessToken: refresh.accessToken,
+        keypair: options.keypair,
+        fetch: observedFetch
+      },
+      refreshRejected
+    )
     return { kind: 'renewed', authorization }
   } catch (error) {
+    if (refusal) {
+      return refusal
+    }
     throw unanswered ? new RelayTokenUnansweredError(error) : error
   }
 }

@@ -1,4 +1,3 @@
-import { selfHosted } from '../../distribution'
 import { requirePrivateRelayRoute } from '../self-hosted-endpoint'
 import type {
   MobileRelayRpcSession,
@@ -56,6 +55,7 @@ export function connectMobileRelayRpcSession(
     relay: args.relay,
     resumeConfirmReqId: args.resumeConfirmReqId,
     hostId: args.hostId,
+    showPass: args.showPass,
     isClosed: () => closed,
     sendEarlyRpc: (method, params) => sendRpc(method, params, requestTimeoutMs, true),
     onConfirmed: (confirmed) => {
@@ -98,29 +98,15 @@ export function connectMobileRelayRpcSession(
       dialStage.advance('handshaking')
       publishState('handshaking')
     },
-    onReadyAccepted: () => {
-      // Pipeline capabilities (counter 1) and pairing.getEndpoints (counter 2) right behind e2ee_auth (counter 0).
-      void resumeConfirmation.start()
-    },
+    // Pipeline capabilities (counter 1) and pairing.getEndpoints (counter 2) right behind e2ee_auth (counter 0).
+    onReadyAccepted: resumeConfirmation.startEarly,
     onAuthenticated: () => {
       keyAuth?.onAuthenticated()
-      void resumeConfirmation.start()
-      const ready = () => {
-        if (!closed) {
-          lastConnectedAt = Date.now()
-          livenessWatchdog.start(livenessIdentity)
-          publishState('connected')
-        }
-      }
-      if (selfHosted) {
-        void resumeConfirmation.whenConfirmed().then((confirmation) => {
-          if (confirmation) {
-            ready()
-          }
-        })
-      } else {
-        ready()
-      }
+      resumeConfirmation.startAuthenticated(() => {
+        lastConnectedAt = Date.now()
+        livenessWatchdog.start(livenessIdentity)
+        publishState('connected')
+      })
     },
     onText: (plaintext) => {
       noteInbound()
@@ -291,7 +277,9 @@ export function connectMobileRelayRpcSession(
       const value: unknown = JSON.parse(plaintext)
       if (isRpcResponse(value)) {
         livenessWatchdog.noteProbeReply(livenessIdentity, value.id)
-        if (!pending.settle(value)) { streams.handleResponse(value) }
+        if (!pending.settle(value)) {
+          streams.handleResponse(value)
+        }
       }
     } catch {}
   }

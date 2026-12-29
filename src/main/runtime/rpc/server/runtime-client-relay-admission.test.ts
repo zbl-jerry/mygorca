@@ -27,6 +27,7 @@ const method = (name: string, permission: 'workspace' | 'pairing-admin' | 'deskt
     name,
     permission,
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: () => ({ ranHere: true })
   })
@@ -38,6 +39,7 @@ const methods = [
     name: 'test.person',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: (_, context) => isPersonCaller(context)
   }),
@@ -52,6 +54,7 @@ const methods = [
     name: 'settings.update',
     permission: 'settings-write',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: () => ({ ranHere: true })
   })
@@ -65,20 +68,20 @@ function desktop(options: { relays?: boolean } = {}) {
     methods,
     userDataPath: mkdtempSync(join(tmpdir(), 'runtime-client-relay-'))
   })
-  server['loadPairingIdentity']()
-  const registry = server['deviceRegistry']!
+  server['parts'].identity.load()
+  const registry = server['parts'].identity.deviceRegistry!
   const forward = vi.fn()
   const isOwnWslHost = vi.fn(async (environmentId: string) => environmentId === 'wsl-ubuntu')
   if (options.relays !== false) {
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: admission reads only these members of the relay.
-    server['mobileDesktopRelay'] = {
+    vi.spyOn(server['parts'].serverRelay, 'relay', 'get').mockReturnValue({
       runtimeHosts: { owns: isOwnWslHost },
       binaryLanes: { expect: () => () => {} },
       forward,
       localRequestFor: () => null,
       forwardClientCapabilities: () => {},
       phonesChanged: () => {}
-    } as never
+    } as never)
   }
   const socketOf = (row: DeviceEntry & { token?: string }, browser: boolean) =>
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler reads only these fields of a signed-in socket.
@@ -103,7 +106,7 @@ function desktop(options: { relays?: boolean } = {}) {
       result?: unknown
       error?: { code: string }
     }[] = []
-    await server['handleWebSocketMessage'](
+    await server['parts'].webSocketRequests.handle(
       JSON.stringify({
         id: `${name}-${randomUUID()}`,
         method: name,
@@ -141,9 +144,11 @@ describe('relay admission for paired clients', () => {
   it('answers a MyGo method load failure once without falling back locally', async () => {
     const { server, registry, socketOf } = desktop()
     const socket = socketOf(registry.addDevice('Desktop', 'runtime'), true)
-    vi.spyOn(server['dispatcher'], 'ensureMethodLoaded').mockRejectedValueOnce(new Error('private'))
+    vi.spyOn(server['parts'].dispatcher, 'ensureMethodLoaded').mockRejectedValueOnce(
+      new Error('private')
+    )
     const replies: unknown[] = []
-    await server['handleWebSocketMessage'](
+    await server['parts'].webSocketRequests.handle(
       JSON.stringify({ id: 'load', method: 'test.workspace', executionHost: 'runtime:mygorca-x' }),
       (raw) => void replies.push(JSON.parse(raw)),
       () => true,
@@ -190,7 +195,7 @@ describe('relay admission for paired clients', () => {
     }
     const send = async (method: string) => {
       const replies: unknown[] = []
-      await server['handleWebSocketMessage'](
+      await server['parts'].webSocketRequests.handle(
         JSON.stringify({ id: 'read', method }),
         (raw) => void replies.push(JSON.parse(raw)),
         () => true,
@@ -265,6 +270,15 @@ describe('relay admission for paired clients', () => {
       })
       expect(forward.mock.calls[0]![1]).toBe('wsl-ubuntu')
     }
+  })
+
+  it('refuses retryably, relaying nothing, while this computer cannot read its host list', async () => {
+    const { registry, forward, isOwnWslHost, call } = desktop()
+    const laptop = registry.addDevice('Laptop', 'runtime')
+    isOwnWslHost.mockRejectedValueOnce(new Error('EBUSY'))
+    expect(outcomeOf(await call(laptop, 'test.workspace', OWN_WSL), forward)).toBe(
+      'refused:remote_runtime_unavailable'
+    )
   })
 
   it('never relays a token-only socket, or from a desktop that does not relay', async () => {

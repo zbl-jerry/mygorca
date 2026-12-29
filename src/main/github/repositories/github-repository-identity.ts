@@ -1,6 +1,6 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { assertWslBridgePathOnline } from '../../wsl/host-lifecycle/wsl-bridge-offline'
-import type { GitHubRepositoryIdentity as OwnerRepo } from '../../../shared/github/repositories/repository-identity'
+import type { GitHubRepositoryIdentity as OwnerRepo } from '#shared/github/repositories/repository-identity'
 import { ghRepoScope as operations } from '../../git/command-runner/hosted-cli/gh-bound-account-env'
 import { runCoalescedProbe, type CoalescedProbes } from '../../git/remotes/coalesced-probe'
 import { readRemoteUrl } from '../../git/remotes/remote-url-probe'
@@ -8,15 +8,15 @@ import {
   ghAccountBindingsEqual,
   normalizeGhAccountBinding,
   type GhAccountBinding
-} from '../../../shared/github/accounts/account-binding'
+} from '#shared/github/accounts/account-binding'
 
 import { readLocalGitConfigSignature } from './local-git-config-signature'
 
 import { classifyGitHubOwnerRepoFromRemoteUrl } from './github-ssh-host-alias-resolution'
 import { isStableMissingGitRemoteError } from '../../git/remotes/stable-missing-git-remote-error'
-import type { GitAdmissionTier } from '../../../shared/rpc-contract/source-control/git-admission-tier-params'
+import type { GitAdmissionTier } from '#shared/rpc-contract/source-control/git-admission-tier-params'
 import { requireReachableGitRoute } from '../../providers/execution-host-provider-dispatch'
-import { getConnectionExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { getConnectionExecutionHostId } from '#shared/execution-host/execution-host'
 import { resolveGitHubProjectAccount } from '../accounts/github-project-account'
 
 export type GitHubRepoContext = {
@@ -150,12 +150,6 @@ type OwnerRepoCacheEntry = {
 
 const ownerRepoCache = new Map<string, OwnerRepoCacheEntry>()
 const ownerRepoInFlight: CoalescedProbes<OwnerRepo | null> = new Map()
-
-/** @internal - exposed for tests only */
-export function _resetOwnerRepoCache(): void {
-  ownerRepoCache.clear()
-  ownerRepoInFlight.clear()
-}
 
 function pruneOwnerRepoCache(now: number): void {
   for (const [key, entry] of ownerRepoCache) {

@@ -19,6 +19,7 @@ import {
 } from '../../../../../../shared/workspace-view/workspace-host-visibility'
 import { getSidebarHostHealthLabel, type SidebarHostOption } from './sidebar-host-options'
 import { relayedWslHostMetadata } from './sidebar-relayed-wsl-host-metadata'
+import { optionRowClass, OptionRowValue } from './OptionRowValue'
 import { useBoundedHostRows } from '../../../host-picker/use-bounded-host-rows'
 import { HostListSearchField } from '../../../host-picker/HostListSearchField'
 import { HostListOverflowNote } from '../../../host-picker/HostListOverflowNote'
@@ -30,6 +31,7 @@ import {
 } from '../../../../runtime/hosts/display/execution-host-label'
 
 type SidebarHostScopeMenuSectionProps = {
+  icon?: React.ReactNode
   hostVisibilityLabel: string
   hostOptions: readonly SidebarHostOption[]
   preserveWorkspaceBoardOpen: boolean
@@ -71,6 +73,7 @@ function getHostMetadata(host: SidebarHostOption, t: Translate = translate): str
 }
 
 export function SidebarHostScopeMenuSection({
+  icon,
   hostVisibilityLabel,
   hostOptions,
   preserveWorkspaceBoardOpen,
@@ -117,11 +120,10 @@ export function SidebarHostScopeMenuSection({
   return (
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
-        <span className="flex flex-1 items-center justify-between gap-3">
+        {icon}
+        <span className={optionRowClass(icon, true)}>
           <span>{t('auto.components.sidebar.SidebarWorkspaceOptionsMenu.hosts', 'Hosts')}</span>
-          <span className="min-w-0 truncate text-[11px] font-medium text-muted-foreground">
-            {hostVisibilityLabel}
-          </span>
+          <OptionRowValue truncate>{hostVisibilityLabel}</OptionRowValue>
         </span>
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent
@@ -133,6 +135,7 @@ export function SidebarHostScopeMenuSection({
           onCheckedChange={toggleAllHosts}
           onSelect={(e) => e.preventDefault()}
           className="min-h-11 items-start py-1.5"
+          style={icon ? { height: 'auto' } : undefined}
         >
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate">
@@ -159,6 +162,7 @@ export function SidebarHostScopeMenuSection({
               onCheckedChange={() => toggleHost(host)}
               onSelect={(e) => e.preventDefault()}
               className="min-h-11 items-start py-1.5"
+              style={icon ? { height: 'auto' } : undefined}
             >
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate">{translateHostDisplayLabel(host, t)}</span>

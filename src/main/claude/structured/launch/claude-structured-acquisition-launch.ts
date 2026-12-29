@@ -1,12 +1,12 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { refuseManagedClaudeResume } from '../../claude-terminal-route'
 import { managedClaudeSpawn, type ClaudeProfileSpawn } from './claude-profile-spawn'
-import { isNativeLocalLocation } from '../../../../shared/execution-host/execution-host'
+import { isNativeLocalLocation } from '#shared/execution-host/execution-host'
 import { hostClaudeProfiles } from '../../claude-env-profiles'
 import { homedir } from 'node:os'
 import { resolveClaudeDefaultHome } from '../../../claude-accounts/profiles/claude-profile-paths'
-import { readEnvironmentVariable } from '../../../../shared/shell/launch/environment-overlay'
+import { readEnvironmentVariable } from '#shared/shell/launch/environment-overlay'
 import { claudeConfigDirEnvPatch } from './claude-config-dir-pin'
 import { checkClaudeTarget } from './claude-launch-account'
 import { getClaudeProfileRouter } from '../../../claude-accounts/profiles/routing/claude-profile-installed-router'
@@ -21,7 +21,7 @@ import {
   claudeStartupAccountOverridden
 } from '../startup/claude-external-auth'
 import type { ClaudeNamingGeneration } from '../../conversation-naming/claude-naming-generation'
-import { claudeProviderHandle } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import { claudeProviderHandle } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { AgentSessionAcquisitionExitUnprovenError } from '../../../native-chat/agent-session-wire/acquisition/structured-agent-session-acquisition-errors'
 import {
   AgentSessionAcquisitionRefusal,
@@ -32,7 +32,7 @@ import {
 import {
   agentSessionAccountHome,
   agentSessionAccountHomesEqual
-} from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
+} from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { CLAUDE_STRUCTURED_AGENT } from '../claude-structured-agent-definition'
 import type { StructuredAgentSessionAcquireInput } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 import { stopAgentSessionProviderRoot } from '../../../native-chat/agent-session-wire/termination/structured-agent-session-provider-exit-proof'

@@ -1,6 +1,6 @@
 import { homedir } from 'node:os'
-import { quotePosixShell } from '../../shared/shell/launch/shell-argument-quoting'
-import { isBunCompiledExecutable } from '../../shared/runtime/bun-compiled-executable'
+import { quotePosixShell } from '#shared/shell/launch/shell-argument-quoting'
+import { isBunCompiledExecutable } from '#shared/runtime/bun-compiled-executable'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { hostClaudeProfiles } from './claude-env-profiles'
 

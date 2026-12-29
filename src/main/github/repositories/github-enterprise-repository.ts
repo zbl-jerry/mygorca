@@ -1,6 +1,6 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { codeHostReadExecutionScope as githubReadExecutionScope } from '../../source-control/code-host-read-execution-scope'
-import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '../../../shared/github/repositories/repository-identity'
+import type { GitHubRepositoryIdentity as GitHubOwnerRepo } from '#shared/github/repositories/repository-identity'
 import {
   getHostedReviewLocalGitOptions,
   type HostedReviewExecutionOptions
@@ -23,10 +23,10 @@ import { resolveSshConfigHostname } from './github-ssh-host-alias-resolution'
 import { parseWslPath } from '../../wsl/filesystem/unc-path-access'
 import { isStableMissingGitRemoteError } from '../../git/remotes/stable-missing-git-remote-error'
 import { WslGitSkippedError } from '../../git/command-runner/host-routing/local-git-runtime-route'
-import { isWslDistroNotRunningRefusal } from '../../../shared/remote-runtime/wsl-hosts/wsl-distro-not-running-refusal'
+import { isWslDistroNotRunningRefusal } from '#shared/remote-runtime/wsl-hosts/wsl-distro-not-running-refusal'
 import { requireReachableGitRoute } from '../../providers/execution-host-provider-dispatch'
-import { getConnectionExecutionHostId } from '../../../shared/execution-host/execution-host'
-import { getPublicForgeProviderForHost } from '../../../shared/git/remotes/public-forge-host'
+import { getConnectionExecutionHostId } from '#shared/execution-host/execution-host'
+import { getPublicForgeProviderForHost } from '#shared/git/remotes/public-forge-host'
 import {
   canDelegateGitHubHost,
   authenticatedHostFromInventory,
@@ -34,7 +34,7 @@ import {
   readGitHubHostAuthInventory
 } from './github-host-auth-inventory'
 
-export type GitHubEnterpriseRepoSlug = GitHubOwnerRepo & { host: string }
+type GitHubEnterpriseRepoSlug = GitHubOwnerRepo & { host: string }
 
 // Authenticated gh inventory identifies GitHub Enterprise hosts without claiming another forge's remote.
 const HOST_AUTH_TTL_MS = 15 * 60_000
@@ -61,12 +61,6 @@ function runtimeCacheKey(
   }
   const resolvedDistro = wslDistro ?? parseWslPath(repoPath)?.distro
   return `local:${resolvedDistro?.toLowerCase() ?? 'host'}`
-}
-
-/** @internal - exposed for tests only */
-export function _resetGitHubHostAuthCache(): void {
-  hostAuthCache.clear()
-  hostAuthInFlight.clear()
 }
 
 function pruneHostAuthCache(now: number): void {

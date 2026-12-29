@@ -1,4 +1,5 @@
 import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import { useConsentFleet } from './agent-cli-consent-fleet'
 import { BulkCliConsent } from './BulkCliConsent'
 import { CircleHelp, Info, Lock } from 'lucide-react'
@@ -65,7 +66,7 @@ import {
 import {
   isMygoRelaySettingsTarget,
   type SettingsHostScope
-} from '../host-scope/settings-host-scope'
+} from '@/runtime/hosts/selection/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useTranslate } from '@/i18n/use-translate'
 import { AgentWorkspaceTrustSetting } from './behavior/AgentWorkspaceTrustSetting'
@@ -202,7 +203,11 @@ export function ClaudeSubagentNavigationSetting({
         ? ({ kind: 'environment', environmentId: targetEnvironmentId } as const)
         : ({ kind: 'local' } as const)
     let active = true
-    void callRuntimeRpc<{ blocked: boolean }>(target, 'agentHooks.getClaudeSideloadPolicy', null)
+    void callRuntimeRpc<RpcResultByMethod['agentHooks.getClaudeSideloadPolicy']>(
+      target,
+      'agentHooks.getClaudeSideloadPolicy',
+      null
+    )
       .then((result) => {
         if (active) {
           setPolicyBlocked(result.blocked === true)

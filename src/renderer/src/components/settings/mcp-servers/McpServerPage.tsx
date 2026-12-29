@@ -13,7 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirmation-dialog-context'
+import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-context'
 import { useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
 import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
@@ -28,7 +28,7 @@ import {
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { useMcpServers, useStableMcpTarget } from './use-mcp-servers'
 import { useInstalledAgentRefresh } from '../agents/launch/use-installed-agent-refresh'
-import { isMygoRelaySettingsTarget } from '../host-scope/settings-host-scope'
+import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-host-scope'
 import { useMcpHostPlatform, useMcpServerAgents } from './mcp-server-agents'
 import { useMcpHostWorkspaces, useMcpHostWorkspacesCatalog } from './use-mcp-host-workspaces'
 import {
@@ -156,7 +156,7 @@ export function McpServerPage({
   const confirm = useConfirmationDialog()
   const target = useStableMcpTarget(given)
   const servers = useMcpServers(target)
-  const { list, error, reload } = servers
+  const { list, error, reload, forgetProblem } = servers
   const { agents, detection, inventory } = useMcpServerAgents(target)
   const detectionRefresh = useInstalledAgentRefresh(detection, inventory)
   const workspaces = useMcpHostWorkspaces(target, list?.projectBoundBotHomeKeys)
@@ -329,7 +329,10 @@ export function McpServerPage({
         platform={platform}
         readOnly={plugin || isMygoRelaySettingsTarget(target)}
         promptHeaderCount={headerPromptCount}
-        onSaved={(updated) => onTitle(mcpServerTitle(updated.name))}
+        onSaved={(updated) => {
+          onTitle(mcpServerTitle(updated.name))
+          forgetProblem(updated.id)
+        }}
       />
       {agents && agents.length > 0 ? (
         <McpServerAgentsGroup

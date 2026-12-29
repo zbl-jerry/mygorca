@@ -4,7 +4,7 @@ import { hasMygoUpdateShutdown, requestMygoUpdateShutdown } from './host-lifecyc
 import { getOrcadStopTerminalAdmission } from './host-lifecycle/managed-stop/orcad-stop-terminal-admission'
 import { untilAborted } from './updates/orcad-terminal-restart-safety'
 import { active, pending } from './runtime-relay/forward-registry'
-import { isHostShuttingDown } from '../startup/quit/host-shutdown-state'
+import { isHostShuttingDown } from '../host/host-shutdown-state'
 import { hasRunningNotebookKernels } from '../notebook/running-notebook-kernels'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { getLocalPtyProvider } from '../providers/pty/registry'

@@ -6,7 +6,7 @@ import type {
 import {
   isMygoRelaySettingsTarget,
   type SettingsHostScope
-} from '../host-scope/settings-host-scope'
+} from '@/runtime/hosts/selection/settings-host-scope'
 import { SettingsHostScopeUnavailableNotice } from '../host-scope/SettingsHostScopePicker'
 import { useWorktreeVisibilityDefaults } from './use-worktree-visibility-defaults'
 

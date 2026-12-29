@@ -1,5 +1,5 @@
 import type { Session } from 'electron'
-import { waitForPromiseWithSignal } from '../../shared/concurrency/abort-signal-reason'
+import { waitForPromiseWithSignal } from '#shared/concurrency/abort-signal-reason'
 import {
   firstNonEmptyEnv,
   normalizeNoProxyRules,
@@ -8,8 +8,8 @@ import {
   PROXY_BYPASS_RULES_MAX_LENGTH,
   PROXY_URL_MAX_LENGTH,
   type NetworkProxySettings
-} from '../../shared/network/network-proxy'
-import { matchesProxyBypassRules } from '../../shared/network/proxy-bypass-rules'
+} from '#shared/network/network-proxy'
+import { matchesProxyBypassRules } from '#shared/network/proxy-bypass-rules'
 import {
   resolveEnvProxyForUrl,
   unbracketHost

@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 
 /** Keep ordered, specific diagnostics for partially initialized windows. */
 const MAIN_WINDOW_SERVICE_REQUIREMENTS = [

@@ -1,53 +1,54 @@
-import type { ExportApi } from '../../../../../preload/api/filesystem/filesystem-api'
-import {
-  pdfExportFailure,
-  type PdfExportResult
-} from '../../../../../shared/document-preview/pdf-export-failure-copy'
+import type { PreloadApi } from '../../../../../preload/api-types'
+import { pdfExportFailure } from '#shared/document-preview/pdf-export-failure-copy'
 
-export function createWebExportApi(): ExportApi {
+// As on desktop: an image that never answers must not keep the export waiting forever.
+const LOAD_TIMEOUT_MS = 60_000
+
+function whenLoaded(frame: HTMLIFrameElement): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), LOAD_TIMEOUT_MS)
+    frame.addEventListener(
+      'load',
+      () => {
+        clearTimeout(timer)
+        // Chrome holds back a print() made during the load event, until after the tab title is reset.
+        setTimeout(() => resolve(true))
+      },
+      { once: true }
+    )
+  })
+}
+
+export function createWebExportApi(): PreloadApi['export'] {
   return {
-    htmlToPdf: async ({ html, title }): Promise<PdfExportResult> => {
+    // A web page can't write a PDF, but the browser's print dialog can save one.
+    htmlToPdf: async ({ html, title }) => {
       if (!html.trim()) {
         return pdfExportFailure('noContent')
       }
-      if (typeof document === 'undefined') {
-        return pdfExportFailure('failed')
+      const frame = document.createElement('iframe')
+      // No allow-scripts: the document comes from a workspace file.
+      frame.sandbox.add('allow-same-origin', 'allow-modals')
+      frame.style.cssText = 'position:fixed;width:0;height:0;border:0'
+      frame.srcdoc = html
+      const loaded = whenLoaded(frame)
+      document.body.append(frame)
+      const page = (await loaded) ? frame.contentWindow : null
+      if (!page) {
+        frame.remove()
+        return pdfExportFailure('timedOut')
       }
-      const iframe = document.createElement('iframe')
-      iframe.setAttribute('aria-hidden', 'true')
-      iframe.style.position = 'fixed'
-      iframe.style.width = '0'
-      iframe.style.height = '0'
-      iframe.style.border = '0'
-      iframe.style.opacity = '0'
-      iframe.style.pointerEvents = 'none'
-      document.body.appendChild(iframe)
+      page.addEventListener('afterprint', () => frame.remove(), { once: true })
+      const tabTitle = document.title
       try {
-        const frameDoc = iframe.contentDocument
-        const frameWin = iframe.contentWindow
-        if (!frameDoc || !frameWin) {
-          return pdfExportFailure('failed')
-        }
-        frameDoc.open()
-        frameDoc.write(html)
-        frameDoc.close()
-        if (title) {
-          frameDoc.title = title
-        }
-        await new Promise<void>((resolve) => {
-          window.setTimeout(resolve, 120)
-        })
-        frameWin.focus()
-        frameWin.print()
-        // Native print dialog owns saving to PDF; return cancelled so no false file-path toast shows.
-        return { success: false, cancelled: true }
-      } catch (error) {
-        return error instanceof Error
-          ? { success: false, error: error.message }
-          : pdfExportFailure('failed')
+        // Chrome suggests the tab's title as the file name.
+        document.title = title
+        page.print()
       } finally {
-        window.setTimeout(() => iframe.remove(), 1_000)
+        document.title = tabTitle
       }
+      // The dialog doesn't tell the page whether or where the file was saved.
+      return { success: false, cancelled: true }
     }
   }
 }

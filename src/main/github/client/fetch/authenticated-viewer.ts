@@ -1,5 +1,5 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
-import type { GitHubViewer } from '../../../../shared/github/pull-requests/pull-request-types'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import type { GitHubViewer } from '#shared/github/pull-requests/pull-request-types'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
 import { noteRepositoryRateLimitSpend, repositoryRateLimitGuard } from '../../api/rate-limit'
 import { acquire, release } from '../../execution/github-operation-slots'

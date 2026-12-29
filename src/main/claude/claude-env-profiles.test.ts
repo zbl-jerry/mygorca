@@ -10,7 +10,7 @@ import {
 import {
   claudeProviderHandle,
   agentSessionProviderHandleKey
-} from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+} from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import { refuseManagedClaudeResume } from './claude-terminal-route'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'

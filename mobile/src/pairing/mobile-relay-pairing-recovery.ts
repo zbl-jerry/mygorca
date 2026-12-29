@@ -68,21 +68,32 @@ const ABANDON_GRACE_MS = 10 * 60 * 1000
 type RecoveredPairing = { hostId: string; offerFingerprint: string }
 type RecoveryOutcome = Exclude<MobileRelayPairingRecoveryResult, 'recovered'> | RecoveredPairing
 let recoveryPromise: Promise<RecoveryOutcome> | null = null
+let recoversOneOnly = false
+/** Ends the wait of a pairing that a sign-in began, while it is unknown who is signed in. */
+let stopWaiting: (() => void) | undefined
 
 export function recoverMobileRelayPairing(
-  overrides: Partial<RecoveryDependencies> = {}
+  overrides: Partial<RecoveryDependencies> = {},
+  onlyJournalId?: string
 ): Promise<MobileRelayPairingRecoveryResult> {
-  return sharedRecovery(overrides).then((result) =>
+  return sharedRecovery(overrides, onlyJournalId).then((result) =>
     typeof result === 'string' ? result : 'recovered'
   )
 }
 
-function sharedRecovery(overrides: Partial<RecoveryDependencies>): Promise<RecoveryOutcome> {
+function sharedRecovery(
+  overrides: Partial<RecoveryDependencies>,
+  onlyJournalId?: string
+): Promise<RecoveryOutcome> {
   if (recoveryPromise) {
-    return recoveryPromise
+    // That one may have passed over a newer pairing.
+    return recoversOneOnly && onlyJournalId === undefined
+      ? recoveryPromise.then((result) => (result === 'none' ? sharedRecovery(overrides) : result))
+      : recoveryPromise
   }
+  recoversOneOnly = onlyJournalId !== undefined
   const dependencies = { ...defaultDependencies, ...overrides }
-  recoveryPromise = runRecovery(dependencies).finally(() => {
+  recoveryPromise = runRecovery(dependencies, onlyJournalId).finally(() => {
     recoveryPromise = null
   })
   return recoveryPromise
@@ -106,7 +117,10 @@ export async function settleMobileRelayPairingRecovery(
   }
 }
 
-async function runRecovery(dependencies: RecoveryDependencies): Promise<RecoveryOutcome> {
+async function runRecovery(
+  dependencies: RecoveryDependencies,
+  onlyJournalId?: string
+): Promise<RecoveryOutcome> {
   if (dependencies.platform === 'web') {
     return 'none'
   }
@@ -120,6 +134,34 @@ async function runRecovery(dependencies: RecoveryDependencies): Promise<Recovery
   // No install was sent before path selection. Replaying this invite can consume a manual retry.
   if (selfHosted && !journal.metadata.winner && !journal.metadata.authorizationMode) {
     return 'deferred'
+  }
+  const { journalId, host } = journal.metadata
+  // A pairing that began meanwhile has its own journal, which is not to be touched.
+  if (onlyJournalId !== undefined && journalId !== onlyJournalId) {
+    return 'none'
+  }
+  const { openedBy } = host
+  if (openedBy !== undefined) {
+    if (selfHosted) {
+      return 'deferred'
+    }
+    const { phoneAccount } = await import('../account/phone-account')
+    await phoneAccount.load()
+    const signIn = phoneAccount.signInKey()
+    if (signIn === undefined) {
+      stopWaiting?.()
+      stopWaiting = phoneAccount.subscribe(() => {
+        if (phoneAccount.signInKey() !== undefined) {
+          stopWaiting?.()
+          void recoverMobileRelayPairing(dependencies, journalId).catch(() => {})
+        }
+      })
+      return 'deferred'
+    }
+    if (signIn !== openedBy) {
+      await dependencies.clearJournal(journalId).catch(() => {})
+      return 'abandoned'
+    }
   }
   const hostId = journal.metadata.host.id
   const recovered = { hostId, offerFingerprint: journal.metadata.offerFingerprint }

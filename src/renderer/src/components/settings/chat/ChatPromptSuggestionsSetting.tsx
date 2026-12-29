@@ -26,7 +26,7 @@ import { SettingsRow, SettingsSwitchRow } from '../form-controls/SettingsFormCon
 import {
   isMygoRelaySettingsTarget,
   type SettingsHostScope
-} from '../host-scope/settings-host-scope'
+} from '@/runtime/hosts/selection/settings-host-scope'
 import {
   getHostSettingUnsupportedNote,
   getHostSettingUpdateFailedMessage,

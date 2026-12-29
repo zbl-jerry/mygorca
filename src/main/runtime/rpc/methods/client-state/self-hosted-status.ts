@@ -28,6 +28,7 @@ export const SELF_HOSTED_STATUS_METHODS = [
     name: 'claude.profiles.list',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: (_, context) => {
       requireSelfHostedReader(context)
@@ -42,6 +43,7 @@ export const SELF_HOSTED_STATUS_METHODS = [
     name: 'settings.proxyStatus',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: (_, context) => {
       requireSelfHostedReader(context)
@@ -56,6 +58,7 @@ export const SELF_HOSTED_STATUS_METHODS = [
     name: 'preflight.externalTools',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async (_, context) => {
       requireSelfHostedReader(context)

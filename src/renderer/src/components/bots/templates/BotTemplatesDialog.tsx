@@ -54,6 +54,9 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
   const asked = useAppStoreKey('modalData', (modalData) =>
     typeof modalData.templateId === 'string' ? modalData.templateId : null
   )
+  const onBotMade = useAppStoreKey('modalData', (modalData) =>
+    typeof modalData.onCreated === 'function' ? modalData.onCreated : null
+  )
   const lastSelected = useAppStoreKey('botTemplateSelected')
   const remember = appStoreActions.selectBotTemplate
   const botNames = useBots().map((bot) => bot.name)
@@ -360,7 +363,14 @@ function BotTemplatesDialogContent({ onClose }: { onClose: () => void }): React.
       {creating ? (
         <NewBotDialog
           open
-          onOpenChange={(next) => (next ? null : setCreating(null))}
+          onOpenChange={(next, made) => {
+            if (made) {
+              onBotMade?.(made)
+            }
+            if (!next) {
+              setCreating(null)
+            }
+          }}
           proposal={
             creating.template
               ? templateProposal(creating.template, {

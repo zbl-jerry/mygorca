@@ -1,5 +1,5 @@
 import type { ClaudeProfileSpawn } from '../structured/launch/claude-profile-spawn'
-import { withOrcaClaudeChatEntrypoint } from '../../../shared/agent-launch/startup/claude-chat-entrypoint'
+import { withOrcaClaudeChatEntrypoint } from '#shared/agent-launch/startup/claude-chat-entrypoint'
 import { awaitProviderChildSpawn, type ProviderChild } from '../../provider-process/provider-child'
 import type { ProviderProcessSpawner } from '../../provider-process/provider-process-spawn'
 import type {

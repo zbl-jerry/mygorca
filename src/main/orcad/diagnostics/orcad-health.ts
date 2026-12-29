@@ -19,7 +19,7 @@ import type {
   TerminalDaemonHealth
 } from '../../../shared/remote-runtime/orcad-distribution/orcad-health-types'
 
-export type { OrcadHealth, TerminalDaemonHealth }
+export type { OrcadHealth }
 
 /** Distinguish real PTY spawn coverage from handshake-only platform probes. */
 type PtySelfTestCoverage = 'pty-spawn' | 'handshake'
@@ -34,7 +34,7 @@ type PtySelfTest = {
 const cachedBuildHashes = new Map<string, string>()
 
 /** Hash launcher contents: inherited version strings cannot prove that rollback replaced a build. */
-export function computeOrcadBuildHash(entryPath = process.argv[1]): string {
+function computeOrcadBuildHash(entryPath = process.argv[1]): string {
   const targetPath = isBunCompiledExecutable(entryPath) ? process.execPath : entryPath
   if (!targetPath) {
     return 'unknown'

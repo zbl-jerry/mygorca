@@ -1,8 +1,5 @@
-import {
-  cleanCloudServiceOrigin,
-  isSelfHostedEndpoint
-} from '../../../shared/network/cloud-service-url'
-import type { CustomCloudServerSettings } from '../../../shared/settings/custom-cloud-server'
+import { cleanCloudServiceOrigin, isSelfHostedEndpoint } from '#shared/network/cloud-service-url'
+import type { CustomCloudServerSettings } from '#shared/settings/custom-cloud-server'
 
 export function resolvePushGatewayOrigin(
   env: NodeJS.ProcessEnv,

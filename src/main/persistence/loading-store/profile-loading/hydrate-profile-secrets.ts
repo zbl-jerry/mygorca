@@ -19,7 +19,7 @@ import {
   isLegacyPlaintextOpenCodeGoApiKey,
   LEGACY_OPENCODE_GO_API_KEY_SLOT
 } from './legacy-opencode-go-api-key-migration'
-import { isPlainRecord } from '../../../../shared/validation/plain-record'
+import { isPlainRecord } from '#shared/validation/plain-record'
 
 export type ProfileSecretsForHydration = {
   unseals: ProtectedSecretCiphertext[]

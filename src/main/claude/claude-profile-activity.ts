@@ -1,10 +1,10 @@
-import { isBunCompiledExecutable } from '../../shared/runtime/bun-compiled-executable'
+import { isBunCompiledExecutable } from '#shared/runtime/bun-compiled-executable'
 import { createHash, randomUUID } from 'node:crypto'
 import { readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { writeSecureFile } from '../../shared/secure-storage/secure-file'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
+import { writeSecureFile } from '#shared/secure-storage/secure-file'
 import {
   readCatalog,
   verifiedRoute,

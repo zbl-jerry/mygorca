@@ -94,6 +94,7 @@ it.each(['chat', 'terminal'] as const)(
           botDispatcher: null,
           resolveTarget,
           runPrecheck: async () => null,
+          finishPrecheck: async () => {},
           markDispatchResult: runs.updateRun,
           watchRun: () => {}
         },

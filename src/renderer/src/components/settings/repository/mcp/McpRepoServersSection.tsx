@@ -21,7 +21,7 @@ import {
   SettingsGroupSubsection
 } from '../../section-layout/SettingsGroup'
 import { selfHosted } from '@/lib/self-hosted'
-import { isMygoRelaySettingsTarget } from '../../host-scope/settings-host-scope'
+import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-host-scope'
 import { useMcpServers, useStableMcpTarget } from '../../mcp-servers/use-mcp-servers'
 import { isMcpWorkspaceOn, withMcpWorkspace } from '../../mcp-servers/mcp-server-workspace-choice'
 import {

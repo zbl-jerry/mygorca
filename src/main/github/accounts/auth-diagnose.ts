@@ -2,16 +2,16 @@ import { stat } from 'node:fs/promises'
 import { extractExecError } from '../../git/command-runner/process-capture/exec-error'
 import { isHostCommandMissing } from '../../git/command-runner/hosted-cli/github-cli-host-fallback'
 import { parseWslPath } from '../../wsl/filesystem/unc-path-access'
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 // Environment tokens override keyring credentials and cannot be refreshed through gh auth refresh.
 import { ghExecFileAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'
-import { ghTokenEnvVarForHost } from '../../../shared/github/accounts/account-binding'
+import { ghTokenEnvVarForHost } from '#shared/github/accounts/account-binding'
 import type {
   GhAuthDiagnostic,
   GhAuthAccount,
   GhAuthEnvToken
-} from '../../../shared/github/accounts/auth-types'
-import { errorMessage } from '../../../shared/errors/error-message'
+} from '#shared/github/accounts/auth-types'
+import { errorMessage } from '#shared/errors/error-message'
 
 function toGhAuthEnvToken(label: string): GhAuthEnvToken | null {
   if (
@@ -33,20 +33,33 @@ export function parseAuthStatus(text: string): GhAuthAccount[] {
   const accounts: GhAuthAccount[] = []
   let currentHost: string | null = null
   let current: GhAuthAccount | null = null
+  const flushCurrent = (): void => {
+    if (current) {
+      accounts.push(current)
+      current = null
+    }
+  }
   for (const rawLine of text.split('\n')) {
     const line = rawLine.replace(/\r$/, '')
     // Accept single-label Enterprise hosts and optional trailing colons.
     const hostMatch = line.match(/^([a-z0-9][a-z0-9.-]*(?::\d+)?)\s*:?\s*$/i)
     if (hostMatch && !/^logged\b/i.test(line)) {
+      flushCurrent()
       currentHost = hostMatch[1]
+      continue
+    }
+    // Non-logged-in `X` entries (failed, timeout, expired, rejected refresh) still emit `Active account:`.
+    if (
+      /^\s*[X\u2717]\s+(?!Token scopes:)/i.test(line) ||
+      /(?:Failed|Timeout trying) to log in\b/i.test(line)
+    ) {
+      flushCurrent()
       continue
     }
     // gh before 2.40 prints `Logged in to <host> as <user>`, one account per host.
     const loggedIn = line.match(/Logged in to (\S+) (?:account|as) (\S+)(?:\s+\(([^)]+)\))?/i)
     if (loggedIn) {
-      if (current) {
-        accounts.push(current)
-      }
+      flushCurrent()
       // Inline host labels survive unfamiliar section-header formats.
       const host = loggedIn[1] || currentHost || 'github.com'
       const sourceLabel = (loggedIn[3] ?? '').trim()
@@ -77,9 +90,7 @@ export function parseAuthStatus(text: string): GhAuthAccount[] {
         .filter(Boolean)
     }
   }
-  if (current) {
-    accounts.push(current)
-  }
+  flushCurrent()
   return accounts
 }
 
@@ -161,7 +172,10 @@ export async function diagnoseGhAuth(
   // Diagnose only the requested host's account; other hosts' scopes do not apply.
   const diagnosedHost = normalizedRequiredHost ?? ghDefaultHost(accounts)
   const hostAccounts = accounts.filter((a) => a.host.toLowerCase() === diagnosedHost)
-  const active = hostAccounts.find((a) => a.active) ?? hostAccounts[0] ?? null
+  // gh < 2.40 omits `Active account:` lines; when present, an inactive account is not active.
+  const hasActiveFlag = /Active account:\s*(?:true|false)/i.test(raw)
+  const active =
+    hostAccounts.find((a) => a.active) ?? (hasActiveFlag ? null : (hostAccounts[0] ?? null))
   const envTokenInProcess: GhAuthEnvToken | null =
     ghTokenEnvVarForHost(diagnosedHost) === 'GH_ENTERPRISE_TOKEN'
       ? process.env.GH_ENTERPRISE_TOKEN
@@ -178,9 +192,8 @@ export async function diagnoseGhAuth(
     ? REQUIRED_SCOPES.filter((s) => !active.scopes.includes(s))
     : [...REQUIRED_SCOPES]
   // Unsetting an environment token helps only when keyring credentials exist for the same host.
-  const keyringFallback = active
-    ? (accounts.find((a) => a.source === 'keyring' && a.host === active.host) ?? null)
-    : null
+  const keyringFallback =
+    active || envTokenInProcess ? (hostAccounts.find((a) => a.source === 'keyring') ?? null) : null
   return {
     ghAvailable,
     activeAccount: active,

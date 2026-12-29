@@ -1,18 +1,18 @@
-import { GH_TOKEN_ENV_KEYS, snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { GH_TOKEN_ENV_KEYS, snapshotGhEnv } from '#shared/self-hosted/github-environment'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 // Resolve bound credentials into child environments only; never mutate process-wide auth or log tokens.
 import { ghExecFileAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'
 import {
   createGhLogicalLifetime,
   type GhCaptureLifetimeHooks
 } from '../../git/command-runner/hosted-cli/gh-capture-lifetime'
-import { addWslEnvKeys } from '../../../shared/shell/wsl/wsl-env'
+import { addWslEnvKeys } from '#shared/shell/wsl/wsl-env'
 import {
   ghTokenEnvVarForHost,
   normalizeGhAccountBinding,
   type GhAccountBinding
-} from '../../../shared/github/accounts/account-binding'
-import { errorMessage } from '../../../shared/errors/error-message'
+} from '#shared/github/accounts/account-binding'
+import { errorMessage } from '#shared/errors/error-message'
 import {
   createGhMultiAccountUnsupportedError,
   getGhExecutionHostKey,

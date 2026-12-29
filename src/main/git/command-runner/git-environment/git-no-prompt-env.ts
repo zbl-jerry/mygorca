@@ -1,5 +1,5 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
-import { snapshotGhEnv } from '../../../../shared/self-hosted/github-environment'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import { snapshotGhEnv } from '#shared/self-hosted/github-environment'
 
 /** Git for Windows may invoke GIT_ASK_YESNO for locked files; Orca's own git actions never launch that prompt. */
 export function gitEnvWithoutYesNoPrompt(): { env?: NodeJS.ProcessEnv } {

@@ -129,8 +129,8 @@ jobs:
             src/main/network/configured-proxy-child-env.test.ts \
             src/main/network/node-env-proxy-fetch.test.ts \
             src/main/network/system-proxy-child-env.test.ts \
-            src/main/network/websocket-proxy-route.test.ts \
-            src/main/antigravity/antigravity-session-store.test.ts \
+            src/shared/network/websocket/env-proxy-websocket-agent.test.ts \
+            src/main/antigravity/sessions/antigravity-session-store.test.ts \
             src/main/orcad/credentials/orcad-plaintext-credential-migration.test.ts \
             src/main/persistence/loading-store/profile-loading/legacy-opencode-go-api-key-migration.test.ts \
             --maxWorkers=2

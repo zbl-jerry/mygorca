@@ -1,4 +1,4 @@
-import type { Automation } from '../../../shared/automations/automation-definition'
+import type { Automation } from '#shared/automations/automation-definition'
 import { ClaudeProfileRouteError } from '../../claude/claude-env-profile-validation'
 import { hostClaudeProfiles } from '../../claude/claude-env-profiles'
 import type { AutomationLaunchGate } from './automation-launch-gate'

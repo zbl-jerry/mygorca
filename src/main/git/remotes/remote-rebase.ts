@@ -1,12 +1,13 @@
-import { snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
+import { snapshotGhEnv } from '#shared/self-hosted/github-environment'
 import { randomUUID } from 'node:crypto'
-import { normalizeGitErrorMessage } from '../../../shared/git/remotes/git-remote-error'
-import { isNoWriteFetchHeadUnsupportedError } from '../../../shared/git/fetch/git-fetch-head-capability'
-import { runWithGitWorktreeOperationLock } from '../../../shared/git/worktrees/git-worktree-operation-lock'
+import { normalizeGitErrorMessage } from '#shared/git/remotes/git-remote-error'
+import { isGitUsageExitError } from '#shared/git/commands/git-command-failure-text'
+import { isNoWriteFetchHeadUnsupportedError } from '#shared/git/fetch/git-fetch-head-capability'
+import { runWithGitWorktreeOperationLock } from '#shared/git/worktrees/git-worktree-operation-lock'
 import {
   REBASE_SOURCE_FETCH_TIMEOUT_MS,
   resolveGitRemoteRebaseSource
-} from '../../../shared/git/remotes/git-rebase-source'
+} from '#shared/git/remotes/git-rebase-source'
 
 import {
   type GitRuntimeOptions,
@@ -26,8 +27,8 @@ import {
   readRebaseStopToken,
   readRebasingBranch
 } from '../source-control/mutations/rebase-continue'
-import type { RebaseFromBaseResult } from '../../../shared/git/status/git-status-types'
-import { addWslEnvKeys } from '../../../shared/shell/wsl/wsl-env'
+import type { RebaseFromBaseResult } from '#shared/git/status/git-status-types'
+import { addWslEnvKeys } from '#shared/shell/wsl/wsl-env'
 import { headMovedOnlyByRebaseRun, newOrcaRebaseReflogAction } from './orca-rebase-reflog'
 
 export async function gitPullRebaseFromBase(
@@ -104,18 +105,21 @@ async function gitPullRebaseFromBaseUnlocked(
             isNoWriteFetchHeadUnsupportedError
           )
       )
+      const baseContainsForkPoint =
+        forkPoint !== null && (await isAncestor(forkPoint, rebaseRef, operationOptions))
       // Pull hiding is only safe when the upstream tip is already in the branch being rebased.
       integratedUpstreamOid = hasHead ? await readIntegratedUpstreamOid(operationOptions) : null
       ownRun = integratedUpstreamOid ? await readOwnRunIdentity(rebaseRef, operationOptions) : null
       rebaseDirAbsentBeforeSpawn = (await readRebaseRunIdentity(worktreePath, options)) === null
-      const { stdout, stderr } = await gitExecFileAsync(
-        hasHead
-          ? forkPoint
-            ? ['rebase', '--onto', rebaseRef, forkPoint]
-            : ['rebase', rebaseRef]
-          : ['merge', '--ff-only', rebaseRef],
-        { ...operationOptions, env: reflogActionEnv(reflogAction) }
-      )
+      const integrationOptions = { ...operationOptions, env: reflogActionEnv(reflogAction) }
+      const integrationArgs = hasHead
+        ? forkPoint
+          ? ['rebase', '--onto', rebaseRef, forkPoint]
+          : ['rebase', rebaseRef]
+        : ['merge', '--ff-only', rebaseRef]
+      const { stdout, stderr } = baseContainsForkPoint
+        ? await rebaseCommitsMissingFromBase(rebaseRef, integrationArgs, integrationOptions)
+        : await gitExecFileAsync(integrationArgs, integrationOptions)
       const headOid = integratedUpstreamOid ? await readHeadOid(operationOptions) : null
       // rebase.autoStash can land the rebase yet leave the reapplied edits conflicted.
       return {
@@ -148,6 +152,40 @@ async function gitPullRebaseFromBaseUnlocked(
       }
     }
   })
+}
+
+// Skips by reachability: Git's default patch-id skip silently drops commits differing only in whitespace.
+async function rebaseCommitsMissingFromBase(
+  rebaseRef: string,
+  olderGitArgs: string[],
+  rebaseOptions: Parameters<typeof gitExecFileAsync>[1]
+): ReturnType<typeof gitExecFileAsync> {
+  try {
+    return await gitExecFileAsync(['rebase', '--reapply-cherry-picks', rebaseRef], rebaseOptions)
+  } catch (error) {
+    // Not capability-cached: other worktrees would wait for this whole rebase as the probe.
+    if (isGitUsageExitError(error)) {
+      return gitExecFileAsync(olderGitArgs, rebaseOptions)
+    }
+    throw error
+  }
+}
+
+async function isAncestor(
+  ancestor: string,
+  descendant: string,
+  options: Parameters<typeof gitExecFileAsync>[1]
+): Promise<boolean> {
+  try {
+    await gitExecFileAsync(['merge-base', '--is-ancestor', ancestor, descendant], options)
+    return true
+  } catch (error) {
+    // Exit 1 is Git's answer; stderr may still hold warnings or WSL login-shell noise.
+    if (error && typeof error === 'object' && 'code' in error && error.code === 1) {
+      return false
+    }
+    throw error
+  }
 }
 
 async function readOwnRunIdentity(

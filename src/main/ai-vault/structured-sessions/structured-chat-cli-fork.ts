@@ -2,21 +2,22 @@ import { hostClaudeProfiles } from '../../claude/claude-env-profiles'
 import { stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { getSystemCodexHomePath } from '../../codex/configuration/homes/codex-home-paths'
-import { codexDatedRolloutRelativePath } from '../../codex/history/resume/codex-session-resume-home'
+import { codexHomeRolloutRelativePath } from '../../codex/history/resume/codex-rollout-layout'
 import {
   agentForksConversations,
   agentForksThroughChat
-} from '../../../shared/agent-launch/startup/agent-resume-argv'
-import { isLegacyAgentSessionAccountHome } from '../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import { agentSessionProviderHandleChainHead } from '../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import { pendingAgentSessionRewindFork } from '../../../shared/agent-session/lifecycle/rewind/agent-session-rewind'
+} from '#shared/agent-launch/startup/agent-resume-argv'
+import { isLegacyAgentSessionAccountHome } from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { agentSessionProviderHandleChainHead } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { pendingAgentSessionRewindFork } from '#shared/agent-session/lifecycle/rewind/agent-session-rewind'
 import type {
   AiVaultPrepareChatForkArgs,
   AiVaultPrepareSessionResumeResult,
   AiVaultSessionResumePreparation
-} from '../../../shared/ai-vault/resume/ai-vault-resume-preparation'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
-import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
+} from '#shared/ai-vault/resume/ai-vault-resume-preparation'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
+import { isWslUncPath } from '#shared/file-access/wsl-paths'
+import { HostCopyError } from '#shared/host-copy/host-copy-error'
 import { agentSessionPinnedLaunchDirectory } from '../../runtime/agent-session/records/agent-session-record-launch-directory'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
@@ -27,10 +28,8 @@ import type { JournalSavedContent } from '../../native-chat/agent-session-journa
 
 function assertNativeConversationContent(content: JournalSavedContent): void {
   if (content !== 'content') {
-    throw new Error(
-      content === 'uncertain'
-        ? 'Could not confirm this conversation was saved. Try again after the agent responds.'
-        : 'This chat has no saved conversation to copy.'
+    throw new HostCopyError(
+      content === 'uncertain' ? 'chatCopySaveUnconfirmed' : 'chatCopyNoConversation'
     )
   }
 }
@@ -76,14 +75,14 @@ export async function prepareStructuredChatCliFork(
     !isAiVaultAgent(record.provider) ||
     !agentForksConversations(record.provider)
   ) {
-    throw new Error('This chat has no saved conversation available on this host.')
+    throw new HostCopyError('chatCopyNotOnHost')
   }
   // A terminal resume can't cut where the rewind did, so it would bring back the undone turns.
   if (
     pendingAgentSessionRewindFork(record.rewind, head.handle.nativeId)?.replacesSessionId ===
     head.handle.nativeId
   ) {
-    throw new Error('Send a message after rewinding this chat, then open it in a terminal.')
+    throw new HostCopyError('chatCopyAfterRewind')
   }
   const profiles = record.provider === 'claude' ? hostClaudeProfiles() : undefined
   if (profiles?.hasBinding(record.sessionId)) {
@@ -99,7 +98,7 @@ export async function prepareStructuredChatCliFork(
       current.location.wslDistro !== record.location.wslDistro ||
       currentHead?.linkId !== head.linkId
     ) {
-      throw new Error('This chat has no saved conversation available on this host.')
+      throw new HostCopyError('chatCopyNotOnHost')
     }
   }
   const agent = record.provider
@@ -112,7 +111,7 @@ export async function prepareStructuredChatCliFork(
   }
   const providerSessionId = metadata.sessionHistory.rowSessionId(head)
   if (!providerSessionId.trim()) {
-    throw new Error('This chat has no saved conversation to copy.')
+    throw new HostCopyError('chatCopyNoConversation')
   }
   assertNativeConversationContent(await host.savedContent(record.sessionId))
   if (agentForksThroughChat(agent)) {
@@ -158,11 +157,11 @@ export async function prepareStructuredChatCliFork(
       : null
   }
   if (!filePath || !isAbsolute(filePath) || isWslUncPath(filePath)) {
-    throw new Error('This chat has no saved conversation to copy.')
+    throw new HostCopyError('chatCopyNoConversation')
   }
   const saved = await stat(filePath)
   if (!saved.isFile() || saved.size === 0) {
-    throw new Error('This chat has no saved conversation to copy.')
+    throw new HostCopyError('chatCopyNoConversation')
   }
   const codexHome =
     agent === 'codex' && isLegacyAgentSessionAccountHome(record.accountHome)
@@ -180,11 +179,11 @@ export async function prepareStructuredChatCliFork(
   const preparedHome = result.useRealCodexHome ? null : (result.substituteCodexHome ?? codexHome)
   if (codexHome && (result.useRealCodexHome || result.substituteCodexHome)) {
     // Codex canonicalizes CODEX_HOME, so Windows transcripts can carry a \\?\ prefix (#27200).
-    const relativePath = codexDatedRolloutRelativePath(join(codexHome, 'sessions'), filePath)
+    const relativePath = codexHomeRolloutRelativePath(codexHome, filePath)
     if (!relativePath) {
       throw new Error('The prepared conversation is unavailable in the selected account.')
     }
-    filePath = join(preparedHome ?? getSystemCodexHomePath(), 'sessions', relativePath)
+    filePath = join(preparedHome ?? getSystemCodexHomePath(), relativePath)
     const preparedFile = await stat(filePath)
     if (!preparedFile.isFile() || preparedFile.size === 0) {
       throw new Error('The prepared conversation is unavailable in the selected account.')

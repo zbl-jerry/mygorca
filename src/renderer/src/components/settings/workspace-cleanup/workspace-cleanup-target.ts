@@ -1,5 +1,5 @@
 import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
-import { isMygoRelaySettingsTarget } from '../host-scope/settings-host-scope'
+import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-host-scope'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 
 export function canManageWorkspaceCleanup(

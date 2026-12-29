@@ -1,5 +1,5 @@
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
-import type { MobileSessionAttachmentsModel } from '../../../files/attachments/use-mobile-session-attachments'
+import type { MobileSessionTerminalCreateScope } from './mobile-session-terminal-create-scope'
 import { translate } from '../../../i18n/mobile-i18n'
 import {
   mobileClaudeProfileChoices,
@@ -47,10 +47,7 @@ async function checkedClaudeProfile(
 
 export async function launchMobileNewTabChat(args: {
   client: RpcClient
-  scope: Pick<
-    MobileSessionAttachmentsModel,
-    'worktreeId' | 'pendingSelectionRef' | 'fetchSessionTabs'
-  >
+  scope: Pick<MobileSessionTerminalCreateScope, 'route' | 'selection' | 'tabReconciliation'>
   agent: MobileNewTabAgentOption['agent'] | undefined
   profileId: string | undefined
   isCurrent: () => boolean
@@ -58,7 +55,9 @@ export async function launchMobileNewTabChat(args: {
   reportCreateFailure: (message: string) => void
 }): Promise<'accepted' | 'reported-failure' | undefined> {
   const { client, scope, agent, profileId, isCurrent, clientMutationId, reportCreateFailure } = args
-  const { worktreeId, pendingSelectionRef, fetchSessionTabs } = scope
+  const { worktreeId } = scope.route
+  const { pendingSelectionRef } = scope.selection
+  const { fetchSessionTabs } = scope.tabReconciliation
   if (!agent || (profileId !== undefined && agent !== 'claude')) {
     reportCreateFailure('')
     return 'reported-failure'

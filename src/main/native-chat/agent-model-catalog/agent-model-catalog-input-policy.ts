@@ -1,5 +1,5 @@
 import { lstat } from 'node:fs/promises'
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import {
   openLocalRegularFile,
   readLocalFileBounded

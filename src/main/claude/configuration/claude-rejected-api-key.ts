@@ -1,6 +1,6 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { readClaudeGlobalConfig } from './claude-global-config'
-import { isPlainRecord } from '../../../shared/validation/plain-record'
+import { isPlainRecord } from '#shared/validation/plain-record'
 
 /** Non-interactive Claude bills even rejected API keys; omit them to match the TUI’s login. */
 export async function withoutRejectedClaudeApiKey(

@@ -1,7 +1,8 @@
 import process from 'node:process'
 import {
   isOrcaInternalChildName,
-  ORCA_INTERNAL_CHILD_FLAG
+  ORCA_INTERNAL_CHILD_FLAG,
+  PROVIDER_SUPERVISOR_ENTRY
 } from '../../../../src/shared/runtime/orcad-internal-child'
 import { enableZodJitlessForBunAot } from '../../../../src/shared/schema/lazy-zod-schema'
 import { excludeReservedMemoryFromCoreDumps } from '../../desktop-build/orca-runtime-core-dump'
@@ -26,6 +27,12 @@ if (typeof __ORCA_BUN_AOT__ === 'boolean' && __ORCA_BUN_AOT__) {
 }
 
 async function bootOrcadBunBinary(): Promise<void> {
+  if (process.argv[2] === PROVIDER_SUPERVISOR_ENTRY) {
+    const { superviseProvider } =
+      await import('../../../../src/main/provider-process/provider-supervisor-entry')
+    superviseProvider()
+    return
+  }
   if (process.argv[2] === ORCA_INTERNAL_CHILD_FLAG) {
     const childName = process.argv[3] ?? ''
     const remainingArgs = process.argv.slice(4)
@@ -45,18 +52,8 @@ async function bootOrcadBunBinary(): Promise<void> {
         // Most commands never open a database; Bun reports the failed library to any that does.
       }
       process.argv = [process.argv[0] ?? process.execPath, process.execPath, ...remainingArgs]
-      const cliCwd =
-        typeof process.env.ORCA_CLI_CWD === 'string' && process.env.ORCA_CLI_CWD.length > 0
-          ? process.env.ORCA_CLI_CWD
-          : process.cwd()
-      if (remainingArgs[0] === 'mcp' && remainingArgs[1] === 'stdio-bridge') {
-        const { main } = await import('../../../../src/cli/index')
-        await main(remainingArgs, cliCwd)
-      } else {
-        await import('../../../../src/cli/runtime/app-launch/packaged-cli-interpreter')
-        const { runCliExecutable } = await import('../../../../src/cli/cli-main')
-        await runCliExecutable(remainingArgs, cliCwd)
-      }
+      const { runCliEntry } = await import('../../../../src/cli/index')
+      await runCliEntry(remainingArgs)
       return
     }
     // Bun reads BUN_OPTIONS before JS starts; clear our internal --smol marker on non-CLI internal children only.

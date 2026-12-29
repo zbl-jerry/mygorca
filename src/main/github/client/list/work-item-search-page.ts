@@ -1,8 +1,8 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environment'
-import { BoundedMap } from '../../../../shared/collections/bounded-map'
-import { isDefaultGitHubHost } from '../../../../shared/github/repositories/repository-identity-key'
-import type { GitHubRepositoryIdentity as OwnerRepo } from '../../../../shared/github/repositories/repository-identity'
+import { BoundedMap } from '#shared/collections/bounded-map'
+import { isDefaultGitHubHost } from '#shared/github/repositories/repository-identity-key'
+import type { GitHubRepositoryIdentity as OwnerRepo } from '#shared/github/repositories/repository-identity'
 import type { GitHubRepoExecOptions } from '../../repositories/github-api-repository'
 import {
   requestWorkItemSearch,
@@ -48,6 +48,7 @@ export async function searchWorkItemCount(
 
 export async function searchWorkItemPage<T>(args: {
   search: string
+  repository?: { owner: string; repo: string }
   searchType?: WorkItemSearchType
   nodeSelection: string
   limit: number
@@ -103,6 +104,7 @@ export async function searchWorkItemPage<T>(args: {
     const first = Math.min(100, offset - position)
     const { value: skipped, at } = await requestWorkItemSearch<SearchConnection<never>>({
       search,
+      repository: args.repository,
       searchType: args.searchType,
       countSearch: args.search,
       first,
@@ -128,6 +130,7 @@ export async function searchWorkItemPage<T>(args: {
   }
   const { value: result, at } = await requestWorkItemSearch<SearchConnection<T>>({
     search,
+    repository: args.repository,
     searchType: args.searchType,
     first: offset - position + limit,
     countSearch: args.search,

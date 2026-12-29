@@ -1,12 +1,13 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import {
   withGitHubRepoExecution,
   captureGitHubRepoExecution,
   outsideGitHubRepoExecution
 } from '../../repositories/github-repository-identity'
 import { runCoalescedProbe } from '../../../git/remotes/coalesced-probe'
-import type { PRRefreshOutcome } from '../../../../shared/github/pull-requests/refresh/pull-request-refresh-types'
-import { acquire, release } from '../../execution/github-operation-slots'
+import type { PRRefreshOutcome } from '#shared/github/pull-requests/refresh/pull-request-refresh-types'
+import { withOperationSlot } from '../../execution/github-operation-slots'
+import { inPRReadGroup } from './pull-request-sidebar-batch'
 
 import { hostedReviewLocalGitOptionArgs } from './../github-exec-scope'
 import type { GitHubPRBranchLookupOptions } from './pull-request-lookup-data'
@@ -35,7 +36,7 @@ import {
   hostedReviewRepoScope,
   scopeGeneration
 } from '../../../source-control/hosted-review-scope-generations'
-import { getRepoExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import { getRepoExecutionHostId } from '#shared/execution-host/execution-host'
 import {
   completePRBranchRead,
   pendingPRBranchRead,
@@ -195,12 +196,11 @@ export async function preparePRBranchRead(
                 const ended = startPRBranchRead(key, resource, start.sequence)
                 didRead = true
                 try {
-                  await acquire(undefined, options.userRefresh ? 'work' : 'refresh')
-                  let outcome: PRRefreshOutcome
-                  try {
+                  const slot = options.userRefresh ? 'work' : inPRReadGroup() ? 'group' : 'refresh'
+                  const outcome = await withOperationSlot(slot, async () => {
                     // PR lookup is per-repo on demand; its gh/REST/GraphQL stack stays out of eager main.
                     const { resolvePRForBranchOutcome } = await import('./branch-lookup-resolution')
-                    outcome = await resolvePRForBranchOutcome({
+                    return resolvePRForBranchOutcome({
                       repoPath,
                       branchName,
                       linkedPRNumber,
@@ -211,11 +211,7 @@ export async function preparePRBranchRead(
                       ghOptions,
                       executionScope
                     })
-                  } catch (err) {
-                    outcome = prRefreshUpstreamError(err)
-                  } finally {
-                    release()
-                  }
+                  }).catch((err: unknown): PRRefreshOutcome => prRefreshUpstreamError(err))
                   recordPRLastOutcome(ownerKey, {
                     start,
                     requestKey: key,

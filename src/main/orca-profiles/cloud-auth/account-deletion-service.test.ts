@@ -2,7 +2,7 @@ import { cloudSessionServerKey } from '../cloud-session/profile-cloud-session-se
 import { getOrcaCloudAuthConfig } from './profile-cloud-auth-config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OrcaCloudSession } from '../cloud-session/profile-cloud-session-store'
-import type { OrcaProfileSummary } from '../../../shared/orca-profiles/orca-profiles'
+import type { OrcaProfileSummary } from '#shared/orca-profiles/orca-profiles'
 
 const state = vi.hoisted(
   (): {

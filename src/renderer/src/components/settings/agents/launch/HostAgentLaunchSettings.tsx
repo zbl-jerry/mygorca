@@ -1,4 +1,4 @@
-import { isMygoRelaySettingsTarget } from '../../host-scope/settings-host-scope'
+import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-host-scope'
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type {
   AgentLaunchSettings,

@@ -1,4 +1,4 @@
-import { agentRequiredValueOptions } from '../../shared/agent-session/options/launch/agent-session-option-agent-args'
+import { agentRequiredValueOptions } from '#shared/agent-session/options/launch/agent-session-option-agent-args'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { getClaudeProfileRouter } from '../claude-accounts/profiles/routing/claude-profile-installed-router'

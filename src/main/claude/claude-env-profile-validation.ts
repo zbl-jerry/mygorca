@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
-import { writeSecureFile } from '../../shared/secure-storage/secure-file'
+import { writeSecureFile } from '#shared/secure-storage/secure-file'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isPrivateSetting } from '../claude-accounts/profiles/setup/claude-profile-private-settings'
-import { route } from '../../shared/self-hosted/claude-profile'
+import { route } from '#shared/self-hosted/claude-profile'
 import { catalog, legacyCatalog, type Catalog, type Profile } from './claude-env-profile-schema'
 
 const legacyFile = 'claude-env-profiles.json'

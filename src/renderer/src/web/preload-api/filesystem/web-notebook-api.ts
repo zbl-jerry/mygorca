@@ -22,12 +22,16 @@ export function createWebNotebookApi(): FilesystemApi['notebook'] {
     dispatched: false
   })
   const sessions = new Map<string, NotebookSession>()
+  const sessionsByWireId = new Map<string, NotebookSession>()
   let generation = 0
   let stream: NotebookFrameStream | undefined
 
-  function forget(filePath: string): void {
-    const session = sessions.get(filePath)
-    sessions.delete(filePath)
+  function forget(kernelId: string): void {
+    const session = sessions.get(kernelId)
+    sessions.delete(kernelId)
+    if (session?.wireId) {
+      sessionsByWireId.delete(session.wireId)
+    }
     session?.controller.abort()
     session?.execution?.controller.abort()
   }
@@ -38,22 +42,22 @@ export function createWebNotebookApi(): FilesystemApi['notebook'] {
     }
   }
 
-  function dropFailedSession(filePath: string, session: NotebookSession): void {
-    if (session.kernelId) {
-      void shutdownKernel({ filePath }).catch(() => {})
+  function dropFailedSession(kernelId: string, session: NotebookSession): void {
+    if (session.wireId) {
+      void shutdownKernel({ kernelId }).catch(() => {})
     } else {
-      forget(filePath)
+      forget(kernelId)
       closeIdleStream()
     }
   }
 
   function emit(event: KernelFrameEvent): void {
-    const session = sessions.get(event.filePath)
+    const session = sessions.get(event.kernelId)
     if (!session) {
       return
     }
     if (event.frame.type === 'exit') {
-      forget(event.filePath)
+      forget(event.kernelId)
     } else if (event.frame.type === 'done') {
       session.execution = undefined
     }
@@ -68,16 +72,17 @@ export function createWebNotebookApi(): FilesystemApi['notebook'] {
   function openFrames(): NotebookFrameStream {
     return openNotebookFrameStream({
       hasListeners: () => listeners.size > 0,
-      getSession: (filePath) => sessions.get(filePath),
+      getSession: (wireId) => sessionsByWireId.get(wireId),
       onAbort: (controller) => {
-        if (stream?.controller === controller) {
-          stream = undefined
+        if (stream?.controller !== controller) {
+          return
         }
-        for (const filePath of Array.from(sessions.keys())) {
-          if (sessions.get(filePath)?.ready) {
-            emit({ filePath, frame: { type: 'exit', detail: RUNTIME_CONNECTION_CHANGED_MESSAGE } })
+        stream = undefined
+        for (const kernelId of Array.from(sessions.keys())) {
+          if (sessions.get(kernelId)?.ready) {
+            emit({ kernelId, frame: { type: 'exit', detail: RUNTIME_CONNECTION_CHANGED_MESSAGE } })
           } else {
-            forget(filePath)
+            forget(kernelId)
           }
         }
       },
@@ -85,9 +90,9 @@ export function createWebNotebookApi(): FilesystemApi['notebook'] {
     })
   }
 
-  async function execute(args: { filePath: string; code: string }): Promise<void> {
-    const { filePath } = args
-    const session = sessions.get(filePath)
+  async function execute(args: { kernelId: string; code: string }): Promise<void> {
+    const { kernelId } = args
+    const session = sessions.get(kernelId)
     const frames = stream
     if (!session?.ready || !frames || session.execution) {
       throw new Error(RUNTIME_CONNECTION_CHANGED_MESSAGE)
@@ -100,31 +105,31 @@ export function createWebNotebookApi(): FilesystemApi['notebook'] {
         // The envelope checks again after the response, possibly after done pumped another cell.
         if (
           !request.dispatched &&
-          (sessions.get(filePath) !== session || session.execution !== request)
+          (sessions.get(kernelId) !== session || session.execution !== request)
         ) {
           throw new Error(RUNTIME_CONNECTION_CHANGED_MESSAGE)
         }
         frames.assertCurrent()
       }
       beforeSend()
-      const params = { ...args, kernelId: session.kernelId }
+      const params = { filePath: session.filePath, code: args.code, kernelId: session.wireId }
       await frames.call('notebook.execute', params, request, beforeSend)
     } catch (error) {
-      if (session.execution === request && sessions.get(filePath) === session) {
+      if (session.execution === request && sessions.get(kernelId) === session) {
         session.execution = undefined
-        dropFailedSession(filePath, session)
+        dropFailedSession(kernelId, session)
         throw error
       }
     }
   }
 
-  async function shutdownKernel({ filePath }: { filePath: string }): Promise<void> {
-    const session = sessions.get(filePath)
+  async function shutdownKernel({ kernelId }: { kernelId: string }): Promise<void> {
+    const session = sessions.get(kernelId)
     const frames = stream
-    forget(filePath)
+    forget(kernelId)
     try {
       if (session?.dispatched && frames) {
-        const params = { filePath, kernelId: session.kernelId }
+        const params = { filePath: session.filePath, kernelId: session.wireId }
         await frames.call('notebook.shutdownKernel', params, newRequest(), frames.assertCurrent)
       }
     } finally {
@@ -140,37 +145,48 @@ export function createWebNotebookApi(): FilesystemApi['notebook'] {
     stream ??= openFrames()
     const frames = stream
     frames.assertCurrent()
-    const { filePath } = args
-    forget(filePath)
-    const session: NotebookSession = { ...newRequest(), ready: false }
-    sessions.set(filePath, session)
+    const { kernelId } = args
+    if (sessions.get(kernelId)?.dispatched) {
+      void shutdownKernel({ kernelId }).catch(() => {})
+    } else {
+      forget(kernelId)
+    }
+    const session: NotebookSession = {
+      ...newRequest(),
+      kernelId,
+      filePath: args.filePath,
+      ready: false
+    }
+    sessions.set(kernelId, session)
     const assertCurrent = () => {
       frames.assertCurrent()
-      if (sessions.get(filePath) !== session) {
+      if (sessions.get(kernelId) !== session) {
         throw new Error(RUNTIME_CONNECTION_CHANGED_MESSAGE)
       }
     }
     try {
       const streamId = await frames.ready
       assertCurrent()
-      session.kernelId = streamId ? `${streamId}:${++generation}` : undefined
+      // Renderer bindings survive restarts and renames; wire IDs belong to one start only.
+      session.wireId = `${streamId}:${++generation}`
+      sessionsByWireId.set(session.wireId, session)
       const result = await frames.call<KernelStartResult>(
         'notebook.startKernel',
-        { ...args, kernelId: session.kernelId },
+        { ...args, kernelId: session.wireId },
         session,
         assertCurrent
       )
       assertCurrent()
       session.ready = result.status === 'ready'
       if (!session.ready) {
-        forget(filePath)
+        forget(kernelId)
         closeIdleStream(frames)
       }
       return result
     } catch (error) {
-      if (sessions.get(filePath) === session) {
+      if (sessions.get(kernelId) === session) {
         // A lost reply does not cancel the host start. Never target a legacy kernel by path alone.
-        dropFailedSession(filePath, session)
+        dropFailedSession(kernelId, session)
       }
       throw error
     }
@@ -186,8 +202,8 @@ export function createWebNotebookApi(): FilesystemApi['notebook'] {
       callRuntimeResult<{ ok: boolean; detail: string }>('notebook.installIpykernel', args),
     createVenv: (args) => callRuntimeResult<CreateVenvResult>('notebook.createVenv', args),
     execute,
-    interrupt: async ({ filePath }) => {
-      const session = sessions.get(filePath)
+    interrupt: async ({ kernelId }) => {
+      const session = sessions.get(kernelId)
       const request = session?.execution
       const frames = stream
       if (!session || !request || !frames) {
@@ -195,21 +211,19 @@ export function createWebNotebookApi(): FilesystemApi['notebook'] {
       }
       if (!request.dispatched) {
         request.controller.abort()
-        emit({ filePath, frame: { type: 'done', status: 'abort', execution_count: null } })
+        emit({ kernelId, frame: { type: 'done', status: 'abort', execution_count: null } })
         return
       }
       const assertActive = () => {
         frames.assertCurrent()
-        if (sessions.get(filePath) !== session || session.execution !== request) {
+        if (sessions.get(kernelId) !== session || session.execution !== request) {
           throw new Error(RUNTIME_CONNECTION_CHANGED_MESSAGE)
         }
       }
-      await callRuntimeResult(
+      await frames.call(
         'notebook.interrupt',
-        { filePath, kernelId: session.kernelId },
-        undefined,
-        undefined,
-        undefined,
+        { filePath: session.filePath, kernelId: session.wireId },
+        newRequest(),
         assertActive
       )
     },

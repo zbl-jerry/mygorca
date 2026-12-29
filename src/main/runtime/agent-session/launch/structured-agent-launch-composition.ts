@@ -3,6 +3,7 @@
 import type { StructuredLaunchRequest } from './structured-agent-account-route'
 import { launchAccountFencedError } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-errors'
 import { toolFreeSession, type ReadOnlySessionMode } from '../../../bots/bot-look-around-policy'
+import type { SuggestInput, SuggestOutcome } from '../../../bots/look-around/bot-look-around-state'
 import { SessionMcpTools } from '../../../mcp-servers/session-mcp-tools'
 import * as relayFront from '../../../provider-relay/provider-relay-front-pins'
 import type { AgentSessionJournalIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
@@ -54,6 +55,8 @@ export type StructuredAgentLaunchSources = {
   refreshAfterMissingProgram?: (askedAt: number) => Promise<void>
   /** How a session may only read (a bot's look-around or tidy-up); absent or null: it isn't. */
   readOnlySession?: (sessionId: string) => ReadOnlySessionMode | null
+  /** Saves a look-around run's suggestion; it refuses any other session. */
+  suggestFromLook?: (sessionId: string, input: SuggestInput) => SuggestOutcome
   /** Work every launch of this session waits for, read-only ones too; a rejection stops the launch. */
   prepareLaunch?: (record: AgentSessionRecord, launchDirectory: string) => Promise<void>
   /** The MCP servers Orca adds to the session: a bot's own, and the host's list; absent adds none. */
@@ -106,6 +109,8 @@ export type StructuredAgentLaunchBasis = Pick<
   permissionMode?: AgentChatPermissionChoice
   /** The session may only read: the agent's part adds its own enforcement of this mode. */
   readOnly: ReadOnlySessionMode | null
+  /** Set only for a look-around run: saves its suggestion without a shell. */
+  suggest?: (input: SuggestInput) => SuggestOutcome
   /** The run needs no tools (`toolFreeSession`): it gets no skills either, and a part that can't
    *  turn tools off refuses every request and stops the run at its first tool call. */
   toolFree: boolean
@@ -187,6 +192,7 @@ async function composedPart<L>(
   const refresh = sources.refreshAfterMissingProgram
   const readOnly = sources.readOnlySession?.(record.sessionId) ?? null
   const toolFree = toolFreeSession(readOnly)
+  const { suggestFromLook } = sources
   const basis: StructuredAgentLaunchBasis = {
     record,
     start,
@@ -248,6 +254,9 @@ async function composedPart<L>(
     // Ask, whatever the chat chose: the agent's part answers its asks from the read-only allow-list.
     ...(readOnly ? { permissionMode: 'ask' as const } : permissionMode ? { permissionMode } : {}),
     readOnly,
+    ...(readOnly === 'look-around' && suggestFromLook
+      ? { suggest: (input) => suggestFromLook(record.sessionId, input) }
+      : {}),
     toolFree
   }
   // A launch that resolves no tools leaves no earlier launch's pin behind.
@@ -333,18 +342,29 @@ export function structuredAgentLaunchSources(
     refreshAfterMissingProgram: context.environment.refreshAfterMissingProgram,
     ...(deps.resolveAgentLaunchEnv ? { resolveAgentLaunchEnv: deps.resolveAgentLaunchEnv } : {}),
     ...(deps.resolveSessionEnv ? { resolveSessionEnv: deps.resolveSessionEnv } : {}),
-    ...(deps.prepareSelectedCodexHomeForChat && {
-      prepareSelectedCodexHomeForChat: deps.prepareSelectedCodexHomeForChat
-    }),
+    ...(deps.prepareSelectedCodexHomeForChat
+      ? { prepareSelectedCodexHomeForChat: deps.prepareSelectedCodexHomeForChat }
+      : {}),
     logger: deps.logger,
-    ...(deps.resolveAgentCommandSettings && { resolveCommandSettings: deps.resolveAgentCommandSettings }),
-    ...(deps.resolveSessionInstructions && { resolveInstructions: deps.resolveSessionInstructions }),
+    ...(deps.resolveAgentCommandSettings
+      ? { resolveCommandSettings: deps.resolveAgentCommandSettings }
+      : {}),
+    ...(deps.resolveSessionInstructions
+      ? { resolveInstructions: deps.resolveSessionInstructions }
+      : {}),
     ...(deps.readOnlySession ? { readOnlySession: deps.readOnlySession } : {}),
-    ...(deps.resolveSessionToolServers && { resolveToolServers: deps.resolveSessionToolServers }),
+    ...(deps.suggestFromLook ? { suggestFromLook: deps.suggestFromLook } : {}),
+    ...(deps.resolveSessionToolServers
+      ? { resolveToolServers: deps.resolveSessionToolServers }
+      : {}),
     ...(deps.prepareSessionLaunch ? { prepareLaunch: deps.prepareSessionLaunch } : {}),
-    ...(deps.resolveSessionLinkedSkills && { resolveLinkedSkills: deps.resolveSessionLinkedSkills }),
+    ...(deps.resolveSessionLinkedSkills
+      ? { resolveLinkedSkills: deps.resolveSessionLinkedSkills }
+      : {}),
     ...(deps.resolveSessionOwnSkills ? { resolveOwnSkills: deps.resolveSessionOwnSkills } : {}),
-    ...(deps.reportSessionLinkedSkills && { reportLinkedSkills: deps.reportSessionLinkedSkills }),
+    ...(deps.reportSessionLinkedSkills
+      ? { reportLinkedSkills: deps.reportSessionLinkedSkills }
+      : {}),
     // Wired by the real hosts only, so a test runtime never loads the bundled skill.
     ...(deps.nativeChatVisuals
       ? {

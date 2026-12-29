@@ -15,6 +15,7 @@ export const AGENT_HOOK_SETTINGS_METHODS = [
     name: 'settings.getAgentHookRows',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: AgentHookRowsParam,
     handler: async (params, context) => {
       const store = agentCliConsentOwner(context.runtime)?.store
@@ -28,6 +29,7 @@ export const AGENT_HOOK_SETTINGS_METHODS = [
     name: 'settings.setAgentHookEnabled',
     permission: 'settings-write',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: AgentHookEditParam,
     handler: async (params, context) => {
       if (context.plugin || !isPersonCaller(context)) {

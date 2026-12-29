@@ -3,7 +3,7 @@ import type { RecordEntry } from './desktop-credentials'
 import type { z } from 'zod'
 import { PairedPortForwardTunnel } from '../../ports/paired-forwards/paired-port-forward-tunnel'
 import { PairedPortForwardProvider } from '../../ports/paired-forwards/paired-port-forward-provider'
-import { runtimeHostKeyFingerprint } from '../../ipc/runtime-environments/catalog/runtime-environment-host-key'
+import { runtimeHostKeyFingerprint } from '../../runtime/environments/catalog/runtime-environment-host-key'
 import { NETWORK_PORT_FORWARD_RUNTIME_CAPABILITY } from '../../../shared/remote-runtime/protocol/workspace-ports-runtime-capabilities'
 import { assertSocksClientOwnerLookup } from '../../browser/network/tunnels/remote-browser-socks-client-owner'
 import {

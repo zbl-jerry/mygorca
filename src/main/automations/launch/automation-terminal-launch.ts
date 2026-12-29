@@ -1,21 +1,21 @@
 import { homedir } from 'node:os'
-import { quotePosixShell } from '../../../shared/shell/launch/shell-argument-quoting'
-import { isBunCompiledExecutable } from '../../../shared/runtime/bun-compiled-executable'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
+import { quotePosixShell } from '#shared/shell/launch/shell-argument-quoting'
+import { isBunCompiledExecutable } from '#shared/runtime/bun-compiled-executable'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { assertTuiAgentLaunchEnabled } from '../../agent-launch/disabled-agent-launch-refusal'
 import { deliverTerminalAgentLaunchPrompt } from '../../runtime/rpc/methods/agent-launch/agent-launch-terminal-prompt'
 import { guardClaudeProfile } from './automation-claude-profile'
-import { automationTerminalLaunchInputs } from '../../../shared/automations/launch/automation-launch-setup'
-import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
+import { automationTerminalLaunchInputs } from '#shared/automations/launch/automation-launch-setup'
+import { getRepoExecutionHostId } from '#shared/execution-host/execution-host'
 // Automations observe PTYs, so launch terminal agents regardless of the chat default.
 
 import type { AgentLaunchSurfaceExecution } from '../../agent-launch/agent-launch-execution'
 import { openAgentLaunch } from '../../agent-launch/agent-launch-executor'
-import { tuiAgentDisplayName } from '../../../shared/agent-launch/catalog/tui-agent-display-names'
-import type { RuntimeTerminalCreate } from '../../../shared/terminal/runtime/runtime-terminal-create-contract'
-import type { Automation } from '../../../shared/automations/automation-definition'
-import type { AutomationRun } from '../../../shared/automations/history/automation-run'
+import { tuiAgentDisplayName } from '#shared/agent-launch/catalog/tui-agent-display-names'
+import type { RuntimeTerminalCreate } from '#shared/terminal/runtime/runtime-terminal-create-contract'
+import type { Automation } from '#shared/automations/automation-definition'
+import type { AutomationRun } from '#shared/automations/history/automation-run'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { AutomationRunLaunchError, type AutomationLaunch } from './automation-launch'
 import { requireWorkspaceId, resolveLocalExistingWorkspace } from './automation-existing-workspace'
@@ -74,7 +74,10 @@ export async function launchAutomationTerminalAgent(
         'Managed Claude terminals require an existing local workspace on packaged macOS or Linux and no custom arguments.'
       )
     }
-    assertTuiAgentLaunchEnabled(agent, runtime.requireStore().getSettings().disabledTuiAgents)
+    assertTuiAgentLaunchEnabled(
+      agent,
+      runtime.parts.host.requireStore().getSettings().disabledTuiAgents
+    )
   }
   // The startup plan trims the prompt for every agent; a blank one launches the agent bare.
   const text = automation.prompt?.trim()
@@ -106,7 +109,7 @@ export async function launchAutomationTerminalAgent(
     if (argv.some((value) => /[\r\n\0]/.test(value))) {
       throw new AutomationRunLaunchError('Invalid managed Claude terminal launch.')
     }
-    const terminal = await runtime.createTerminal(
+    const terminal = await runtime.parts.launches.createTerminal(
       `id:${selectedWorkspace.id}`,
       {
         command: `exec ${argv.map(quotePosixShell).join(' ')}`,
@@ -169,7 +172,7 @@ export async function launchAutomationTerminalAgent(
         })
         let startupTerminalCreation: RuntimeTerminalCreate | undefined
         let promptRodeLaunchCommand = false
-        const created = await runtime.createManagedWorktree({
+        const created = await runtime.parts.workspaceCreation.createManagedWorktree({
           onStartupTerminalCreated: (terminal) => {
             startupTerminalCreation = terminal
           },
@@ -223,7 +226,7 @@ export async function launchAutomationTerminalAgent(
           throw new Error('The target workspace is no longer available.')
         }
         let promptRodeLaunchCommand = false
-        const launched = await runtime.launchAgentTerminal(
+        const launched = await runtime.parts.launches.launchAgentTerminal(
           `id:${worktreeId}`,
           {
             agent,
@@ -255,7 +258,7 @@ export async function launchAutomationTerminalAgent(
       },
       deliverTerminalPrompt: ({ handle, prompt, terminalCreation }) => {
         gate.check()
-        return runtime.deliverStartupFollowup(
+        return runtime.parts.startupPrompts.deliverStartupFollowup(
           handle,
           { agent, prompt: prompt.text },
           { terminalCreation, signal: gate.signal }
@@ -302,12 +305,3 @@ function runTargetOf(
     terminalPtyId: terminal.ptyId ?? null
   }
 }
-
-export type RunOwnHandleRuntime = Pick<
-  OrcaRuntimeService,
-  'getTerminalHandleForPaneKey' | 'getTerminalPtyIdForHandle' | 'getPtyLivenessVerdict'
->
-
-/** Reject reused pane handles whose PTY no longer belongs to this run, or has exited. */
-import { runOwnHandle } from '../terminal-retention/runtime-run-terminal-retention'
-export { runOwnHandle }

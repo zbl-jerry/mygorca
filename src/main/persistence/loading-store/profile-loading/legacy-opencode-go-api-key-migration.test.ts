@@ -3,8 +3,8 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { installFakeAppEnvironment } from '../../../../../config/scripts/test-runtime/environment/vitest-host-ports-setup'
-import { getDefaultPersistedState } from '../../../../shared/orca-profiles/constants'
-import { getSecretStore, setSecretStore } from '../../../../shared/secure-storage/secret-store'
+import { getDefaultPersistedState } from '#shared/orca-profiles/constants'
+import { getSecretStore, setSecretStore } from '#shared/secure-storage/secret-store'
 import {
   closeTestStores,
   createSqliteTestStore,
@@ -46,7 +46,7 @@ it('drops a profile key only once the machine-wide store holds that same key', a
   let machineKey: string | null = null
   async function launch(profile: string): Promise<void> {
     const store = createSqliteTestStore(Store, { dataFile: profileFile(profile) })
-    await store.migrateLegacyOpenCodeGoApiKey({
+    await store.parts.preferences.migrateLegacyOpenCodeGoApiKey({
       has: () => machineKey !== null,
       read: () => machineKey,
       save: (key) => {
@@ -97,7 +97,7 @@ it('keeps a cleared key cleared once a keyring seals the parked plaintext one', 
   async function launch(keyring: boolean): Promise<void> {
     setSecretStore({ ...secrets, isEncryptionAvailable: () => keyring })
     const store = createSqliteTestStore(Store, { dataFile: profileFile('plain') })
-    await store.migrateLegacyOpenCodeGoApiKey({
+    await store.parts.preferences.migrateLegacyOpenCodeGoApiKey({
       has: () => machineKey !== null,
       read: () => machineKey,
       save: (key) => {
@@ -143,7 +143,7 @@ it('keeps disabled self-hosted credentials opaque across updates, clears and sav
     expect(store.getSettings()).not.toHaveProperty('opencodeGoApiKey')
     expect(store.getUI().browserKagiSessionLink ?? null).toBeNull()
     let machineKey: string | null = null
-    await store.migrateLegacyOpenCodeGoApiKey({
+    await store.parts.preferences.migrateLegacyOpenCodeGoApiKey({
       has: () => false,
       read: () => null,
       save: (key) => {

@@ -1,11 +1,11 @@
 import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
-import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
+import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
 import {
   ANTIGRAVITY_LEGACY_TOKEN_FILE,
   ANTIGRAVITY_UNIFIED_TOKEN_FILE
-} from './native-credential-slot'
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+} from './credentials/native-credential-slot'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 
 export function assertAntigravityAccountAccess(): void {
   if (isSelfHostedBuild()) {

@@ -1,4 +1,4 @@
-import { snapshotGhEnv } from '../../../../shared/self-hosted/github-environment'
+import { snapshotGhEnv } from '#shared/self-hosted/github-environment'
 import { createAbortError } from '../process-capture/abort-error'
 import { resolveGitCommandAsync } from './git-command-resolution'
 import type { ResolvedCommand } from './wsl-command-resolution'

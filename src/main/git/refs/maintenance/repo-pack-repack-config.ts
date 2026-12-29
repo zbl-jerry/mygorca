@@ -1,7 +1,7 @@
-import { snapshotGhEnv } from '../../../../shared/self-hosted/github-environment'
+import { snapshotGhEnv } from '#shared/self-hosted/github-environment'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
-import { isWindowsAbsolutePathLike } from '../../../../shared/file-access/cross-platform-path'
+import { isWindowsAbsolutePathLike } from '#shared/file-access/cross-platform-path'
 
 /** Parse Git integer config values including hex/octal prefixes and k/m/g suffixes (`parse.c:18-47`). */
 export function parseGitConfigInt(value: string | null): number | null {
@@ -24,7 +24,7 @@ export function parseGitConfigInt(value: string | null): number | null {
   return sign * parsed * multiplier
 }
 
-export function parseGitConfigBool(value: string | null, fallbackOnInvalid: boolean): boolean {
+function parseGitConfigBool(value: string | null, fallbackOnInvalid: boolean): boolean {
   if (value === null) {
     return true
   }
@@ -52,9 +52,6 @@ export type RepackConfigGuards = {
   isPartialClone: boolean
 }
 
-// POSIX ERE for `git config --get-regexp -z` (no PCRE `(?:...)`; remote subsections may contain dots).
-export const REPACK_CONFIG_REGEXP =
-  '^(maintenance\\.auto|maintenance\\.geometric-repack\\.(auto|enabled)|gc\\.auto|gc\\.autopacklimit|gc\\.repackfilter|gc\\.repackfilterto|extensions\\.preciousobjects|core\\.multipackindex|extensions\\.partialclone|remote\\..+\\.(promisor|partialclonefilter))$'
 // Extended probe regexp that also captures `include.path` / `includeIf.*.path` so included config files can be stamped before admission.
 export const REPACK_CONFIG_PROBE_REGEXP =
   '^(include\\.path|includeif\\..+\\.path|maintenance\\.auto|maintenance\\.geometric-repack\\.(auto|enabled)|gc\\.auto|gc\\.autopacklimit|gc\\.repackfilter|gc\\.repackfilterto|extensions\\.preciousobjects|core\\.multipackindex|extensions\\.partialclone|remote\\..+\\.(promisor|partialclonefilter))$'

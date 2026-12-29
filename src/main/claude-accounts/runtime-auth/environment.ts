@@ -1,11 +1,11 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
-import { readEnvironmentVariable } from '../../../shared/shell/launch/environment-overlay'
-import type { ClaudeManagedAccount } from '../../../shared/agent-accounts/managed-account-types'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import { readEnvironmentVariable } from '#shared/shell/launch/environment-overlay'
+import type { ClaudeManagedAccount } from '#shared/agent-accounts/managed-account-types'
 import {
   CLAUDE_INJECTED_CONFIG_DIR_ENV,
   CLAUDE_PROFILE_POINTER_ENV,
   CLAUDE_USER_CONFIG_DIR_ENV
-} from '../../../shared/agent-accounts/claude/claude-profile-routing'
+} from '#shared/agent-accounts/claude/claude-profile-routing'
 import type { ClaudeRuntimeAuthPreparation } from './runtime-auth-types'
 
 // Even an empty override selects a different credential store.

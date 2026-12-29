@@ -12,7 +12,6 @@ import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-tar
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type {
   AgentSessionMcpOperation,
-  AgentSessionMcpResult,
   AgentSessionMcpServer
 } from '../../../../../shared/agent-session/options/protocol/agent-session-mcp'
 import type { AgentSessionMcpPanelState } from '../../../../../shared/agent-session/view/use-agent-session-mcp-panel'
@@ -30,7 +29,7 @@ import {
   type McpSignInServer
 } from '@/components/settings/mcp-servers/McpServerSignInDialog'
 import { selfHosted } from '@/lib/self-hosted'
-import { isMygoRelaySettingsTarget } from '@/components/settings/host-scope/settings-host-scope'
+import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-host-scope'
 import { useStableMcpTarget } from '@/components/settings/mcp-servers/use-mcp-servers'
 import { useSettingsHostLabel } from '@/components/settings/host-scope/use-host-setting'
 import { NativeChatComposerTabStrip } from '../composer/controls/NativeChatComposerTabStrip'
@@ -75,7 +74,7 @@ export function NativeChatMcpTray({
   const hostId = getRuntimeTargetHostId(host)
   const call = useCallback(
     (operation: AgentSessionMcpOperation) =>
-      callStructuredAgentSession<AgentSessionMcpResult>(host, 'agentSession.mcp', {
+      callStructuredAgentSession(host, 'agentSession.mcp', {
         sessionId,
         operation
       }),

@@ -43,7 +43,8 @@ export function useBotOfferHostChoice(
   }, [unresolved, resolved, setHostId])
   const routeOf = (hostId: ExecutionHostId) =>
     offer?.routes.find((route) => route.hostId === hostId)
-  const source = offer?.sourceHostId ?? offerHostId ?? LOCAL_EXECUTION_HOST_ID
+  const source =
+    offer?.sourceHostId ?? offerHostId ?? (raw.host.own ? raw.host.hostId : LOCAL_EXECUTION_HOST_ID)
   const sourceId = source === LOCAL_EXECUTION_HOST_ID ? (raw.mygoLocalHostId ?? source) : source
   const here = raw.host.hostId === sourceId
   const route = routeOf(here && !offer?.explicit ? source : raw.host.hostId)

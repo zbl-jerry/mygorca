@@ -56,23 +56,13 @@ export function filterSelfHostedGuide(markdown: string): string {
   return visible.join('\n')
 }
 
-type SharingSettings = {
-  artifactSharingEnabled?: boolean
-  artifactSharingBlockedByTeam?: boolean
-  agentSkillSharingEnabled?: boolean
-}
-
 /** Mirrors the publish commands' targets; any unreadable state hides the blocks (fail closed). */
 export async function readEnabledHostCapabilities(
   ctx: HandlerContext
 ): Promise<ReadonlySet<GuideHostCapability>> {
   const enabled = new Set<GuideHostCapability>()
   try {
-    const response = await ctx.client.call<{ settings?: SharingSettings }>(
-      'settings.get',
-      undefined,
-      { timeoutMs: 2_000 }
-    )
+    const response = await ctx.client.call('settings.get', undefined, { timeoutMs: 2_000 })
     const settings = response.result?.settings
     if (
       settings?.artifactSharingEnabled === true &&

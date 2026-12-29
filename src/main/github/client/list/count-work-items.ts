@@ -5,13 +5,13 @@ import {
   githubRepoContext,
   type LocalGitExecOptions
 } from '../../repositories/github-repository-identity'
-import type { IssueSourcePreference } from '../../../../shared/repository/repo-types'
-import { isGitHubWorkItemsQueryTooLarge } from '../../../../shared/github/work-items/work-items-query-bounds'
-import { parseTaskQuery, type ParsedTaskQuery } from '../../../../shared/work-items/task-query'
+import type { IssueSourcePreference } from '#shared/repository/repo-types'
+import { isGitHubWorkItemsQueryTooLarge } from '#shared/github/work-items/work-items-query-bounds'
+import { parseTaskQuery, type ParsedTaskQuery } from '#shared/work-items/task-query'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
 import { acquire, release } from '../../execution/github-operation-slots'
 
-import type { GitHubRepositoryIdentity as OwnerRepo } from '../../../../shared/github/repositories/repository-identity'
+import type { GitHubRepositoryIdentity as OwnerRepo } from '#shared/github/repositories/repository-identity'
 import { githubHostExecOptions } from '../../repositories/github-repository-host'
 import {
   resolveIssueGitHubApiRepositorySource,

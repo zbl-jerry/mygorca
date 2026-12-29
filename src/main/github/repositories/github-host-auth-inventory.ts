@@ -1,10 +1,10 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import {
   ghExecFileAsync,
   type GhExecOptions
 } from '../../git/command-runner/hosted-cli/gh-exec-file'
 import { parseAuthStatus } from '../accounts/auth-diagnose'
-import { getPublicForgeProviderForHost } from '../../../shared/git/remotes/public-forge-host'
+import { getPublicForgeProviderForHost } from '#shared/git/remotes/public-forge-host'
 
 type NormalizedGitHubHost = {
   hostname: string

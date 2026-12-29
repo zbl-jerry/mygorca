@@ -1,9 +1,9 @@
 import { snapshotGhEnv } from '../../../git/command-runner/hosted-cli/gh-environment'
 import { z } from 'zod'
-import type { ParsedTaskQuery } from '../../../../shared/work-items/task-query'
+import type { ParsedTaskQuery } from '#shared/work-items/task-query'
 import { ghExecFileAsync } from '../../../git/command-runner/hosted-cli/gh-exec-file'
 import type { LocalGitExecOptions } from '../../repositories/github-repository-identity'
-import type { GitHubRepositoryIdentity as OwnerRepo } from '../../../../shared/github/repositories/repository-identity'
+import type { GitHubRepositoryIdentity as OwnerRepo } from '#shared/github/repositories/repository-identity'
 import { noteRepositoryRateLimitSpend } from '../../api/rate-limit'
 import type { GitHubRepoExecOptions } from '../../repositories/github-api-repository'
 import { fetchIssueWorkItem } from '../fetch/work-item-fetch'
@@ -61,6 +61,7 @@ export async function listIssueWorkItemPage(args: {
       })
       const nodes = await searchWorkItemPage<IssueNode>({
         search,
+        repository: args.ownerRepo,
         searchType: advanced ? 'ISSUE_ADVANCED' : 'ISSUE',
         nodeSelection: ISSUE_NODE_SELECTION,
         limit: args.limit,
@@ -118,7 +119,11 @@ export async function listIssueWorkItemPage(args: {
       }
       return items
     } catch (error) {
-      if (error instanceof Error && error.name === 'AbortError') {
+      if (
+        error instanceof Error &&
+        // REST search reports a hidden repository only as a bare 422, so keep this clearer error.
+        (error.name === 'AbortError' || error.message.includes('Could not resolve to a Repository'))
+      ) {
         throw error
       }
       // REST retains exact search semantics when GraphQL is unavailable for this credential.

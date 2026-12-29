@@ -1,6 +1,8 @@
 import { resolve } from 'node:path'
 import process from 'node:process'
 import { pathToFileURL } from 'node:url'
+import { isSelfHostedBuild } from '../../../../src/shared/self-hosted/feature-policy'
+import { runInlineScript } from '../../../../src/shared/runtime/inline-script'
 import type { OrcaInternalChildName } from '../../../../src/shared/runtime/orcad-internal-child'
 
 export async function dispatchOrcadInternalMainChild(
@@ -20,6 +22,9 @@ export async function dispatchOrcadInternalMainChild(
       await import('../../../../src/main/ai-vault/scan-service/session-scanner-service-entry')
       return
     case 'computer-sidecar':
+      if (isSelfHostedBuild()) {
+        throw new Error('Computer Use is disabled on self-hosted hosts.')
+      }
       await import('../../../../src/main/computer/computer-sidecar')
       break
     case 'backend-entry':
@@ -58,6 +63,12 @@ export async function dispatchOrcadInternalMainChild(
     case 'owner-admission': {
       const { runOrcadInternalOwnerAdmission } = await import('./orcad-internal-remote-probes')
       runOrcadInternalOwnerAdmission(remainingArgs[0])
+      break
+    }
+    case 'adopted-directory-probe': {
+      const { ADOPTED_DIRECTORY_PROBE_SOURCE } =
+        await import('../../../../src/main/native-chat/agent-session-journal/history-import/adopted-directory-probe')
+      runInlineScript(ADOPTED_DIRECTORY_PROBE_SOURCE, remainingArgs)
       break
     }
     case 'cross-ns-socket-probe': {

@@ -1,6 +1,7 @@
+import { selfHosted } from '../distribution'
 import { cleanCloudServiceOrigin } from '../../../src/shared/network/cloud-service-url'
 
-const developing = typeof __DEV__ !== 'undefined' && __DEV__
+const developing = !selfHosted && typeof __DEV__ !== 'undefined' && __DEV__
 
 /**
  * The app's own switch for signing in. Null is off, where nothing is asked, read or stored. Only a development

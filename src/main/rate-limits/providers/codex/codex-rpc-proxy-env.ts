@@ -1,12 +1,9 @@
 import { applyHostProxy } from '../../../network/execution-host-proxy'
 import { readNetworkProxySettings } from '../../../network/network-proxy-settings-source'
 import { resolve } from 'node:path'
-import { parseWslUncPath } from '../../../../shared/file-access/wsl-paths'
-import {
-  buildConfiguredProxyEnv,
-  type NetworkProxySettings
-} from '../../../../shared/network/network-proxy'
-import type { ProviderRateLimits } from '../../../../shared/agent-usage/rate-limits/rate-limit-types'
+import { parseWslUncPath } from '#shared/file-access/wsl-paths'
+import { buildConfiguredProxyEnv, type NetworkProxySettings } from '#shared/network/network-proxy'
+import type { ProviderRateLimits } from '#shared/agent-usage/rate-limits/rate-limit-types'
 import { resolveConfiguredOrSystemProxyEnv } from '../../../network/system-proxy-child-env'
 import { invalidateSystemProxyLookupCache } from '../../../network/system-proxy-lookup-cache'
 import {

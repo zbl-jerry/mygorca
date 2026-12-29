@@ -1,6 +1,7 @@
 import { pushConfigured } from '../../distribution'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { loadHostCatalog } from '../../host-catalog/host-store'
+import { useShownRead } from '../../account/computers/use-account-computers'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import { startRuntimeCapabilityProbe } from '../../transport/connection/runtime-capability-probe'
 import { useAllHostClients } from '../../transport/connection/use-all-host-clients'
@@ -17,30 +18,14 @@ export type RemotePushHostSupport = {
 const NO_HOST_IDS: readonly string[] = []
 
 // Wait for status replies before offering push or an update prompt; silence cannot prove a current desktop lacks support.
+const readPushHosts = pushConfigured ? loadHostCatalog : async () => []
+
 export function useRemotePushCapableHosts(): RemotePushHostSupport {
-  const [hostIds, setHostIds] = useState<string[]>([])
-  const [hostsLoaded, setHostsLoaded] = useState(false)
+  // Unread catalog is unresolved, not evidence every paired desktop lacks push.
+  const hosts = useShownRead(readPushHosts)
+  const hostIds = useMemo(() => hosts?.map((host) => host.id) ?? [], [hosts])
   const [supportedByHostId, setSupportedByHostId] = useState<Record<string, boolean>>({})
   const probesRef = useRef(new Map<string, { client: RpcClient; stop: () => void }>())
-
-  useEffect(() => {
-    if (!pushConfigured) {
-      return
-    }
-    let cancelled = false
-    void loadHostCatalog()
-      .then((hosts) => {
-        if (!cancelled) {
-          setHostIds(hosts.map((host) => host.id))
-          setHostsLoaded(true)
-        }
-      })
-      // Unread catalog is unresolved, not evidence every paired desktop lacks push.
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const clients = useAllHostClients(hostIds)
 
@@ -105,7 +90,7 @@ export function useRemotePushCapableHosts(): RemotePushHostSupport {
       : answeredHostIds.filter((hostId) => !supportedByHostId[hostId]),
     // Outstanding connected probes keep the section unresolved; disconnected hosts retain prior answers without waiting forever for missing ones.
     resolved:
-      (hostsLoaded && hostIds.length === 0) ||
+      (hosts !== null && hostIds.length === 0) ||
       (answeredHostIds.length > 0 &&
         clients.every((entry) => entry.state !== 'connected' || entry.hostId in supportedByHostId))
   }

@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import type { ResolvedCommand } from '../host-routing/wsl-command-resolution'
 
 function hasExplicitRepoArg(args: string[]): boolean {

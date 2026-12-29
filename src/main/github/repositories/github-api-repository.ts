@@ -1,7 +1,7 @@
 import { isStableMissingGitRemoteError } from '../../git/remotes/stable-missing-git-remote-error'
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
-import type { GitHubRepositoryIdentity as GitHubApiRepository } from '../../../shared/github/repositories/repository-identity'
-import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import type { GitHubRepositoryIdentity as GitHubApiRepository } from '#shared/github/repositories/repository-identity'
+import type { GhAccountBinding } from '#shared/github/accounts/account-binding'
 import {
   withGitHubRepoExecution,
   ghRepoExecOptions,
@@ -11,11 +11,11 @@ import {
   type LocalGitExecOptions
 } from './github-repository-identity'
 
-import type { IssueSourcePreference } from '../../../shared/repository/repo-types'
+import type { IssueSourcePreference } from '#shared/repository/repo-types'
 import {
   githubRepoIdentityKey,
   isDefaultGitHubHost
-} from '../../../shared/github/repositories/repository-identity-key'
+} from '#shared/github/repositories/repository-identity-key'
 
 import { canDelegateGitHubHost } from './github-host-auth-inventory'
 import { isGitHubHostAuthenticated } from './github-enterprise-repository'

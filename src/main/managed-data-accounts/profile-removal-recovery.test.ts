@@ -12,8 +12,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type { ManagedDataAccountProvider } from '../../shared/agent-accounts/managed-account-types'
-import { writeSecureFile } from '../../shared/secure-storage/secure-file'
+import type { ManagedDataAccountProvider } from '#shared/agent-accounts/managed-account-types'
+import { writeSecureFile } from '#shared/secure-storage/secure-file'
 import { ManagedDataAccountService } from './service'
 
 vi.mock('node:fs', async (importOriginal) => ({
@@ -30,6 +30,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   vi.restoreAllMocks()
   rmSync(root, { recursive: true, force: true })
 })
@@ -63,6 +64,18 @@ async function finishStartup(service: ManagedDataAccountService) {
 }
 
 describe('interrupted managed account removal recovery', () => {
+  it('does not launch, scan or overwrite a stored provider identity on a self-hosted host', async () => {
+    const fixture = interruptedRemoval('muse')
+    expect(writeSecureFile(fixture.metadataPath, JSON.stringify(fixture.before))).toBe(true)
+    vi.stubEnv('ORCA_SELF_HOSTED', '1')
+    const service = new ManagedDataAccountService(storage)
+    expect(service.launchEnvironment('muse')).toEqual({})
+    expect(service.transcriptEnvironments('muse')).toEqual([])
+    expect(() => service.environmentForAccount('muse', fixture.id)).toThrow(/not found|disabled/i)
+    await expect(service.select('muse', null)).rejects.toThrow(/disabled/i)
+    expect(JSON.parse(readFileSync(fixture.metadataPath, 'utf8'))).toEqual(fixture.before)
+  })
+
   it('preserves registered profiles, their markers and quarantines, and unmarked directories', async () => {
     const fixture = interruptedRemoval()
     expect(writeSecureFile(fixture.metadataPath, JSON.stringify(fixture.before))).toBe(true)

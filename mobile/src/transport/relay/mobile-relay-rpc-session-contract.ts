@@ -1,3 +1,4 @@
+import type { ShowPass } from '../../account/computers/phone-pass'
 import type { MobileRelayEndpoint } from '../../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
 import type { PrepareMobileDeviceKeyAuth } from '../encryption/mobile-device-key-auth-contract'
 import type { RelayHostCloseReason } from '../../../../src/shared/remote-runtime/relay/relay-host-close-reason'
@@ -30,5 +31,6 @@ export type MobileRelayRpcSessionOptions = {
   onLog?: ConnectionLogSink
   /** The paired host, so the capabilities its loaded page declares are advertised too. */
   hostId?: string
+  showPass?: ShowPass
   prepareDeviceKeyAuth?: PrepareMobileDeviceKeyAuth
 }

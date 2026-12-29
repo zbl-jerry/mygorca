@@ -1,6 +1,6 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { recordedRoute, route } from '../../shared/self-hosted/claude-profile'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
+import { recordedRoute, route } from '#shared/self-hosted/claude-profile'
 
 const createProfileSchema = () => {
   const id = z.uuid()

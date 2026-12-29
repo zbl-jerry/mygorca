@@ -1,6 +1,6 @@
 import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
 import type { BundledSkillPlan } from '../../../../../shared/skills/bundled/bundled-skill-plan'
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { OrchestrationSkillPromptDialog } from './OrchestrationSkillPromptDialog'
 import { buildSkillCommandForRuntime } from '../../../lib/skills/runtime/skill-runtime-command'
 import { ORCHESTRATION_SKILL_INSTALL_COMMAND } from '@/lib/skills/installation/agent-feature-install-commands'
@@ -13,6 +13,8 @@ import {
   useInstalledAgentSkill
 } from '@/hooks/skills/discovery/useInstalledAgentSkills'
 import { useActiveProjectSkillRuntime } from '@/hooks/skills/runtime/useActiveProjectSkillRuntime'
+import { useBundledSkillRegistration } from '@/hooks/skills/runtime/use-bundled-skill-registration'
+import { recomputeOn } from '@/lib/recompute-on'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { matchesSettingsSearch } from '../search/settings-search'
 import { useAppStore } from '../../../store/index'
@@ -28,7 +30,7 @@ import { OrchestrationHostWorkerSettings } from './OrchestrationHostWorkerSettin
 import {
   isMygoRelaySettingsTarget,
   type SettingsHostScope
-} from '../host-scope/settings-host-scope'
+} from '@/runtime/hosts/selection/settings-host-scope'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 
 const EXAMPLE_ICONS = {
@@ -64,15 +66,27 @@ export function OrchestrationPane({
   })
   const showOrchestration = matchesSettingsSearch(searchQuery, searchEntries)
   const activeSkillRuntime = useActiveProjectSkillRuntime()
+  const { bundledSkillTarget, discoveryRuntimeTarget } = activeSkillRuntime
+  const registration = useBundledSkillRegistration(bundledSkillTarget)
+  // Re-pairing resets discovery with the plan; a null target never settles, so an unserved SSH host keeps the default scan.
+  const runtimeTarget = useMemo(
+    () =>
+      recomputeOn([registration], () =>
+        discoveryRuntimeTarget ? { ...discoveryRuntimeTarget } : undefined
+      ),
+    [discoveryRuntimeTarget, registration]
+  )
 
   const {
     installed: orchestrationSkillDetected,
     loading: orchestrationSkillLoading,
+    scanFailed,
     error: orchestrationSkillError,
     skills: discoveredSkills,
     sources: discoveredSkillSources,
     refresh: refreshOrchestrationSkill
   } = useInstalledAgentSkill(ORCHESTRATION_SKILL_NAME, {
+    runtimeTarget,
     discoveryTarget: activeSkillRuntime.discoveryTarget,
     sourceKinds: GLOBAL_AGENT_SKILL_SOURCE_KINDS
   })
@@ -86,13 +100,15 @@ export function OrchestrationPane({
           skills={discoveredSkills}
           sources={discoveredSkillSources}
           loading={orchestrationSkillLoading}
+          scanFailed={scanFailed}
         />
       ) : null,
     [
       activeSkillRuntime.agentRuntime,
       discoveredSkills,
       discoveredSkillSources,
-      orchestrationSkillLoading
+      orchestrationSkillLoading,
+      scanFailed
     ]
   )
 
@@ -124,6 +140,8 @@ export function OrchestrationPane({
               'Enables agents to hand off context and coordinate work through Orca.'
             )}
             skillNames={[ORCHESTRATION_SKILL_NAME]}
+            target={bundledSkillTarget}
+            terminalRuntime={activeSkillRuntime.agentRuntime}
             installed={orchestrationSkillDetected}
             loading={orchestrationSkillLoading}
             error={activeSkillRuntime.installDisabledReason ?? orchestrationSkillError}

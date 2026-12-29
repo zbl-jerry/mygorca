@@ -12,6 +12,7 @@ export const APP_ICON_METHODS = [
     name: 'appIcon.importCustom',
     permission: 'settings-write',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: AppIconImportParam,
     handler: async (params, context) => {
       if (context.plugin || !isPersonCaller(context)) {
@@ -24,6 +25,7 @@ export const APP_ICON_METHODS = [
     name: 'appIcon.readCustomPreview',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async () => ({ previewDataUrl: await readCustomAppIconPreviewHeadless() })
   }),
@@ -31,6 +33,7 @@ export const APP_ICON_METHODS = [
     name: 'appIcon.removeCustom',
     permission: 'settings-write',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: null,
     handler: async (_params, context) => {
       if (context.plugin || !isPersonCaller(context)) {

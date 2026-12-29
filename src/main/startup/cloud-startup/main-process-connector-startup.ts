@@ -1,12 +1,7 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
-import { teamSharingOn } from '../../bots/team-share/team-sharing-switch'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import { NO_SHARED_HOSTS, setSharedHosts } from '#shared/remote-runtime/pairing/shared-host-keys'
 import { app } from 'electron'
-import { SharedBotHostStore } from '../../bots/shared-with-me/shared-bot-host-store'
-import { keptSharedHostRegistry } from '../../bots/shared-with-me/shared-bot-host-key'
-import {
-  NO_SHARED_HOSTS,
-  setSharedHosts
-} from '../../../shared/remote-runtime/pairing/shared-host-keys'
+import { keepServerSharedBotHosts } from '../../bots/shared-with-me/server-shared-bot-hosts'
 import { join } from 'node:path'
 import type { ConnectorHost } from '../../connector-cloud/connector-host-install'
 import { registerSharedBotHostsHandlers } from '../../ipc/shared-bot-hosts'
@@ -15,6 +10,7 @@ import { getLoadedBrowserHub, whenBrowserHubLoaded } from '../../browser/hub/bro
 import { installGoogleSetupHostWatch } from '../../google/google-setup-host-watch'
 import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { onSystemResume } from '../../power/system-power-lifecycle'
+import { retireStateOfEndedSharedHosts } from '../../runtime/environments/saved-runtime-environments'
 import { whenBotSubsystemsLoaded } from '../../runtime/construction/bot-subsystems-slot'
 import { remoteCliBrowserScopeWorkspaceId } from '../../runtime/desktop-browser-bridge/remote-cli-browser-scope'
 import { mainProcessState as state } from '../main-process-state'
@@ -74,17 +70,13 @@ export function installMainProcessConnectorCloud(serve: boolean): void {
     keyStagingDir: join(userDataPath, 'google-setup-keys')
   })
   if (serve) {
-    // Its profile's kept shares, read only, so their mail is never taken for a share that ended.
-    const kept = new SharedBotHostStore(userDataPath)
-    const loaded = kept.load()
-    setSharedHosts(
-      keptSharedHostRegistry(
-        kept,
-        () => kept.list(),
-        () => loaded,
-        teamSharingOn
-      )
+    const shared = keepServerSharedBotHosts(
+      userDataPath,
+      state.store,
+      retireStateOfEndedSharedHosts
     )
+    shared.start(runtime, isMainProcessCloudFenced, state.initialProxyApplicationReady)
+    setMainProcessSharedBotHosts(shared.hosts)
     return
   }
   const store = state.store
@@ -101,7 +93,7 @@ export function installMainProcessConnectorCloud(serve: boolean): void {
     phoneSharesChanged: () => runtime.notifySharedBotsChanged(),
     ownAgents: () => ({
       bots: store.getBots(),
-      hostKey: runtime.botShareDevices?.getE2EEPublicKey() ?? null
+      hostKey: runtime.parts.host.botShareDevices?.getE2EEPublicKey() ?? null
     }),
     onOwnKeyReady: (listener) => runtime.onBotShareHostKeyReady(listener)
   })

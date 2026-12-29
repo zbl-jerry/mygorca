@@ -58,7 +58,7 @@ export function MobileOnboardingPage({
         )}
         <Text style={styles.title}>
           {isSessionView
-            ? t('onboarding.onboardingPage.sessionViewTitle', 'How should sessions open?')
+            ? t('onboarding.onboardingPage.sessionViewTitle', 'How should threads open?')
             : t(
                 'onboarding.onboardingPage.notificationsTitle',
                 'Don’t miss when an agent needs you'
@@ -121,7 +121,7 @@ function SessionViewChoices({
         label={t('onboarding.onboardingPage.keepTerminal', 'Keep terminal')}
         accessibilityLabel={t(
           'onboarding.onboardingPage.openInTerminal',
-          'Open sessions in the terminal'
+          'Open threads in the terminal'
         )}
         busy={busyChoice === 'terminal'}
         disabled={disabled}

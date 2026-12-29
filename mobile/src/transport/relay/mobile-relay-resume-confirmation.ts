@@ -1,3 +1,4 @@
+import { selfHosted } from '../../distribution'
 import {
   PairingGetEndpointsResultSchema,
   type DeviceResumeConfirmed,
@@ -6,6 +7,7 @@ import {
 import { settleMobileRuntimeCapabilities } from '../connection/mobile-runtime-capability-negotiation'
 import { requireBoundRelayRoute } from '../self-hosted-endpoint'
 import type { RpcResponse } from '../rpc/rpc-wire-types'
+import type { ShowPass } from '../../account/computers/phone-pass'
 
 // Pipelines capability advertisement (counter 1) ahead of pairing.getEndpoints (counter 2) so post-auth RPCs observe capabilities in FIFO order.
 export async function confirmMobileRelayResume(args: {
@@ -51,12 +53,14 @@ export function createMobileRelayResumeConfirmationTracker(args: {
   relay: MobileRelayEndpoint
   resumeConfirmReqId: string
   hostId?: string
+  showPass?: ShowPass
   isClosed: () => boolean
   sendEarlyRpc: (method: string, params: unknown) => Promise<RpcResponse>
   onConfirmed: (confirmed: DeviceResumeConfirmed) => void
   onError: (error: Error) => void
 }) {
   let started = false
+  let completion: Promise<void> | null = null
   let confirmation: DeviceResumeConfirmed | null = null
   let resolvePromise: ((value: DeviceResumeConfirmed | null) => void) | null = null
   const promise = new Promise<DeviceResumeConfirmed | null>((resolve) => {
@@ -66,13 +70,19 @@ export function createMobileRelayResumeConfirmationTracker(args: {
     resolvePromise?.(value)
     resolvePromise = null
   }
-  return {
-    start: async (): Promise<void> => {
-      if (started || args.isClosed()) {
-        return
-      }
-      started = true
+  const start = (): Promise<void> => {
+    if (completion) {
+      return completion
+    }
+    if (started || args.isClosed()) {
+      return Promise.resolve()
+    }
+    started = true
+    completion = (async () => {
       try {
+        if (args.showPass) {
+          await args.showPass(args.sendEarlyRpc)
+        }
         const confirmed = await confirmMobileRelayResume(args)
         if (!confirmed || args.isClosed()) {
           return
@@ -83,6 +93,21 @@ export function createMobileRelayResumeConfirmationTracker(args: {
       } catch (error) {
         args.onError(error instanceof Error ? error : new Error(String(error)))
       }
+    })()
+    return completion
+  }
+  return {
+    // Overlap showPass + capabilities + pairing.getEndpoints with e2ee_auth in strict FIFO order.
+    startEarly: (): void => {
+      void start()
+    },
+    startAuthenticated: (connected: () => void): void => {
+      if (selfHosted || args.showPass) {
+        void start().then(() => args.isClosed() || !confirmation || connected())
+        return
+      }
+      void start()
+      connected()
     },
     getConfirmation: () => confirmation,
     whenConfirmed: () => promise,

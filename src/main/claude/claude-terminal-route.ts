@@ -1,15 +1,15 @@
-import { agentSessionProviderHandleKey } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
-import type { AgentSessionProviderHandleLink } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
+import { agentSessionProviderHandleKey } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
+import type { AgentSessionProviderHandleLink } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import {
   pendingAgentSessionRewindFork,
   type AgentSessionRewindRecord
-} from '../../shared/agent-session/lifecycle/rewind/agent-session-rewind'
+} from '#shared/agent-session/lifecycle/rewind/agent-session-rewind'
 import { claudeSessionIdForOrcaSession } from './structured/lifecycle/claude-structured-session-id'
 import { createHash, randomUUID } from 'node:crypto'
 import { statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { writeSecureFile } from '../../shared/secure-storage/secure-file'
+import { writeSecureFile } from '#shared/secure-storage/secure-file'
 import { withFileTransactionLock } from '../filesystem/file-transaction-lock'
 import type { Catalog } from './claude-env-profile-schema'
 import {

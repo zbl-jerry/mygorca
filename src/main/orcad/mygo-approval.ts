@@ -1,7 +1,7 @@
 import { boundedDesktopResponse, previewDesktopClaude } from './mygo-claude'
 import { randomUUID } from 'node:crypto'
 import { isSelfHostedEndpoint } from '../../shared/network/cloud-service-url'
-import { runtimeHostKeyFingerprint } from '../ipc/runtime-environments/catalog/runtime-environment-host-key'
+import { runtimeHostKeyFingerprint } from '../runtime/environments/catalog/runtime-environment-host-key'
 import {
   getOrcaCloudAuthConfig,
   hasCloudServerEnvironmentOverride
