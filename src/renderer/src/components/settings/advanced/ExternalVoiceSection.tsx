@@ -11,6 +11,7 @@ import {
   SelectContent,
   SelectItem
 } from '@/components/ui/select'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { useTranslate } from '@/i18n/use-translate'
 import { invokeMygo } from '@/web/preload-api/mygo'
 import {
@@ -126,18 +127,23 @@ export function ExternalVoiceSection() {
       window.removeEventListener('mygorca-voice-changed', reload)
     }
   }, [revision])
-  async function save(config: VoiceConfig) {
+  function save(config: VoiceConfig) {
     setBusy(true)
     setFailure(false)
-    try {
-      await invokeMygo('voice.save', JSON.stringify(config))
-      setSaved(config)
-      setDraft(config)
-    } catch {
-      setFailure(true)
-    } finally {
-      setBusy(false)
-    }
+    return runWithFinally(
+      async () => {
+        try {
+          await invokeMygo('voice.save', JSON.stringify(config))
+          setSaved(config)
+          setDraft(config)
+        } catch {
+          setFailure(true)
+        }
+      },
+      () => {
+        setBusy(false)
+      }
+    )
   }
   const dirty = draft?.shortcut !== saved?.shortcut || draft?.mode !== saved?.mode
   const modeLabel = t('web.mygo.triggerMode', 'Trigger mode')

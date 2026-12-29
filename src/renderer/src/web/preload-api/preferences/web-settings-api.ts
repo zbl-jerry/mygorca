@@ -1,3 +1,4 @@
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { legacyMatchTerminalSidebarWrite } from '../../../../../shared/plugins/appearance/plugin-theme-settings'
@@ -36,13 +37,13 @@ async function previewWebTerminalConfigImport(
     if (!filePath) {
       return { found: false, canceled: true, diff: {}, unsupportedKeys: [] }
     }
-    preview = await callRuntimeResult<TerminalConfigImportPreview>(method, {
+    preview = await callRuntimeResult(method, {
       kind: 'chooseFile',
       filePath,
       shouldUseDarkColors
     })
   } else {
-    preview = await callRuntimeResult<TerminalConfigImportPreview>(method, {
+    preview = await callRuntimeResult(method, {
       kind: 'auto',
       shouldUseDarkColors
     })
@@ -117,9 +118,10 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         ) {
           delete sanitizedUpdates.experimentalWorktreeCardV2
         }
+        const stored = getStoredSettings()
         if ('worktreeVisibilityDefaults' in sanitizedUpdates) {
           sanitizedUpdates.worktreeVisibilityDefaults = {
-            ...settingsForActiveVisibilityOwner(getStoredSettings()).worktreeVisibilityDefaults,
+            ...settingsForActiveVisibilityOwner(stored).worktreeVisibilityDefaults,
             ...sanitizedUpdates.worktreeVisibilityDefaults
           }
         }
@@ -158,7 +160,6 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
             sanitizedUpdates.defaultWorktreeHostId
           )
         }
-        const stored = getStoredSettings()
         Object.assign(sanitizedUpdates, legacyMatchTerminalSidebarWrite(stored, sanitizedUpdates))
         const localUpdates = { ...sanitizedUpdates }
         const mygoHostUpdates = takeMygoHostUpdates(localUpdates, stored, !!runtimeEnvironment)
@@ -189,35 +190,25 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         return settingsForActiveVisibilityOwner(next)
       },
       updatePRBotAuthorOverride: async (args) => {
-        if (requireActiveEnvironmentOrNull()) {
-          // Why: don't report a successful mark the authoritative runtime failed to persist and will later overwrite.
-          const result = await callRuntimeResult<{ settings: Partial<GlobalSettings> }>(
-            'settings.updatePRBotAuthorOverride',
-            args,
-            15_000
-          )
-          return settleRuntimeSettings({
-            prBotAuthorOverrides: normalizePRBotAuthorOverrides(
-              result.settings.prBotAuthorOverrides
+        // Don't report a successful mark the authoritative runtime failed to persist.
+        const prBotAuthorOverrides = requireActiveEnvironmentOrNull()
+          ? normalizePRBotAuthorOverrides(
+              (await callRuntimeResult('settings.updatePRBotAuthorOverride', args, 15_000)).settings
+                .prBotAuthorOverrides
             )
-          })
-        }
-        return settleRuntimeSettings({
-          prBotAuthorOverrides: applyPRBotAuthorOverride(
-            getStoredSettings().prBotAuthorOverrides,
-            args.author,
-            args.isBot
-          )
-        })
+          : applyPRBotAuthorOverride(
+              getStoredSettings().prBotAuthorOverrides,
+              args.author,
+              args.isBot
+            )
+        return settleRuntimeSettings({ prBotAuthorOverrides })
       },
       getAgentHookRows: async (agents) => {
         if (!requireActiveEnvironmentOrNull()) {
           return []
         }
         try {
-          const result = await callRuntimeResult<{
-            rows?: Awaited<ReturnType<NonNullable<PreloadApi['settings']['getAgentHookRows']>>>
-          }>('settings.getAgentHookRows', { agents })
+          const result = await callRuntimeResult('settings.getAgentHookRows', { agents })
           return Array.isArray(result?.rows) ? result.rows : []
         } catch {
           return []
@@ -227,9 +218,10 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
         if (!requireActiveEnvironmentOrNull()) {
           return []
         }
-        const result = await callRuntimeResult<{
-          failed?: Awaited<ReturnType<NonNullable<PreloadApi['settings']['setAgentHookEnabled']>>>
-        }>('settings.setAgentHookEnabled', args)
+        const result = await callRuntimeResult<RpcResultByMethod['settings.setAgentHookEnabled']>(
+          'settings.setAgentHookEnabled',
+          args
+        )
         return Array.isArray(result?.failed) ? result.failed : []
       },
       onAgentHooksChanged: () => noopUnsubscribe,
@@ -239,7 +231,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           return []
         }
         try {
-          const result = await callRuntimeResult<{ fonts?: string[] }>('settings.listFonts', null)
+          const result = await callRuntimeResult('settings.listFonts', null)
           return Array.isArray(result?.fonts) ? result.fonts : []
         } catch {
           return []
@@ -260,7 +252,7 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           if (!filePath) {
             return { found: false, canceled: true, themes: [], skippedFiles: [] }
           }
-          return callRuntimeResult<WarpThemeImportPreview>('settings.previewWarpThemeImport', {
+          return callRuntimeResult('settings.previewWarpThemeImport', {
             kind: 'chooseFile',
             filePath
           })
@@ -273,12 +265,12 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           if (!folderPath) {
             return { found: false, canceled: true, themes: [], skippedFiles: [] }
           }
-          return callRuntimeResult<WarpThemeImportPreview>('settings.previewWarpThemeImport', {
+          return callRuntimeResult('settings.previewWarpThemeImport', {
             kind: 'chooseFolder',
             folderPath
           })
         }
-        return callRuntimeResult<WarpThemeImportPreview>('settings.previewWarpThemeImport', {
+        return callRuntimeResult('settings.previewWarpThemeImport', {
           kind: 'auto'
         })
       },

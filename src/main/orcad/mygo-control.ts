@@ -201,7 +201,7 @@ export async function openMygoControl(
           if (arg !== 'watch') {
             return manageMygoProxy(store, op, arg)
           }
-          const snapshot = hostProxySnapshot(store.getSettings())
+          const snapshot = await hostProxySnapshot(store.getSettings())
           const active = Boolean(
             getStructuredAgentSessionHost()?.chatSessionCount() ||
             work.agentStates().some((agent) => agent.state === 'working') ||

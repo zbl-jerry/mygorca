@@ -74,6 +74,7 @@ export type PreflightRpcResults = {
   'preflight.detectAgents': TuiAgent[] | ProjectLaunchContext
   'preflight.detectRemoteAgents': TuiAgent[]
   'preflight.detectRemoteWindowsTerminalCapabilities': RemoteWindowsTerminalCapabilities
+  'preflight.externalTools': { installed: boolean; version: string | null }
   'preflight.installedAgents': InstalledAgentsReply
   'preflight.refreshAgents': RefreshAgentsResult
 }

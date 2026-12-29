@@ -6,7 +6,7 @@ import { hostClaudeProfiles } from './claude-env-profiles'
 
 export function managedTerminalCommand(id: string, revision: number) {
   const profile = hostClaudeProfiles()
-    ?.list()
+    ?.summaries()
     .find((p) => p.id === id)
   if (
     !profile?.configured ||

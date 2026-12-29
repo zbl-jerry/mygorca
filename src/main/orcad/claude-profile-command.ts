@@ -104,7 +104,7 @@ async function runAdmittedCommand(
   admission.assertActive()
   const result =
     request?.op === 'list' && Object.keys(request).length === 1
-      ? profiles.list()
+      ? await profiles.list()
       : await profiles.edit(request)
   process.stdout.write(`${JSON.stringify(result)}\n`)
 }

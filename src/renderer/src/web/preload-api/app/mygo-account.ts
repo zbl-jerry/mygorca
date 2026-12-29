@@ -1,4 +1,5 @@
 import type { OrcaProfileApi } from '../../../../../preload/api/profiles/orca-profile-api'
+import { translate } from '@/i18n/i18n'
 import { invokeMygo } from '../mygo'
 
 type SignIn = { phase: string; revision: number }
@@ -37,7 +38,11 @@ export function mygoAccountApi(): Partial<OrcaProfileApi> {
         return { status: 'cancelled', auth }
       }
       if (state.phase !== 'signedIn') {
-        return { status: 'failed', auth, error: 'Approval failed or expired' }
+        return {
+          status: 'failed',
+          auth,
+          error: translate('web.mygo.approvalFailed', 'Approval failed or expired')
+        }
       }
       for (const listener of listeners) {
         listener()

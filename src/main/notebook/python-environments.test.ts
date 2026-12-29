@@ -5,19 +5,20 @@ import { findWorkspaceInterpreters } from './python-environments'
 
 const windows = process.platform === 'win32'
 
-it('stays inside the workspace root by whole segments, not by a ".." name prefix', () => {
+it('stays inside the workspace root by whole segments, not by a ".." name prefix', async () => {
   const parent = resolve('/orca-notebook-fixture')
   const root = join(parent, 'demo')
   const rootPython = join(root, '.venv', ...venvInterpreterSegments(windows))
   const parentPython = join(parent, '.venv', ...venvInterpreterSegments(windows))
-  const exists = (path: string): boolean => path === rootPython || path === parentPython
-  const find = (notebook: string): string[] =>
+  const exists = async (path: string): Promise<boolean> =>
+    path === rootPython || path === parentPython
+  const find = (notebook: string): Promise<string[]> =>
     findWorkspaceInterpreters(notebook, root, process.platform, exists)
 
-  expect(find(join(root, '..notes', 'book.ipynb'))).toEqual([rootPython])
-  expect(find(`${root}/../other/book.ipynb`)).toEqual([])
+  expect(await find(join(root, '..notes', 'book.ipynb'))).toEqual([rootPython])
+  expect(await find(`${root}/../other/book.ipynb`)).toEqual([])
   expect(
-    findWorkspaceInterpreters(
+    await findWorkspaceInterpreters(
       join(root, 'notes', 'book.ipynb'),
       `${parent}/x/../demo`,
       process.platform,

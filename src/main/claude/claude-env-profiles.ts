@@ -53,8 +53,12 @@ export class ClaudeEnvProfiles {
   recovery(sessionIds: string[]) {
     return activity.recovery(this.file, sessionIds)
   }
-  list() {
-    return activity.listProfiles(this.file)
+  summaries() {
+    return activity.profileSummaries(this.file)
+  }
+
+  async list() {
+    return activity.withActivity(this.file, this.summaries())
   }
 
   approvalRevision() {
@@ -62,6 +66,11 @@ export class ClaudeEnvProfiles {
   }
 
   async edit(input: unknown, revalidate?: () => void) {
+    const summaries = await this.commitEdit(input, revalidate)
+    return activity.withActivity(this.file, summaries)
+  }
+
+  async commitEdit(input: unknown, revalidate?: () => void, onChatBound?: (id: string) => void) {
     const request = edit.safeParse(input)
     if (!request.success) {
       throw new Error('Invalid Claude profile command')
@@ -130,7 +139,10 @@ export class ClaudeEnvProfiles {
       const binding = command.op === 'bind' ? `${command.target}:${command.targetId}` : undefined
       revalidate?.()
       saveCatalog(this.file, state, binding)
-      return this.list()
+      if (command.op === 'bind' && command.target === 'chat') {
+        onChatBound?.(command.targetId)
+      }
+      return this.summaries()
     })
   }
 

@@ -1,5 +1,4 @@
 import { translateMain } from '../i18n/main-i18n'
-import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { BrowserWindow, dialog, type OpenDialogOptions, type WebContents } from 'electron'
 import type { WarpThemeImportSkippedFile } from '#shared/terminal-themes/terminal-custom-themes'
@@ -23,10 +22,6 @@ export function createManualWarpThemeFileCandidates(filePaths: string[]): ThemeF
     // Normalize click-ordered selections in main so duplicate basenames get deterministic IDs without persisting paths.
     return compareLabels(left.path, right.path)
   })
-}
-
-export function manualWarpThemeContentDiscriminator(label: string, content: string): string {
-  return `${label}-${createHash('sha256').update(content).digest('hex').slice(0, 12)}`
 }
 
 export async function chooseManualWarpThemeFiles(webContents?: WebContents): Promise<

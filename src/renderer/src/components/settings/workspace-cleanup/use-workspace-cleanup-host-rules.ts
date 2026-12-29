@@ -114,6 +114,10 @@ export function useWorkspaceCleanupHostRules(
       { description: errorMessage(error) }
     )
   }
+  const reportRetry = (): false => {
+    reportFailure(new Error(t('components.settings.workspaceCleanup.retry', 'Try again')))
+    return false
+  }
   const reload = (): void => setAttempt((value) => value + 1)
 
   if (!owner) {
@@ -190,7 +194,7 @@ export function useWorkspaceCleanupHostRules(
             latest.state !== 'ready' ||
             JSON.stringify(latest.rules) !== JSON.stringify(baseline)
           ) {
-            throw new Error(t('components.settings.workspaceCleanup.retry', 'Try again'))
+            return reportRetry()
           }
           // Empty selection commits under the runner’s guard without requesting any removals.
           const applied = await callRuntimeRpc(
@@ -208,7 +212,7 @@ export function useWorkspaceCleanupHostRules(
             if (isCurrentHost()) {
               reload()
             }
-            throw new Error(t('components.settings.workspaceCleanup.retry', 'Try again'))
+            return reportRetry()
           }
           if (isCurrentHost()) {
             setRemote({ environmentId, hostRules: { ...latest, rules } })

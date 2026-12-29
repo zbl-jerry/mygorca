@@ -139,7 +139,7 @@ it('keeps CLI-only chat bindings through default changes and restart and fences 
     await restarted.bindRun('job', 'good', 'one', false)
     await restarted.bindRun('job', 'fresh', 'three', true)
     expect(load().automationRoute('job', 'three')).toEqual(newStamp)
-    expect(restarted.list()[0].references).toContain('run:good')
+    expect((await restarted.list())[0].references).toContain('run:good')
     await restarted.bindTerminalRun('job', 'pty1', newStamp!)
     await load().bindTerminalRun('job', 'pty2', newStamp!, 'pty1')
     const child = {}
@@ -183,13 +183,9 @@ it('keeps CLI-only chat bindings through default changes and restart and fences 
     expect(cliEnv).toEqual({ ANTHROPIC_BASE_URL: 'https://b.invalid' })
     const release = restarted.track('chat:two', second.id, process.pid)
     await restarted.edit({ op: 'update', id: second.id, enabled: false })
-    expect(
-      load()
-        .list()
-        .find((p) => p.id === second.id)?.running
-    ).toEqual(['chat:two'])
-    release()
-    expect(restarted.list().find((p) => p.id === second.id)?.running).toEqual([])
+    expect((await load().list()).find((p) => p.id === second.id)?.running).toEqual(['chat:two'])
+    await release()
+    expect((await restarted.list()).find((p) => p.id === second.id)?.running).toEqual([])
     expect(() => restarted.resolve('two')).toThrow('disabled')
     await restarted.edit({ op: 'delete', id: second.id, confirm: true })
     expect(() => restarted.resolve('two')).toThrow('removed')
@@ -370,7 +366,7 @@ it('rejects a queued desktop rename after a gateway change', async () => {
   }
 })
 
-it('pages a large profile without splitting Unicode or emitting oversized desktop frames', () => {
+it('pages a large profile without splitting Unicode or emitting oversized desktop frames', async () => {
   const home = mkdtempSync(join(tmpdir(), 'claude-pages-'))
   try {
     const file = join(home, 'profiles.json')
@@ -400,7 +396,7 @@ it('pages a large profile without splitting Unicode or emitting oversized deskto
         ]
       })
     )
-    expect(() => listDesktopClaude('', profiles)).toThrow('too large')
+    await expect(listDesktopClaude('', profiles)).rejects.toThrow('too large')
     const { detail } = previewDesktopClaude(
       JSON.stringify({ op: 'delete', id, confirm: true }),
       profiles
@@ -409,7 +405,7 @@ it('pages a large profile without splitting Unicode or emitting oversized deskto
     let request = JSON.stringify({ offset: 0 })
     let json = ''
     while (request) {
-      const page = listDesktopClaude(request, profiles)
+      const page = await listDesktopClaude(request, profiles)
       if (!('chunk' in page)) {
         throw new Error('Missing page')
       }
@@ -420,7 +416,7 @@ it('pages a large profile without splitting Unicode or emitting oversized deskto
       request =
         page.next === null ? '' : JSON.stringify({ offset: page.next, revision: page.revision })
     }
-    expect(JSON.parse(json)).toEqual(profiles.list())
+    expect(JSON.parse(json)).toEqual(await profiles.list())
   } finally {
     rmSync(home, { recursive: true, force: true })
   }

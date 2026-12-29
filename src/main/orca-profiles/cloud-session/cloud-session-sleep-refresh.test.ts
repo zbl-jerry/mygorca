@@ -23,6 +23,7 @@ import {
 const EXPIRED_AT = 1_000
 
 function seedSignedInProfile(
+  server: LocalStatefulCloudServer,
   userDataPath: string,
   expiresAt: number,
   refreshToken = 'rt_gen_1',
@@ -46,7 +47,7 @@ function seedSignedInProfile(
       capabilities,
       wakeToken: { token: 'wake_tok_1', expiresAt }
     },
-    null
+    server.authConfig()
   )
   linkOrcaProfileToCloud(active.profile.id, SLEEP_FIXTURE_USER, userDataPath, capabilities)
   const linked = ensureActiveOrcaProfile(userDataPath)
@@ -74,6 +75,7 @@ describe('cloud session sleep/wake refresh invariants (real wiring)', () => {
     userDataPath = mkdtempSync(join(tmpdir(), 'orca-sleep-refresh-'))
     server = new LocalStatefulCloudServer()
     await server.start()
+    vi.stubEnv('ORCA_RELAY_URL', server.baseUrl)
     process.env.ORCA_CLOUD_API_URL = server.baseUrl
     process.env.ORCA_CLOUD_CLIENT_ID = 'orca-desktop'
     publishSystemResume()
@@ -101,6 +103,7 @@ describe('cloud session sleep/wake refresh invariants (real wiring)', () => {
     } else {
       process.env.ORCA_CLOUD_CLIENT_ID = savedClientId
     }
+    vi.unstubAllEnvs()
     vi.useRealTimers()
   })
 
@@ -110,7 +113,7 @@ describe('cloud session sleep/wake refresh invariants (real wiring)', () => {
     // ast-grep-ignore: test-no-wall-clock -- server issues real expiresAt compared against live wall clock during HTTP refresh
     let virtualNow = Date.now()
     server.nowMs = () => virtualNow
-    const { profileId } = seedSignedInProfile(userDataPath, EXPIRED_AT)
+    const { profileId } = seedSignedInProfile(server, userDataPath, EXPIRED_AT)
     const sessionKey = orcaCloudSessionKey(profileId, userDataPath)
 
     server.dropNextRefreshAfter200 = true
@@ -140,7 +143,7 @@ describe('cloud session sleep/wake refresh invariants (real wiring)', () => {
       body: JSON.stringify({ refreshToken: 'rt_gen_2' })
     })
     expect(dropRes.status).toBe(200)
-    seedSignedInProfile(userDataPath, virtualNow - 1_000, 'rt_gen_2', 'at_stale')
+    seedSignedInProfile(server, userDataPath, virtualNow - 1_000, 'rt_gen_2', 'at_stale')
     forgetAmbiguousRefreshAttempt(sessionKey)
     publishSystemSuspend()
     virtualNow += 15 * 60_000
@@ -171,7 +174,7 @@ describe('cloud session sleep/wake refresh invariants (real wiring)', () => {
   it('produces zero 401 reused sign-outs on a pre-#1697 strict-grace server across sleep and wake', async () => {
     server.strictPre1697Grace = true
     const authConfig = server.authConfig()
-    seedSignedInProfile(userDataPath, EXPIRED_AT)
+    seedSignedInProfile(server, userDataPath, EXPIRED_AT)
 
     publishSystemSuspend()
     const mint = desktopConnectorTokenMint(authConfig, userDataPath, SLEEP_FIXTURE_USER.userId)
@@ -197,7 +200,7 @@ describe('cloud session sleep/wake refresh invariants (real wiring)', () => {
   it('rotates once for concurrent relay-token 401s on a slow clock, and never loops on a second 401', async () => {
     const authConfig = server.authConfig()
     // ast-grep-ignore: test-no-wall-clock -- the session codec compares expiresAt with the live clock
-    seedSignedInProfile(userDataPath, Date.now() + 20 * 60_000)
+    seedSignedInProfile(server, userDataPath, Date.now() + 20 * 60_000)
     const exchange = (accessToken: string) =>
       exchangeWithAccessTokenRetry(
         {
@@ -237,7 +240,7 @@ describe('cloud session sleep/wake refresh invariants (real wiring)', () => {
   // auth server refused, and the computer stays off the relay until its own clock expires it.
   it('gets the desktop relay service past a refused access token', async () => {
     // ast-grep-ignore: test-no-wall-clock -- the session codec compares expiresAt with the live clock
-    seedSignedInProfile(userDataPath, Date.now() + 20 * 60_000)
+    seedSignedInProfile(server, userDataPath, Date.now() + 20 * 60_000)
     const service = new DesktopRelayService({
       authConfig: server.authConfig(),
       userDataPath,

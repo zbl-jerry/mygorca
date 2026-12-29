@@ -2009,6 +2009,17 @@
         "missingCommand": "Missing command."
       }
     },
+    "advanced": {
+      "search": {
+        "keywords": {
+          "profile": "profile",
+          "gateway": "gateway",
+          "desktopUpdates": "desktop updates",
+          "recovery": "recovery",
+          "snapshot": "snapshot"
+        }
+      }
+    },
     "general": {
       "ambiguousCharactersTitle": "Highlight ambiguous characters",
       "ambiguousCharactersDescription": "Box letters that look like common ASCII ones, such as the Turkish dotless i. Markdown is never boxed.",
@@ -5523,7 +5534,6 @@
       "Landing": {
         "f9eaa9e12d": "Add project",
         "6ca6ff404e": "ORCA",
-        "520304a067": "Orca logo",
         "c1cf168479": "Hide",
         "00cee697c1": "Run \"gh auth login\" in a terminal to connect your GitHub account.",
         "9f96d018b7": "GitHub CLI is not authenticated",
@@ -37056,6 +37066,11 @@
       "externalTools": "External automation tools",
       "toolsHint": "Install separately. Review copied commands before running them on the intended host.",
       "recheck": "Check again",
+      "approvalFailed": "Approval failed or expired",
+      "claudeProfile": "Claude Profile",
+      "claudeTerminalFailed": "Could not start Claude terminal",
+      "profileTerminal": "Terminal · {{name}}",
+      "egoStatus": "App: {{app}} · ego-browser CLI: {{cli}} · Skill: {{skill}}",
       "egoHint": "Install and open Ego Lite on this Mac to set up the CLI. The command installs the skill.",
       "copySkill": "Copy skill command",
       "noVersion": "Installed · version unavailable",

@@ -1,3 +1,5 @@
+import type { AgentHookWriteTarget } from '../../agent-hook-listener/configuration/agent-hook-consent'
+import type { AgentHookInstallStatus } from '../../agent-hook-listener/configuration/agent-hook-types'
 import type { AgentLaunchSettings } from '../../agent-launch/choices/agent-launch-settings'
 import type { NativeChatDefaultSettings } from '../../agent-launch/choices/structured-native-chat-launch-route'
 import type { ExecutionHostId } from '../../execution-host/execution-host'
@@ -9,6 +11,8 @@ import type { ReportedHostOwnedSettings } from '../../settings/host-owned-settin
 import type { SourceControlAiActionDefaults } from '../../source-control/ai/recipes/source-control-ai-actions'
 import type { SourceControlAiPrCreationDefaults } from '../../source-control/ai/settings/source-control-ai-settings-types'
 import type { VoiceSettings } from '../../speech/speech-types'
+import type { TerminalConfigImportPreview } from '../../terminal/appearance/terminal-config-import-preview'
+import type { WarpThemeImportPreview } from '../../terminal-themes/terminal-custom-themes'
 import type { TerminalQuickCommand } from '../../terminal/quick-commands/terminal-quick-command-types'
 import type {
   WorkspaceCleanupRules,
@@ -118,9 +122,15 @@ export type HostSettingsReply = Partial<
 
 export type ClientSettingsRpcResults = {
   'settings.get': { settings: HostSettingsReply; botsBlockedByTeam?: boolean }
+  'settings.getAgentHookRows': { rows: { agent: AgentHookWriteTarget; present: boolean | null }[] }
   'settings.getAgentLaunch': { settings: AgentLaunchSettings }
   'settings.getTerminalQuickCommands': { terminalQuickCommands: TerminalQuickCommand[] }
+  'settings.listFonts': { fonts: string[] }
   'settings.mutateAgentLaunch': { settings: AgentLaunchSettings }
+  'settings.previewGhosttyImport': TerminalConfigImportPreview
+  'settings.previewKittyImport': TerminalConfigImportPreview
+  'settings.previewWarpThemeImport': WarpThemeImportPreview
+  'settings.setAgentHookEnabled': { failed: AgentHookInstallStatus[] }
   'settings.update': { settings: HostSettingsReply; botsBlockedByTeam?: boolean }
   'settings.updatePRBotAuthorOverride': { settings: HostSettingsReply }
   'settings.updateTerminalQuickCommands': { terminalQuickCommands: TerminalQuickCommand[] }

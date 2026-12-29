@@ -89,19 +89,19 @@ it('seals manual credentials across restart and uses them only on the proxy hop'
   }
 })
 
-it('detects a credential-only proxy change without exposing either credential', () => {
-  const read = (password: string) => {
+it('detects a credential-only proxy change without exposing either credential', async () => {
+  const read = async (password: string) => {
     const settings = {
       hostProxyMode: 'manual',
       httpProxyUrl: `http://secret-user:${password}@proxy.test:3128`
     } as const
-    const snapshot = hostProxySnapshot(settings)
+    const snapshot = await hostProxySnapshot(settings)
     expect(describeHostProxy(settings)).toBe(snapshot.status)
     return snapshot
   }
-  const before = read('before-password')
-  const after = read('after-password')
-  expect(before).toEqual(read('before-password'))
+  const before = await read('before-password')
+  const after = await read('after-password')
+  expect(before).toEqual(await read('before-password'))
   expect(before.status).toBe(after.status)
   expect(before.revision).not.toBe(after.revision)
   const malformed = {
@@ -110,7 +110,7 @@ it('detects a credential-only proxy change without exposing either credential', 
   } as const
   const failure = describeHostProxy(malformed)
   expect(failure).toContain('Error:')
-  expect(JSON.stringify([before, after, failure, hostProxySnapshot(malformed)])).not.toMatch(
+  expect(JSON.stringify([before, after, failure, await hostProxySnapshot(malformed)])).not.toMatch(
     /secret-user|before-password|after-password|bad-password/
   )
 })

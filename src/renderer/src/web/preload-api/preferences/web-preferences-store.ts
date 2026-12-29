@@ -313,10 +313,9 @@ export async function syncRuntimeBackedSettings(
         ) {
           throw error
         }
-        // Why: unpaired/offline web clients still need local settings persistence.
-        return getStoredSettings()
       }
     }
   }
+  // Unpaired or offline web clients still need local settings persistence.
   return getStoredSettings()
 }

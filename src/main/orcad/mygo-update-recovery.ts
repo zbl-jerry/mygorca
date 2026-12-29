@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { verifyInstalledSnapshot } from './mygo-update-snapshot'
-import { readFileSync } from 'node:fs'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { writeDurableSecureJsonFile } from '../../shared/secure-storage/secure-file'
 import { spawnUnifiedPty } from '../pty/rust-pty-host/pty-backend'
@@ -87,7 +87,7 @@ async function verifyTerminalEcho(root: string) {
 }
 
 export async function verifyUpdateRecovery(root: string, version: string, device: string) {
-  const saved = JSON.parse(readFileSync(join(root, 'update-targets.json'), 'utf8'))
+  const saved = JSON.parse(await readFile(join(root, 'update-targets.json'), 'utf8'))
   const { digest, ids } = await recoveryTargets(device, version)
   if (saved.version !== version || saved.digest !== digest) {
     throw new Error('Update recovery targets changed')

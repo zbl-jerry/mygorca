@@ -3,7 +3,8 @@ import type { RelayDeviceBinding } from '../pairing/relay-revoke-outbox'
 import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
 import { getOrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import { isActiveCloudFlagOn } from '../../../orca-profiles/cloud-auth/active-team-capabilities'
-import { ensureActiveOrcaProfile } from '../../../orca-profiles/profile-index-store'
+import { readProfileIndex } from '../../../orca-profiles/profile-index-store'
+import { getOrcaProfileIndexPath } from '../../../orca-profiles/profile-storage-paths'
 import { relayIdentityKey } from './relay-auth-identity'
 import type { DeviceEntry } from '../../rpc/server/pairing/device-entry'
 
@@ -22,10 +23,21 @@ export function runtimeRelayAccount() {
     return null
   }
   const root = getAppEnvironment().getPath('userData')
-  const { profile } = ensureActiveOrcaProfile(root)
-  const account = profile.cloud
-  if (!account) {
+  // Authorization must not initialize, repair or migrate a profile.
+  const index = readProfileIndex(getOrcaProfileIndexPath(root), 'authorize')
+  const profile = index?.profiles.find((item) => item.id === index.activeProfileId)
+  const account = profile?.cloud
+  if (!profile || !account) {
     return null
+  }
+  if (
+    typeof account.userId !== 'string' ||
+    !account.userId ||
+    typeof account.cloudProfileId !== 'string' ||
+    !account.cloudProfileId ||
+    (account.activeOrgId !== undefined && typeof account.activeOrgId !== 'string')
+  ) {
+    throw new Error('Cannot verify active Relay identity')
   }
   return {
     root,

@@ -1,17 +1,10 @@
 import { SettingsGroup } from '../section-layout/SettingsGroup'
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem
-} from '@/components/ui/select'
+import { HostCombobox } from '@/components/host-picker/HostCombobox'
+import { useSettingsHost } from './use-settings-host'
 import { useEffect, useState } from 'react'
 import { withTimeout } from '../../../../../shared/concurrency/promise-timeout-fallback'
 import { useManualRefreshFeedback } from './use-manual-refresh-feedback'
 import { Button } from '@/components/ui/button'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { getActiveWebEnvironmentOrNull } from '@/web/runtime/client/web-active-environment-ref'
 import { useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
 import {
@@ -29,40 +22,22 @@ import {
 type Editor = ClaudeProfileEditorState
 export function ClaudeProfilesSection() {
   const t = useTranslate()
-  const hosts = useAppStoreKey('runtimeEnvironments')
-  const active = useAppStoreKey('settings', (s) => s?.activeRuntimeEnvironmentId)
-  const local = getActiveWebEnvironmentOrNull()?.id
-  const [choice, choose] = useState<string>()
-  const host = choice ?? (active === 'active' ? local : active) ?? local
-  if (!selfHosted || !host) {
+  const { host, picker } = useSettingsHost()
+  if (!selfHosted || (!host && !picker)) {
     return null
   }
-  const otherHosts = hosts.filter((h) => h.id !== local)
-  const showHostSelect =
-    (local ? 1 : 0) + otherHosts.length > 1 || (Boolean(local) && host !== local)
   return (
     <SettingsGroup
       title={t('web.mygo.claudeProfilesTitle', 'Claude Code profiles')}
       bodyClassName="space-y-3 py-3"
     >
-      {showHostSelect && (
-        <Select value={host} onValueChange={choose}>
-          <SelectTrigger aria-label={t('web.mygo.claude.hostLabel', 'Claude execution host')}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {local && (
-              <SelectItem value={local}>{t('web.mygo.servingHost', 'Connected server')}</SelectItem>
-            )}
-            {otherHosts.map((h) => (
-              <SelectItem key={h.id} value={h.id}>
-                {h.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      {picker && (
+        <HostCombobox
+          {...picker}
+          ariaLabel={t('web.mygo.claude.hostLabel', 'Claude execution host')}
+        />
       )}
-      <HostProfiles key={host} host={host} />
+      {host && <HostProfiles key={host} host={host} />}
     </SettingsGroup>
   )
 }
@@ -116,9 +91,8 @@ function HostProfiles({ host }: { host: string }) {
       setRefresh((n) => n + 1)
     } catch {
       setErrorKey('apply')
-    } finally {
-      setSubmitting(false)
     }
+    setSubmitting(false)
   }
   const errorText =
     errorKey === 'read'

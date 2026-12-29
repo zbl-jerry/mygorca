@@ -23,7 +23,7 @@ async function main() {
     counts.hostProxy++
     socket.destroy()
   })
-  let child: ReturnType<typeof spawnProcess> | undefined
+  let host: ReturnType<typeof spawnProcess> | undefined
   let browser: Browser | undefined
   try {
     proxy.listen(0, '127.0.0.1')
@@ -49,7 +49,7 @@ async function main() {
       no_proxy: local,
       NODE_USE_ENV_PROXY: '1'
     }
-    child = spawnProcess({
+    const child = spawnProcess({
       program: '/usr/bin/sandbox-exec',
       args: [
         '-p',
@@ -67,6 +67,7 @@ async function main() {
       env,
       timeoutMs: null
     })
+    host = child
     child.stderr.resume()
     child.stdin.end()
     const [line] = await once(createInterface({ input: child.stdout }), 'line', {
@@ -162,8 +163,8 @@ async function main() {
     console.log('Pairing, reload, synthetic resume and 50s observation passed')
   } finally {
     await browser?.close()
-    if (child) {
-      await stopHost(child)
+    if (host) {
+      await stopHost(host)
     }
     proxy.close()
     proxy.closeAllConnections()

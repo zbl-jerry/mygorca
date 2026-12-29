@@ -1,22 +1,14 @@
 import { createHash } from 'node:crypto'
-import {
-  createReadStream,
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  writeSync
-} from 'node:fs'
+import { createReadStream } from 'node:fs'
 import { createInterface } from 'node:readline'
 import { join, dirname, isAbsolute, sep } from 'node:path'
-import { copyFile, open } from 'node:fs/promises'
+import { copyFile, lstat, mkdir, mkdtemp, open, readdir, readFile, rm } from 'node:fs/promises'
 import {
   durableWriteTempPath,
   renameDurable,
   syncDirectory,
-  writeFileDurableSync
+  writeFileDurable,
+  writeFileDurableIfCurrent
 } from '../filesystem/durable-file-write'
 import { ORCAD_SNAPSHOT_MEMBERS } from '../managed-server/host-state/orcad-state-snapshot-members'
 
@@ -32,22 +24,22 @@ import { PROFILE_STATE_DATABASE_SCHEMA_VERSION } from '../persistence/profile-st
 const attemptPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
 const refused = () => new Error('Mygorca could not verify the offline profile snapshot')
 
-function privateDirectory(path: string): void {
-  const stat = lstatSync(path)
+async function privateDirectory(path: string): Promise<void> {
+  const stat = await lstat(path)
   if (!stat.isDirectory() || (stat.mode & 0o077) !== 0 || stat.uid !== process.getuid?.()) {
     throw refused()
   }
 }
 
-function regularFile(path: string): void {
-  const stat = lstatSync(path)
+async function regularFile(path: string): Promise<void> {
+  const stat = await lstat(path)
   if (!stat.isFile() || stat.nlink !== 1) {
     throw refused()
   }
 }
 
 async function digest(path: string): Promise<string> {
-  regularFile(path)
+  await regularFile(path)
   const hash = createHash('sha256')
   for await (const chunk of createReadStream(path)) {
     hash.update(chunk)
@@ -55,25 +47,25 @@ async function digest(path: string): Promise<string> {
   return hash.digest('hex')
 }
 
-function members(root: string): string[] {
+async function members(root: string): Promise<string[]> {
   const files: string[] = []
-  function visit(relative: string): void {
+  async function visit(relative: string): Promise<void> {
     const path = join(root, relative)
-    if (lstatSync(path).isDirectory()) {
-      for (const nested of readdirSync(path)) {
+    if ((await lstat(path)).isDirectory()) {
+      for (const nested of await readdir(path)) {
         if (!ORCAD_SNAPSHOT_EXCLUDED.some((name) => name === nested)) {
-          visit(join(relative, nested))
+          await visit(join(relative, nested))
         }
       }
     } else {
-      regularFile(path)
+      await regularFile(path)
       files.push(relative)
     }
   }
-  const names = readdirSync(root)
+  const names = await readdir(root)
   for (const name of ORCAD_SNAPSHOT_MEMBERS) {
     if (names.includes(name)) {
-      visit(name)
+      await visit(name)
     }
   }
   return files.sort()
@@ -86,8 +78,8 @@ async function capture(
   from: string,
   to: string
 ): Promise<void> {
-  const files = members(root)
-  const indexData = JSON.parse(readFileSync(join(root, 'orca-profile-index.json'), 'utf8'))
+  const files = await members(root)
+  const indexData = JSON.parse(await readFile(join(root, 'orca-profile-index.json'), 'utf8'))
   const index = normalizeProfileIndex(indexData)
   if (
     !index ||
@@ -117,7 +109,7 @@ async function capture(
       }
       continue
     }
-    mkdirSync(dirname(target), { recursive: true, mode: 0o700 })
+    await mkdir(dirname(target), { recursive: true, mode: 0o700 })
     if (profileFile && filename === 'profile-state.db') {
       lock.assertProfile(id, join(dirname(path), 'orca-data.json'), path)
       await writeProfileStateBackup({ databasePath: path, profileId: id, targetPath: target })
@@ -168,7 +160,7 @@ async function capture(
     authority,
     hashes
   }
-  writeFileDurableSync(durableWriteTempPath(file), file, JSON.stringify(manifest), 0o600)
+  await writeFileDurable(durableWriteTempPath(file), file, JSON.stringify(manifest), 0o600)
 }
 
 type InstallRecord = { id: string; manifestDigest: string }
@@ -183,14 +175,16 @@ async function checkSnapshot(
   }
   const parent = join(root, 'update-snapshots')
   const path = join(parent, record.id)
-  privateDirectory(parent)
-  privateDirectory(path)
+  await privateDirectory(parent)
+  await privateDirectory(path)
   const file = join(path, 'manifest.json')
-  if ((await digest(file)) !== record.manifestDigest) {
+  await regularFile(file)
+  const contents = await readFile(file)
+  if (createHash('sha256').update(contents).digest('hex') !== record.manifestDigest) {
     throw refused()
   }
-  const manifest = JSON.parse(readFileSync(file, 'utf8'))
-  const files = members(path)
+  const manifest = JSON.parse(contents.toString('utf8'))
+  const files = await members(path)
   if (
     manifest.format !== 1 ||
     manifest.to !== version ||
@@ -210,8 +204,20 @@ async function checkSnapshot(
 
 export async function verifyInstalledSnapshot(root: string, version: string): Promise<void> {
   const path = join(root, 'update-install.json')
-  regularFile(path)
-  await checkSnapshot(root, version, JSON.parse(readFileSync(path, 'utf8')))
+  await regularFile(path)
+  await checkSnapshot(root, version, JSON.parse(await readFile(path, 'utf8')))
+}
+
+function sendHandshake(line: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    process.stdout.write(`${line}\n`, (error) => {
+      if (error) {
+        reject(error)
+      } else {
+        resolve()
+      }
+    })
+  })
 }
 
 async function authorizeSwap(
@@ -227,6 +233,7 @@ async function authorizeSwap(
     }
     lock.assertActive()
   }
+  // Maintenance has no revocation event while the installer is silent.
   const guard = setInterval(() => {
     try {
       lock.assertActive()
@@ -236,7 +243,8 @@ async function authorizeSwap(
   }, 1000)
   const timeout = setTimeout(() => process.exit(1), 20 * 60 * 1000)
   try {
-    writeSync(1, 'MYGORCA_SNAPSHOT_READY\n')
+    lock.assertActive()
+    await sendHandshake('MYGORCA_SNAPSHOT_READY')
     await expect('ARM')
     await expect('SWAP')
     const authority = await checkSnapshot(root, to, record)
@@ -247,8 +255,21 @@ async function authorizeSwap(
     }
     lock.assertActive()
     const path = join(root, 'update-install.json')
-    writeFileDurableSync(durableWriteTempPath(path), path, JSON.stringify(record), 0o600)
-    writeSync(1, 'MYGORCA_SWAP_READY\n')
+    const published = await writeFileDurableIfCurrent(
+      durableWriteTempPath(path),
+      path,
+      JSON.stringify(record),
+      () => {
+        lock.assertActive()
+        return true
+      },
+      0o600
+    )
+    if (!published) {
+      throw refused()
+    }
+    lock.assertActive()
+    await sendHandshake('MYGORCA_SWAP_READY')
     await expect('RELEASE')
   } finally {
     clearTimeout(timeout)
@@ -268,29 +289,33 @@ export async function holdUpdateSnapshot(): Promise<void> {
   ) {
     throw refused()
   }
-  privateDirectory(root)
+  await privateDirectory(root)
   const lock = acquireProfileStateMaintenance(root)
   try {
     const receipt = join(root, 'update-targets.json')
-    regularFile(receipt)
-    const saved = JSON.parse(readFileSync(receipt, 'utf8'))
+    await regularFile(receipt)
+    const saved = JSON.parse(await readFile(receipt, 'utf8'))
     if (saved.version !== to || !/^[0-9a-f]{64}$/.test(saved.digest)) {
       throw refused()
     }
     const parent = join(root, 'update-snapshots')
-    mkdirSync(parent, { recursive: true, mode: 0o700 })
-    privateDirectory(parent)
+    await mkdir(parent, { recursive: true, mode: 0o700 })
+    await privateDirectory(parent)
     const id = saved.attempt
-    if (typeof id !== 'string' || !attemptPattern.test(id) || readdirSync(parent).includes(id)) {
+    if (
+      typeof id !== 'string' ||
+      !attemptPattern.test(id) ||
+      (await readdir(parent)).includes(id)
+    ) {
       throw refused()
     }
-    const stage = mkdtempSync(join(parent, '.pending-'))
+    const stage = await mkdtemp(join(parent, '.pending-'))
     try {
       await capture(root, stage, lock, from, to)
       lock.assertActive()
       await renameDurable(stage, join(parent, id))
     } finally {
-      rmSync(stage, { force: true, recursive: true })
+      await rm(stage, { force: true, recursive: true })
     }
     lock.assertActive()
     const manifestDigest = await digest(join(parent, id, 'manifest.json'))
@@ -298,5 +323,5 @@ export async function holdUpdateSnapshot(): Promise<void> {
   } finally {
     lock.release()
   }
-  writeSync(1, 'MYGORCA_RELEASED\n')
+  await sendHandshake('MYGORCA_RELEASED')
 }

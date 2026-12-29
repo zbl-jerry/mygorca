@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
 import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
@@ -7,6 +8,14 @@ import type { MygoDesktopUpdateState as DesktopUpdateState } from '@/web/preload
 import { isMygoUpdateBusy, useMygoUpdateState } from '@/app-shell/updates/use-mygo-update-state'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+
+const updateOperations = {
+  check: 'update.check',
+  install: 'update.install',
+  recovery: 'update.retryRecovery'
+} as const
+
+type UpdateAction = keyof typeof updateOperations
 
 function formatProgress(downloaded?: number, total?: number): string {
   if (!downloaded || downloaded <= 0) {
@@ -24,7 +33,7 @@ export function DesktopUpdateSection() {
   const t = useTranslate()
   const useDesktopUpdater = selfHosted && hasMygo()
   const [state, setState, retryStatus] = useMygoUpdateState(useDesktopUpdater)
-  const [busy, setBusy] = useState<'check' | 'install' | 'recovery' | null>(null)
+  const [busy, setBusy] = useState<UpdateAction | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
 
   if (!useDesktopUpdater) {
@@ -51,55 +60,27 @@ export function DesktopUpdateSection() {
     )
   }
 
-  const runCheck = async () => {
-    setBusy('check')
+  function runUpdate(action: UpdateAction) {
+    setBusy(action)
     setActionError(null)
-    try {
-      const next = await invokeMygo<DesktopUpdateState>('update.check')
-      setState(next)
-    } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error.message
-          : t('web.mygo.updateCheckFailed', 'Update check failed')
-      )
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const runInstall = async () => {
-    setBusy('install')
-    setActionError(null)
-    try {
-      const next = await invokeMygo<DesktopUpdateState>('update.install')
-      setState(next)
-    } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error.message
-          : t('web.mygo.updateInstallFailed', 'Update installation failed')
-      )
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  const runRetryRecovery = async () => {
-    setBusy('recovery')
-    setActionError(null)
-    try {
-      const next = await invokeMygo<DesktopUpdateState>('update.retryRecovery')
-      setState(next)
-    } catch (error) {
-      setActionError(
-        error instanceof Error
-          ? error.message
-          : t('web.mygo.recoveryVerifyFailed', 'Recovery verification failed')
-      )
-    } finally {
-      setBusy(null)
-    }
+    return runWithFinally(
+      async () => {
+        try {
+          setState(await invokeMygo<DesktopUpdateState>(updateOperations[action]))
+        } catch (error) {
+          if (error instanceof Error) {
+            setActionError(error.message)
+          } else if (action === 'check') {
+            setActionError(t('web.mygo.updateCheckFailed', 'Update check failed'))
+          } else if (action === 'install') {
+            setActionError(t('web.mygo.updateInstallFailed', 'Update installation failed'))
+          } else {
+            setActionError(t('web.mygo.recoveryVerifyFailed', 'Recovery verification failed'))
+          }
+        }
+      },
+      () => setBusy(null)
+    )
   }
 
   const progressText = formatProgress(state.downloaded, state.total)
@@ -175,7 +156,7 @@ export function DesktopUpdateSection() {
                 size="sm"
                 variant="outline"
                 disabled={busy !== null || isMygoUpdateBusy(state)}
-                onClick={() => void runCheck()}
+                onClick={() => void runUpdate('check')}
               >
                 {busy === 'check' || state.phase === 'checking'
                   ? t('web.mygo.checking', 'Checking…')
@@ -189,7 +170,7 @@ export function DesktopUpdateSection() {
                 <Button
                   size="sm"
                   disabled={busy !== null || isMygoUpdateBusy(state)}
-                  onClick={() => void runInstall()}
+                  onClick={() => void runUpdate('install')}
                 >
                   {t('web.mygo.installUpdate', 'Install {{version}}', {
                     version: state.availableVersion
@@ -217,7 +198,7 @@ export function DesktopUpdateSection() {
               size="sm"
               variant="outline"
               disabled={busy !== null}
-              onClick={() => void runRetryRecovery()}
+              onClick={() => void runUpdate('recovery')}
             >
               {busy === 'recovery'
                 ? t('web.mygo.retrying', 'Verifying…')

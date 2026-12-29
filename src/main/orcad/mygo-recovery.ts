@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { connect, createServer, type Socket } from 'node:net'
 import { once } from 'node:events'
-import { chmodSync, existsSync } from 'node:fs'
+import { access, chmod } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { ServeReadiness } from '../server/serve-readiness'
@@ -109,7 +109,8 @@ export async function installMygoRecovery(
       socket.end('BUSY\n')
       return
     }
-    if (!committed || stopping || !existsSync(join(root, 'desktop-device.json'))) {
+    await access(join(root, 'desktop-device.json'))
+    if (!committed || stopping || active || socket.destroyed) {
       socket.destroy()
       return
     }
@@ -163,7 +164,13 @@ export async function installMygoRecovery(
   })
   server.listen(path)
   await once(server, 'listening')
-  chmodSync(path, 0o600)
+  try {
+    await chmod(path, 0o600)
+  } catch (error) {
+    server.close()
+    first.destroy()
+    throw error
+  }
   run(first, generation, true)
   return () => {
     stopping = true

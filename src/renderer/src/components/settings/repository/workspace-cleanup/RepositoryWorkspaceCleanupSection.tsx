@@ -108,7 +108,7 @@ export function RepositoryWorkspaceCleanupSection({
       return null
     }
     if (mygo) {
-      const result = await callRuntimeRpc<{ repo: Repo }>(
+      const result = await callRuntimeRpc(
         owner,
         'repo.show',
         { repo: repo.id },

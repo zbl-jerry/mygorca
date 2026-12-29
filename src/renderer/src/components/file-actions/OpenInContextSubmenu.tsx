@@ -1,3 +1,4 @@
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
 import React, { useCallback, useMemo } from 'react'
 import { useShallow } from '@/store/shallow'
@@ -37,8 +38,9 @@ export function OpenInContextSubmenu({
   owner
 }: OpenInContextSubmenuProps): React.JSX.Element {
   const t = useTranslate()
-  const openInApplications = useAppStateValue(
-    (s) => s.settings?.openInApplications ?? NO_OPEN_IN_APPLICATIONS
+  const openInApplications = useAppStoreKey(
+    'settings',
+    (settings) => settings?.openInApplications ?? NO_OPEN_IN_APPLICATIONS
   )
   const openInRoute = useMemo(() => getRouteForLocalPathOpenOwner(owner), [owner])
   const workspace = useMemo(() => (workspaceId ? { workspaceId } : null), [workspaceId])

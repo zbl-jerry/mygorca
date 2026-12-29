@@ -3,11 +3,34 @@ import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-hos
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
+import { runWithFinally } from '@/lib/run-with-finally'
 import { useTranslate } from '@/i18n/use-translate'
 import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
 import { useManualRefreshFeedback } from '../use-manual-refresh-feedback'
 
 type ProxyErrorCode = 'request' | 'enterManualUrl'
+
+async function resolveProxyHosts(targetEnvironmentId: string | null) {
+  const primary = await window.api.runtimeEnvironments.resolve({ selector: 'active' })
+  const selected = targetEnvironmentId
+    ? await window.api.runtimeEnvironments.resolve({ selector: targetEnvironmentId })
+    : primary
+  if (targetEnvironmentId && selected.id !== targetEnvironmentId) {
+    throw new Error('Unknown host')
+  }
+  return { primary, selected }
+}
+
+async function readProxyStatus(selectedId: string, primaryId: string) {
+  const response = await window.api.runtime.call({
+    method: 'settings.proxyStatus',
+    executionHost: selectedId === primaryId ? 'local' : toRuntimeExecutionHostId(selectedId)
+  })
+  if (!response.ok || typeof response.result !== 'string' || !response.result.trim()) {
+    throw new Error('Unavailable')
+  }
+  return response.result
+}
 
 export function WebHostProxySettings({ environmentId }: { environmentId: string | null }) {
   const t = useTranslate()
@@ -33,13 +56,7 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
     const current = Symbol()
     revision.current = current
     try {
-      const primary = await window.api.runtimeEnvironments.resolve({ selector: 'active' })
-      const selected = targetEnvironmentId
-        ? await window.api.runtimeEnvironments.resolve({ selector: targetEnvironmentId })
-        : primary
-      if (targetEnvironmentId && selected.id !== targetEnvironmentId) {
-        throw new Error('Unknown host')
-      }
+      const { primary, selected } = await resolveProxyHosts(targetEnvironmentId)
       if (current !== revision.current) {
         return
       }
@@ -53,18 +70,12 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
         setErrorCode(null)
         setTarget('')
       }
-      const response = await window.api.runtime.call({
-        method: 'settings.proxyStatus',
-        executionHost: selected.id === primary.id ? 'local' : toRuntimeExecutionHostId(selected.id)
-      })
-      if (!response.ok || typeof response.result !== 'string' || !response.result.trim()) {
-        throw new Error('Unavailable')
-      }
+      const nextStatus = await readProxyStatus(selected.id, primary.id)
       if (current === revision.current) {
         setHostDisplay(native ? { kind: 'local' } : { kind: 'remote', name: selected.name })
         setLocal(native)
         setStatusError(false)
-        setStatus(response.result)
+        setStatus(nextStatus)
         finish(true)
       }
     } catch {
@@ -102,28 +113,33 @@ export function WebHostProxySettings({ environmentId }: { environmentId: string 
     setActing(true)
     setErrorCode(null)
     setResult('')
-    try {
-      const reply = await invokeMygo<string>(op, arg)
-      if (op !== 'settings.proxyTest') {
-        window.dispatchEvent(new Event('mygorca-proxy-saved'))
+    return runWithFinally(
+      async () => {
+        try {
+          const reply = await invokeMygo<string>(op, arg)
+          if (op !== 'settings.proxyTest') {
+            window.dispatchEvent(new Event('mygorca-proxy-saved'))
+          }
+          if (current !== nativeTarget.current) {
+            return
+          }
+          if (op === 'settings.proxyTest') {
+            setResult(reply)
+          }
+          await refresh()
+        } catch {
+          if (current !== nativeTarget.current) {
+            return
+          }
+          setErrorCode('request')
+        }
+      },
+      () => {
+        if (current === nativeTarget.current) {
+          setActing(false)
+        }
       }
-      if (current !== nativeTarget.current) {
-        return
-      }
-      if (op === 'settings.proxyTest') {
-        setResult(reply)
-      }
-      await refresh()
-    } catch {
-      if (current !== nativeTarget.current) {
-        return
-      }
-      setErrorCode('request')
-    } finally {
-      if (current === nativeTarget.current) {
-        setActing(false)
-      }
-    }
+    )
   }
 
   const hostLabel =

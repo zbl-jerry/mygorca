@@ -20,9 +20,9 @@ export function boundedDesktopResponse<T>(value: T): T {
   return value
 }
 
-export function listDesktopClaude(arg: string, profiles = desktopClaudeProfiles()) {
+export async function listDesktopClaude(arg: string, profiles = desktopClaudeProfiles()) {
   if (!arg) {
-    return boundedDesktopResponse(profiles.list())
+    return boundedDesktopResponse(await profiles.list())
   }
   const { offset, revision, sessionIds } = z
     .object({
@@ -32,7 +32,7 @@ export function listDesktopClaude(arg: string, profiles = desktopClaudeProfiles(
     })
     .strict()
     .parse(JSON.parse(arg))
-  const json = JSON.stringify(sessionIds ? profiles.recovery(sessionIds) : profiles.list())
+  const json = JSON.stringify(sessionIds ? profiles.recovery(sessionIds) : await profiles.list())
   const snapshot = createHash('sha256').update(json).digest('hex')
   if (offset >= json.length || (offset && revision !== snapshot)) {
     throw new Error('Claude profile list changed')
@@ -74,7 +74,7 @@ export function desktopClaudeCommand(arg: string) {
 export function previewDesktopClaude(arg: string, profiles = desktopClaudeProfiles()) {
   const cmd = desktopClaudeCommand(arg)
   const revision = profiles.approvalRevision()
-  const current = 'id' in cmd ? profiles.list().find((p) => p.id === cmd.id) : undefined
+  const current = 'id' in cmd ? profiles.summaries().find((p) => p.id === cmd.id) : undefined
   if ('id' in cmd && cmd.id && !current) {
     throw new Error('Unknown Claude profile')
   }
@@ -111,7 +111,7 @@ export async function nativeClaudeMenu(
   if (op === 'claude.choices') {
     return boundedDesktopResponse(
       profiles
-        .list()
+        .summaries()
         .filter((profile) => profile.configured && profile.enabled)
         .map(({ id, name, routeRevision, route, isDefault }) => ({
           id,
@@ -126,15 +126,21 @@ export async function nativeClaudeMenu(
   if (id !== null && !Number.isSafeInteger(routeRevision)) {
     throw new Error('Claude route confirmation missing')
   }
-  await profiles.edit({ op: 'default', id, routeRevision }, checkController)
+  await profiles.commitEdit({ op: 'default', id, routeRevision }, checkController)
   return null
 }
 
 export async function applyDesktopClaudeChange(arg: string, revalidate: () => void) {
   const command = desktopClaudeCommand(arg)
-  await desktopClaudeProfiles().edit(command, revalidate)
-  if (command.op === 'bind') {
-    await getStructuredAgentSessionHost()?.close(command.targetId, 'user-close')
+  let closing: Promise<void> | undefined
+  try {
+    await desktopClaudeProfiles().commitEdit(command, revalidate, (id) => {
+      // Queue the close before unlocking; wait for it only after releasing the catalog lock.
+      closing = getStructuredAgentSessionHost()?.close(id, 'user-close')
+      void closing?.catch(() => {})
+    })
+  } finally {
+    await closing
   }
   return { ok: true }
 }

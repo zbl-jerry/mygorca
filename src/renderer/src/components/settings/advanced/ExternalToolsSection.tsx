@@ -1,19 +1,12 @@
 import { useEffect, useState } from 'react'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectTrigger,
-  SelectValue,
-  SelectContent,
-  SelectItem
-} from '@/components/ui/select'
+import { HostCombobox } from '@/components/host-picker/HostCombobox'
+import { useSettingsHost } from './use-settings-host'
 import { useTranslate } from '@/i18n/use-translate'
 import { copyClipboardText } from '@/lib/clipboard/copy-clipboard-text'
 import { selfHosted } from '@/lib/self-hosted'
-import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
@@ -45,16 +38,11 @@ type Ego = {
   claudeRules?: boolean
   codexRules?: boolean
 }
-type Cua = { installed: boolean; version: string | null }
+type Cua = RpcResultByMethod['preflight.externalTools']
 
 function AutomationTools({ mac }: { mac: boolean }) {
   const t = useTranslate()
-  const hosts = useAppStoreKey('runtimeEnvironments')
-  const active = useAppStoreKey('settings', (settings) => settings?.activeRuntimeEnvironmentId)
-  const [choice, choose] = useState<string>()
-  const localId = getMygoLocalEnvironmentId(hosts)
-  const selected = choice ?? active ?? 'active'
-  const host = selected === 'active' ? (localId ?? selected) : selected
+  const { host, picker } = useSettingsHost()
   const [revision, refresh] = useState(0)
   const [ego, setEgo] = useState<Ego | null>()
   const [cua, setCua] = useState<Cua | null>()
@@ -82,11 +70,14 @@ function AutomationTools({ mac }: { mac: boolean }) {
     let current = true
     setCua(undefined)
     async function check() {
-      const target = await window.api.runtimeEnvironments.resolve({ selector: host })
-      if (!current || (host !== 'active' && target.id !== host)) {
+      if (!host) {
         throw new Error('Host unavailable')
       }
-      return callRuntimeRpc<Cua>(
+      const target = await window.api.runtimeEnvironments.resolve({ selector: host })
+      if (!current || target.id !== host) {
+        throw new Error('Host unavailable')
+      }
+      return callRuntimeRpc(
         { kind: 'environment', environmentId: target.id },
         'preflight.externalTools',
         undefined,
@@ -160,7 +151,19 @@ function AutomationTools({ mac }: { mac: boolean }) {
               ? checking
               : ego === null
                 ? unavailable
-                : `App: ${ego.app ? installed : missing} · ego-browser CLI: ${ego.cli ? (ego.cliVersion ? `${installed} (${ego.cliVersion})` : installed) : missing} · Skill: ${ego.skill ? installed : missing}`
+                : t(
+                    'web.mygo.egoStatus',
+                    'App: {{app}} · ego-browser CLI: {{cli}} · Skill: {{skill}}',
+                    {
+                      app: ego.app ? installed : missing,
+                      cli: ego.cli
+                        ? ego.cliVersion
+                          ? `${installed} (${ego.cliVersion})`
+                          : installed
+                        : missing,
+                      skill: ego.skill ? installed : missing
+                    }
+                  )
           }
           note={
             <p className="text-settings-detail text-muted-foreground">
@@ -173,28 +176,10 @@ function AutomationTools({ mac }: { mac: boolean }) {
           control={copy(egoInstall, t('web.mygo.copySkill', 'Copy skill command'))}
         />
       )}
-      {(!localId || hosts.length > 1 || host !== localId) && (
+      {picker && (
         <SettingsRow
           label={hostLabel}
-          control={
-            <Select value={host} onValueChange={choose}>
-              <SelectTrigger className="max-w-full" aria-label={hostLabel}>
-                <SelectValue placeholder={unavailable} />
-              </SelectTrigger>
-              <SelectContent>
-                {!localId && (
-                  <SelectItem value="active">
-                    {t('web.mygo.servingHost', 'Connected server')}
-                  </SelectItem>
-                )}
-                {hosts.map((h) => (
-                  <SelectItem key={h.id} value={h.id}>
-                    {h.id === localId ? translateLocalExecutionHostLabel(undefined, t) : h.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          }
+          control={<HostCombobox {...picker} className="max-w-full" ariaLabel={hostLabel} />}
         />
       )}
       <SettingsRow

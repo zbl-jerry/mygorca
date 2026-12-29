@@ -1,4 +1,5 @@
-import { runProcessSync } from '@orca/process-host'
+import { runProcess, runProcessSync } from '@orca/process-host'
+import type { ProcessResult, ProcessSpec } from '@orca/process-host/process-spec'
 import { isIP } from 'node:net'
 import { matchesProxyBypassRules } from '../../shared/network/proxy-bypass-rules'
 import {
@@ -115,29 +116,47 @@ export function parseMacSystemProxy(output: string): Env {
   return env
 }
 
+const macProxyQuery: ProcessSpec = {
+  program: '/usr/sbin/scutil',
+  args: ['--proxy'],
+  timeoutMs: 1500,
+  maxOutputBytes: 65536,
+  killOnOutputLimit: true,
+  stdio: ['ignore', 'pipe', 'ignore']
+}
+
+function proxyLookupFailed(): never {
+  throw new ProxySettingsError('Could not read macOS system proxy settings.')
+}
+
+function parseProxyResult(result: ProcessResult): Env {
+  if (result.timedOut) {
+    throw new ProxySettingsError('macOS proxy lookup timed out.')
+  }
+  if (result.code !== 0 || result.outputTruncated) {
+    proxyLookupFailed()
+  }
+  return parseMacSystemProxy(result.stdout)
+}
+
 export function readSystemProxy(): Env {
   if (process.platform !== 'darwin') {
     return {}
   }
-  let result: ReturnType<typeof runProcessSync>
+  let result: ProcessResult
   try {
-    result = runProcessSync({
-      program: '/usr/sbin/scutil',
-      args: ['--proxy'],
-      timeoutMs: 1500,
-      maxOutputBytes: 65536,
-      stdio: ['ignore', 'pipe', 'ignore']
-    })
+    result = runProcessSync(macProxyQuery)
   } catch {
-    throw new ProxySettingsError('Could not read macOS system proxy settings.')
+    proxyLookupFailed()
   }
-  if (result.timedOut) {
-    throw new ProxySettingsError('macOS proxy lookup timed out.')
+  return parseProxyResult(result)
+}
+
+export async function readSystemProxyAsync(): Promise<Env> {
+  if (process.platform !== 'darwin') {
+    return {}
   }
-  if (result.code !== 0) {
-    throw new ProxySettingsError('Could not read macOS system proxy settings.')
-  }
-  return parseMacSystemProxy(result.stdout)
+  return parseProxyResult(await runProcess(macProxyQuery).catch(proxyLookupFailed))
 }
 
 function proxyValue(env: Env, key: string): string | null {

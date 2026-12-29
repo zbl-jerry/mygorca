@@ -14,6 +14,7 @@
 1 src/main/daemon/process-scopes/terminal-scopes.ts
 1 src/main/emulator/serve-sim-runtime-materializer.ts
 3 src/main/filesystem/atomic-file-publication.ts
+1 src/main/network/execution-host-proxy.ts # Mygorca: synchronous launch, approval and requests require fresh macOS proxy policy; 1.5 s deadline, watch uses runProcess
 1 src/main/network/macos-tailscale-dns-diagnostic.ts
 1 src/main/opencode/status-hooks/legacy-plugin-acl-retry.ts
 1 src/main/orcad/instance-lock/orcad-data-root-privacy.ts

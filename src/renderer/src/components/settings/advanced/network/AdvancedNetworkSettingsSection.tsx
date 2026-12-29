@@ -1,3 +1,5 @@
+import { HostCombobox } from '@/components/host-picker/HostCombobox'
+import { useSettingsHost } from '../use-settings-host'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { WebHostProxySettings } from './WebHostProxySettings'
 import type React from 'react'
@@ -161,10 +163,6 @@ export function AdvancedNetworkSettingsSection({
 }: AdvancedNetworkSettingsSectionProps): React.JSX.Element {
   const t = useTranslate()
   if (isWebClientLocation()) {
-    const environmentId =
-      settings.activeRuntimeEnvironmentId && settings.activeRuntimeEnvironmentId !== 'active'
-        ? settings.activeRuntimeEnvironmentId
-        : null
     const networkKeywords = getAdvancedNetworkSearchEntries()[0]?.keywords ?? []
     const keywords = selfHosted
       ? [...networkKeywords, ...getSelfHostedAdvancedSearchEntriesByKey().hostProxy.keywords]
@@ -180,7 +178,7 @@ export function AdvancedNetworkSettingsSection({
         forceVisible={forceVisible}
         className="space-y-3 py-3"
       >
-        <WebHostProxySettings key={environmentId} environmentId={environmentId} />
+        <WebProxyHost />
         <div id={NODE_DIST_MIRROR_SETTINGS_TARGET_ID}>
           <NodeDistMirrorSettingField
             value={settings.nodeDistMirrorUrl}
@@ -191,6 +189,17 @@ export function AdvancedNetworkSettingsSection({
     )
   }
   return <DesktopNetworkSettings settings={settings} updateSettings={updateSettings} />
+}
+
+function WebProxyHost() {
+  const t = useTranslate()
+  const { host, picker } = useSettingsHost()
+  return (
+    <>
+      {picker && <HostCombobox {...picker} ariaLabel={t('web.mygo.host', 'Execution host')} />}
+      <WebHostProxySettings key={host} environmentId={host} />
+    </>
+  )
 }
 
 function DesktopNetworkSettings({ settings, updateSettings }: AdvancedNetworkSettingsSectionProps) {

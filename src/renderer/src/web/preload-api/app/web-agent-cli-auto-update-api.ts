@@ -16,7 +16,7 @@ export function createWebAgentCliAutoUpdateApi(): PreloadApi['agentCliAutoUpdate
         return EMPTY_STATE
       }
       try {
-        return await callRuntimeResult<AgentCliAutoUpdateState>('agentCliUpdate.getState', null)
+        return await callRuntimeResult('agentCliUpdate.getState', null)
       } catch {
         return EMPTY_STATE
       }
@@ -31,7 +31,7 @@ export function createWebAgentCliAutoUpdateApi(): PreloadApi['agentCliAutoUpdate
       if (!requireActiveEnvironmentOrNull()) {
         return { saved: false }
       }
-      return callRuntimeResult<{ saved: boolean }>('agentCliUpdate.answerCard', { mode })
+      return callRuntimeResult('agentCliUpdate.answerCard', { mode })
     },
     onChanged: () => noopUnsubscribe
   }

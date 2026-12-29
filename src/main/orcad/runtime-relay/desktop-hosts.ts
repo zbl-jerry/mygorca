@@ -35,6 +35,19 @@ import { runtimeRelayEndpoint } from '../../../shared/remote-runtime/pairing/run
 import { pairedRuntimeConnectionFromOffer } from '../../../shared/remote-runtime/pairing/paired-runtime-connection'
 
 let active: Directory | undefined
+let scheduleRetirementRetry: (() => void) | undefined
+
+function reconcileCredentials(folder: string, retire: boolean, keepKey?: string) {
+  try {
+    if (sweepCredentials(folder, retire, keepKey)) {
+      scheduleRetirementRetry?.()
+    }
+  } catch (error) {
+    // A later unreadable file must not strand earlier revocations in the same sweep.
+    scheduleRetirementRetry?.()
+    throw error
+  }
+}
 
 function closeHost(host: BoundHost) {
   stopRelayWatches(host.id)
@@ -51,7 +64,7 @@ export function closeRuntimeRelays(clear = false): void {
   }
   const profile = orcadServedProfileId()
   if (clear && profile && process.env.MYGORCA_CONTROL === '1') {
-    sweepCredentials(getOrcaProfileDirectory(profile), true)
+    reconcileCredentials(getOrcaProfileDirectory(profile), true)
   }
 }
 
@@ -64,27 +77,51 @@ export function installDesktopRelayCleanup(profile: string, rpc: OrcaRuntimeRpcS
     return !!registry.getDevice(id)
   }
   const folder = getOrcaProfileDirectory(profile)
+  let timer: NodeJS.Timeout | undefined
+  let delay = 60_000
+  function scheduleRetry() {
+    if (timer) {
+      return
+    }
+    timer = setTimeout(() => {
+      timer = undefined
+      try {
+        if (!sweepCredentials(folder, false)) {
+          delay = 60_000
+          return
+        }
+      } catch {
+        console.error('[mygorca] Cannot read pending Relay revocations')
+      }
+      delay = Math.min(delay * 2, 5 * 60_000)
+      scheduleRetry()
+    }, delay)
+    timer.unref()
+  }
   const reconcile = (signOut: boolean) => {
     const device = boundMygoDeviceId()
     const account = runtimeRelayAccount()
     if (signOut || (device && !hasDevice(device))) {
       closeRuntimeRelays(true)
-    } else if (account && device) {
-      sweepCredentials(folder, true, directoryKey(account, device))
     } else {
-      sweepCredentials(folder, false)
+      const keep = account && device ? directoryKey(account, device) : undefined
+      reconcileCredentials(folder, !!keep, keep)
     }
   }
-  reconcile(false)
-  const timer = setInterval(() => {
-    try {
-      sweepCredentials(folder, false)
-    } catch {
-      console.error('[mygorca] Cannot read pending Relay revocations')
+  function dispose() {
+    clearTimeout(timer)
+    if (scheduleRetirementRetry === scheduleRetry) {
+      scheduleRetirementRetry = undefined
     }
-  }, 60000)
-  timer.unref()
-  return { reconcile, dispose: () => clearInterval(timer) }
+  }
+  scheduleRetirementRetry = scheduleRetry
+  try {
+    reconcile(false)
+  } catch (error) {
+    dispose()
+    throw error
+  }
+  return { reconcile, dispose }
 }
 
 function directory(device: string): Directory {
@@ -195,8 +232,11 @@ export async function forgetRuntimeRelay(device: string, id: string): Promise<vo
   dir.hosts.delete(id)
   closeHost(host)
   try {
-    retireCredentials(dir.path, dir.key, host)
+    if (retireCredentials(dir.path, dir.key, host)) {
+      scheduleRetirementRetry?.()
+    }
   } catch (error) {
+    scheduleRetirementRetry?.()
     closeRuntimeRelays()
     throw error
   }

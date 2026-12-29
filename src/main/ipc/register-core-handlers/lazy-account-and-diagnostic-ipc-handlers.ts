@@ -104,15 +104,6 @@ export function registerLazyAccountAndDiagnosticIpcHandlers(
       runtime.parts.usageLimits.moveRunningClaudePanes(change, held)
     )
   }
-  registerDiagnosticHandlers()
-  if (providers) {
-    const { rateLimits, codexAccounts } = providers
-    registerCredentialHandlers(rateLimits)
-    registerLazyRateLimitHandlers(rateLimits, codexAccounts, () => store.getSettings())
-  }
-}
-
-function registerDiagnosticHandlers(): void {
   const channels = isSelfHostedBuild() ? LOCAL_DIAGNOSTICS_CHANNELS : DIAGNOSTICS_CHANNELS
   registerLazyIpcHandleGroup(channels, async (ipc) => {
     const { registerDiagnosticsHandlers } = await import('../diagnostics')
@@ -131,6 +122,11 @@ function registerDiagnosticHandlers(): void {
       const { registerComputerUsePermissionHandlers } = await import('../computer-use-permissions')
       registerComputerUsePermissionHandlers(ipc)
     })
+  }
+  if (providers) {
+    const { rateLimits, codexAccounts } = providers
+    registerCredentialHandlers(rateLimits)
+    registerLazyRateLimitHandlers(rateLimits, codexAccounts, () => store.getSettings())
   }
 }
 

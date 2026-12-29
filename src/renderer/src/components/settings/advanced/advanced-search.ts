@@ -15,17 +15,14 @@ export const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(()
       'auto.components.settings.AdvancedPane.networkDescription',
       'App-level network routing for proxies and corporate environments.'
     ),
-    keywords: [
-      'proxy',
-      'host proxy',
-      'http',
-      'system',
-      'manual',
-      '代理',
-      '主机代理',
-      'network',
-      '网络'
-    ]
+    keywords: searchKeywords([
+      ['auto.components.settings.advanced.search.f98a60af11', 'proxy', { aliases: ['代理'] }],
+      ['web.mygo.hostProxyTitle', 'Host proxy', { aliases: ['host proxy', '主机代理'] }],
+      ['auto.components.settings.advanced.search.48a1c8f534', 'http'],
+      ['auto.components.settings.appearance.search.3a9b69d734', 'system'],
+      ['auto.components.settings.agents.search.manual', 'manual'],
+      ['auto.components.settings.advanced.search.4d44352eea', 'network', { aliases: ['网络'] }]
+    ])
   },
   claudeProfiles: {
     title: translate('web.mygo.claudeProfilesTitle', 'Claude Code profiles'),
@@ -33,7 +30,16 @@ export const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(()
       'web.mygo.claudeProfilesDescription',
       'Configure Claude gateways and models for this host. Claude CLI handles authentication.'
     ),
-    keywords: ['claude', 'claude code', 'profile', 'profiles', 'gateway', 'model', '配置', '网关']
+    keywords: searchKeywords([
+      [
+        'auto.components.settings.accounts.search.e14049e1a8',
+        'claude',
+        { aliases: ['claude code'] }
+      ],
+      ['settings.advanced.search.keywords.profile', 'profile', { aliases: ['profiles', '配置'] }],
+      ['settings.advanced.search.keywords.gateway', 'gateway', { aliases: ['网关'] }],
+      ['auto.components.settings.repository.search.fa3131f223', 'model']
+    ])
   },
   desktopUpdates: {
     title: translate('web.mygo.updatesTitle', 'Desktop updates & recovery'),
@@ -41,17 +47,17 @@ export const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(()
       'web.mygo.updatesDescription',
       'Signed self-hosted desktop updates with pre-install profile snapshots and post-update verification.'
     ),
-    keywords: [
-      'update',
-      'updates',
-      'desktop updates',
-      'recovery',
-      'snapshot',
-      '桌面端更新',
-      '更新',
-      '恢复',
-      '快照'
-    ]
+    keywords: searchKeywords([
+      ['settings.general.search.keywords.update', 'update', { aliases: ['更新'] }],
+      ['auto.components.settings.advanced.search.e61ed8ab33', 'updates'],
+      [
+        'settings.advanced.search.keywords.desktopUpdates',
+        'desktop updates',
+        { aliases: ['桌面端更新'] }
+      ],
+      ['settings.advanced.search.keywords.recovery', 'recovery', { aliases: ['恢复'] }],
+      ['settings.advanced.search.keywords.snapshot', 'snapshot', { aliases: ['快照'] }]
+    ])
   },
   externalVoice: {
     title: translate('web.mygo.externalVoice', 'External voice input'),
@@ -59,18 +65,17 @@ export const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(()
       'web.mygo.voiceHint',
       'Use the shortcut configured in your input method. Fn may require a physical HID key. Other shortcuts may trigger system actions.'
     ),
-    keywords: [
-      'voice',
-      'dictation',
-      'input',
-      'shortcut',
-      'hotkey',
-      '语音',
-      '外部语音',
-      '外部语音输入',
-      '听写',
-      '快捷键'
-    ]
+    keywords: searchKeywords([
+      ['auto.components.settings.voice.pane.search.7640ed9848', 'voice', { aliases: ['语音'] }],
+      ['web.mygo.externalVoice', 'External voice input', { aliases: ['外部语音', '外部语音输入'] }],
+      ['auto.components.settings.voice.pane.search.089d31a45b', 'dictation', { aliases: ['听写'] }],
+      ['auto.components.settings.input.search.b51d47ceb7', 'input'],
+      [
+        'auto.components.settings.appearance.search.0c83659f48',
+        'shortcut',
+        { aliases: ['hotkey', '快捷键'] }
+      ]
+    ])
   },
   externalTools: {
     title: translate('web.mygo.externalTools', 'External automation tools'),
@@ -78,16 +83,18 @@ export const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(()
       'web.mygo.toolsHint',
       'Install separately. Review copied commands before running them on the intended host.'
     ),
-    keywords: [
-      'ego',
-      'ego lite',
-      'cua',
-      'cua driver',
-      'automation',
-      '外部工具',
-      '外部自动化工具',
-      '自动化'
-    ]
+    keywords: searchKeywords([
+      [
+        'web.mygo.externalTools',
+        'External automation tools',
+        { aliases: ['ego', 'ego lite', 'cua', 'cua driver', '外部工具', '外部自动化工具'] }
+      ],
+      [
+        'auto.components.settings.appearance.search.58f4e22fa2',
+        'automation',
+        { aliases: ['自动化'] }
+      ]
+    ])
   }
 }))
 

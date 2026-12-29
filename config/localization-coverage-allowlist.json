@@ -490,5 +490,109 @@
     "dynamic": false,
     "count": 1,
     "reason": "Shape of a deep link, not prose."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/advanced/network/WebHostProxySettings.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "https://user:password@proxy.example:8080",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Literal proxy URL or bypass-list example."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/advanced/network/WebHostProxySettings.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": ".example.com,internal.local",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Literal proxy URL or bypass-list example."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/advanced/network/WebHostProxySettings.tsx",
+    "kind": "jsx-attribute:placeholder",
+    "text": "https://example.com",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Literal proxy URL or bypass-list example."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/advanced/ClaudeProfilesSection.tsx",
+    "kind": "jsx-text",
+    "text": "orcad --claude-profiles",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Exact CLI invocation."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/advanced/ExternalToolsSection.tsx",
+    "kind": "jsx-attribute:label",
+    "text": "Ego Lite · macOS",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Product and platform names."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/advanced/ExternalToolsSection.tsx",
+    "kind": "jsx-attribute:label",
+    "text": "Cua Driver",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Product and platform names."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/advanced/ExternalToolsSection.tsx",
+    "kind": "jsx-attribute:label",
+    "text": "CLAUDE.md / AGENTS.md",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Literal rules file names."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/advanced/ExternalToolsSection.tsx",
+    "kind": "jsx-attribute:description",
+    "text": "CLAUDE.md:",
+    "dynamic": true,
+    "count": 1,
+    "reason": "Literal rules file names."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/advanced/ExternalToolsSection.tsx",
+    "kind": "jsx-attribute:description",
+    "text": "· AGENTS.md:",
+    "dynamic": true,
+    "count": 1,
+    "reason": "Literal rules file names."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/general/general-search.ts",
+    "kind": "user-visible-call",
+    "text": "mygorca",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Search alias indexed across UI languages, not displayed."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/general/general-search.ts",
+    "kind": "user-visible-call",
+    "text": "mygorca cli",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Search alias indexed across UI languages, not displayed."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/appearance/appearance-app-icon-search.ts",
+    "kind": "user-visible-call",
+    "text": "应用图标",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Search alias indexed across UI languages, not displayed."
+  },
+  {
+    "filePath": "src/renderer/src/components/settings/appearance/appearance-app-icon-search.ts",
+    "kind": "user-visible-call",
+    "text": "图标",
+    "dynamic": false,
+    "count": 1,
+    "reason": "Search alias indexed across UI languages, not displayed."
   }
 ]

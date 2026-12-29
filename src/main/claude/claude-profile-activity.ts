@@ -1,6 +1,6 @@
 import { isBunCompiledExecutable } from '#shared/runtime/bun-compiled-executable'
 import { createHash, randomUUID } from 'node:crypto'
-import { readdirSync, rmSync } from 'node:fs'
+import { readdir, readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
@@ -8,8 +8,7 @@ import { writeSecureFile } from '#shared/secure-storage/secure-file'
 import {
   readCatalog,
   verifiedRoute,
-  ClaudeProfileRouteError,
-  readJson
+  ClaudeProfileRouteError
 } from './claude-env-profile-validation'
 
 const activity = lazyZodSchema(() =>
@@ -20,26 +19,26 @@ const activity = lazyZodSchema(() =>
 export function trackClaudeProcess(file: string, key: string, id: string, pid: number) {
   const path = join(`${file}.active`, randomUUID())
   writeSecureFile(path, JSON.stringify({ key, id, pid }), { ownerOnly: true })
-  return () => {
+  return async () => {
     try {
-      rmSync(path, { force: true })
+      await rm(path, { force: true })
     } catch {
       /* A stale lease is checked against its PID. */
     }
   }
 }
-function runningClaudeProcesses(file: string) {
+async function runningClaudeProcesses(file: string) {
   const root = `${file}.active`
   const running = new Map<string, string[]>()
   let entries: string[]
   try {
-    entries = readdirSync(root)
+    entries = await readdir(root)
   } catch {
     return running
   }
   for (const entry of entries) {
     try {
-      const { pid, key, id } = activity.parse(readJson(join(root, entry)))
+      const { pid, key, id } = activity.parse(JSON.parse(await readFile(join(root, entry), 'utf8')))
       process.kill(pid, 0)
       const keys = running.get(id) ?? []
       keys.push(key)
@@ -86,12 +85,11 @@ export function recovery(file: string, sessionIds: string[]) {
   })
 }
 
-export function listProfiles(file: string) {
+export function profileSummaries(file: string) {
   const state = readCatalog(file)
   if (!state) {
     return []
   }
-  const live = runningClaudeProcesses(file)
   return state.profiles
     .sort((a, b) => a.order - b.order)
     .map(({ id, name, enabled, order, routeRevision, route, auth }) => ({
@@ -103,11 +101,15 @@ export function listProfiles(file: string) {
       route,
       configured: auth === 'cli',
       isDefault: state.defaultId === id,
-      running: live.get(id) ?? [],
       references: Object.keys(state.bindings).filter(
         (key) => state.bindings[key].claudeEnvProfileId === id
       )
     }))
+}
+
+export async function withActivity(file: string, profiles: ReturnType<typeof profileSummaries>) {
+  const live = profiles.length ? await runningClaudeProcesses(file) : undefined
+  return profiles.map((profile) => ({ ...profile, running: live?.get(profile.id) ?? [] }))
 }
 
 export function approvalRevision(file: string) {

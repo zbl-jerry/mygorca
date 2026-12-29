@@ -1,5 +1,4 @@
 import { getSavedCloudServerSettings } from './profile-cloud-server-preferences'
-export { installCloudServerSettingsReader } from './profile-cloud-server-preferences'
 import {
   DEFAULT_CLOUD_SERVER,
   validateCustomCloudServer,

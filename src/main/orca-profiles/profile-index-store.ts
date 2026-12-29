@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
+import { isFileMissing } from '#shared/errors/errno-code'
 import { writeRollingFileBackup } from '../filesystem/rolling-file-backup'
 import {
   bestEffortFsyncDirectorySync,
@@ -46,11 +47,30 @@ export type ActiveOrcaProfileState = {
   profileDirectory: string
 }
 
-function readProfileIndexFile(indexPath: string): OrcaProfileIndex | null {
+type ProfileReadMode = 'recover' | 'authorize'
+
+function readProfileIndexFile(
+  indexPath: string,
+  mode: ProfileReadMode = 'recover'
+): OrcaProfileIndex | null {
   try {
-    const index = normalizeProfileIndex(JSON.parse(readFileSync(indexPath, 'utf-8')))
+    const raw = JSON.parse(readFileSync(indexPath, 'utf-8'))
+    const index = normalizeProfileIndex(raw)
+    if (
+      mode === 'authorize' &&
+      (!index ||
+        raw.schemaVersion !== index.schemaVersion ||
+        raw.activeProfileId !== index.activeProfileId ||
+        raw.profiles.length !== index.profiles.length ||
+        index.profiles.filter((profile) => profile.id === index.activeProfileId).length !== 1)
+    ) {
+      throw new Error('Invalid active profile index')
+    }
     return index
-  } catch {
+  } catch (error) {
+    if (mode === 'authorize' && !isFileMissing(error)) {
+      throw new Error('Cannot verify active profile index', { cause: error })
+    }
     return null
   }
 }
@@ -94,13 +114,20 @@ export async function readActiveProfileCloud(userDataPath: string) {
   return index ? getActiveProfile(index).cloud : undefined
 }
 
-export function readProfileIndex(indexPath: string): OrcaProfileIndex | null {
-  const ownedState = getOwnedState(indexPath)
+export function readProfileIndex(
+  indexPath: string,
+  mode: ProfileReadMode = 'recover'
+): OrcaProfileIndex | null {
+  const ownedState = mode === 'recover' ? getOwnedState(indexPath) : null
   if (ownedState?.index) {
     return ownedState.index
   }
+  const primary = readProfileIndexFile(indexPath, mode)
+  if (mode === 'authorize') {
+    return primary
+  }
   // Recover from backup rather than orphan other profiles by resetting a corrupt index.
-  const index = readProfileIndexFile(indexPath) ?? readProfileIndexFile(`${indexPath}.bak`)
+  const index = primary ?? readProfileIndexFile(`${indexPath}.bak`)
   restoreAgentCliLocks(indexPath, index)
   if (ownedState && index) {
     ownedState.index = index

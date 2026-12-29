@@ -23,7 +23,6 @@
 3 src/main/antigravity/credentials/native-file-credentials.ts
 3 src/main/artifacts/artifact-create-intent-store.ts
 2 src/main/artifacts/artifact-share-record-store.ts
-1 src/main/automations/external-managers/external-manager-discovery.ts
 2 src/main/bots/access/bot-access-request-watch.ts
 1 src/main/bots/look-around/bot-look-around-store.ts
 2 src/main/bots/tools/bot-tool-credentials.ts
@@ -68,10 +67,13 @@
 11 src/main/claude-accounts/profiles/setup/claude-profile-sharing.ts
 3 src/main/claude-accounts/sign-in/claude-account-folder.ts
 3 src/main/claude/agent-view/agent-view-install.ts
+1 src/main/claude/claude-env-profile-validation.ts # Mygorca: read the current registry and independent markers at the synchronous launch fence
+1 src/main/claude/claude-terminal-route.ts # Mygorca: check shared transcript ownership immediately before unmanaged resume
 1 src/main/claude/hook-service.ts
 2 src/main/claude/hooks/claude-profile-hook-target.ts
 3 src/main/claude/hooks/statusline-install.ts
 6 src/main/claude/hooks/windows-hook-files.ts
+6 src/main/claude/structured/launch/claude-profile-spawn.ts # Mygorca: verify the pinned native executable, owner and header inside the synchronous SDK spawn hook
 1 src/main/claude/transcripts/claude-rewind-transcript.ts
 1 src/main/cli/appimage/appimage-copy-pre-extraction.ts
 3 src/main/cli/appimage/appimage-extracted-root.ts
@@ -233,7 +235,6 @@
 1 src/main/native-chat/agent-session-journal/database/journal-host-database.ts
 2 src/main/node-runtime/managed-runtime-release-install.ts
 5 src/main/node-runtime/managed-runtime-release.ts
-11 src/main/notebook/python-environments.ts
 1 src/main/observability/bounded-log-file-writer.ts
 2 src/main/observability/bundle.ts
 6 src/main/observability/local-file-sink.ts
@@ -280,11 +281,13 @@
 3 src/main/orcad/instance-lock/orcad-stale-lock-reclaim.ts
 1 src/main/orcad/instance-lock/orcad-wsl-holder-release.ts
 6 src/main/orcad/launcher.cjs # runs once before a server exists: the old service command's process checks its slot and hands off
+3 src/main/orcad/mygo-device.ts # Mygorca: one-shot desktop binding at host startup and native repair on revocation
 8 src/main/orcad/native-runtime/node-pty-prebuilt-slot.ts
 2 src/main/orcad/native-runtime/node-pty-precondition.ts
 1 src/main/orcad/profile-state/orcad-host-identity-reset.ts
 9 src/main/orcad/runtime-launch/orcad-bundled-runtime.ts
 8 src/main/orcad/runtime-launch/windows-breakaway-launcher.ts
+3 src/main/orcad/runtime-relay/desktop-credentials.ts # Mygorca: sealed directory read/modify/remove must not interleave with sign-out or credential rotation
 2 src/main/orcad/serve-startup/orcad-cli-launcher.ts
 1 src/main/orcad/serve-startup/orcad-command-arguments.ts
 5 src/main/persistence/atomic-snapshot-writer.ts

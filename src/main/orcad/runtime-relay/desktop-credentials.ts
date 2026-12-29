@@ -1,9 +1,10 @@
 import type { runtimeRelayAccount } from '../../runtime/mobile-cloud-relay/authentication/runtime-relay-policy'
 import { cloudSessionServerKey } from '../../orca-profiles/cloud-session/profile-cloud-session-server'
-import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { STRUCTURED_AGENT_SESSION_RENDERER_CLIENT_CAPABILITIES } from '../../../shared/agent-session/capabilities/structured-agent-session-renderer-client-capabilities'
+import { isFileMissing } from '#shared/errors/errno-code'
 import { getSecretStore } from '../../../shared/secure-storage/secret-store'
 import { writeDurableSecureJsonFile } from '../../../shared/secure-storage/secure-file'
 import { RemoteRuntimeSharedControlConnection } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-connection'
@@ -49,11 +50,17 @@ export type RecordEntry = {
 type Snapshot = { key: string; hosts: RecordEntry[]; retiring: RecordEntry[] }
 
 export function readCredentials(path: string, key: string): Snapshot {
-  if (!existsSync(path)) {
-    return { key, hosts: [], retiring: [] }
+  let encoded: string
+  try {
+    encoded = readFileSync(path, 'utf8')
+  } catch (error) {
+    if (isFileMissing(error)) {
+      return { key, hosts: [], retiring: [] }
+    }
+    throw new Error('Cannot open the sealed Relay host directory')
   }
   try {
-    const cipher = JSON.parse(readFileSync(path, 'utf8'))
+    const cipher = JSON.parse(encoded)
     const data = JSON.parse(getSecretStore().decryptString(Buffer.from(cipher, 'base64')))
     if (
       data.key !== key ||
@@ -211,7 +218,7 @@ async function flushRetirement(path: string, key: string, host: RecordEntry): Pr
   }
 }
 
-export function retireCredentials(path: string, key: string, expected?: RecordEntry): void {
+export function retireCredentials(path: string, key: string, expected?: RecordEntry): boolean {
   const saved = readCredentials(path, key)
   const id = expected?.id
   const retiring = saved.hosts.filter((item) => id === undefined || item.id === id)
@@ -234,21 +241,35 @@ export function retireCredentials(path: string, key: string, expected?: RecordEn
   for (const host of saved.retiring) {
     void flushRetirement(path, key, host)
   }
+  return saved.retiring.length > 0
 }
 
-export function sweepCredentials(folder: string, retire: boolean, keepKey?: string): void {
+export function sweepCredentials(folder: string, retire: boolean, keepKey?: string): boolean {
+  let pending = false
+  const errors: unknown[] = []
   for (const file of readdirSync(folder)) {
     const key = /^relay-([a-f0-9]{64})\.json$/.exec(file)?.[1]
     if (!key) {
       continue
     }
     const path = join(folder, file)
-    if (retire && key !== keepKey) {
-      retireCredentials(path, key)
-    } else {
-      for (const host of readCredentials(path, key).retiring) {
-        void flushRetirement(path, key, host)
+    try {
+      if (retire && key !== keepKey) {
+        if (retireCredentials(path, key)) {
+          pending = true
+        }
+      } else {
+        for (const host of readCredentials(path, key).retiring) {
+          pending = true
+          void flushRetirement(path, key, host)
+        }
       }
+    } catch (error) {
+      errors.push(error)
     }
   }
+  if (errors.length) {
+    throw new AggregateError(errors, 'Cannot reconcile all sealed Relay host directories')
+  }
+  return pending
 }

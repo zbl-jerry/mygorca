@@ -161,7 +161,7 @@ ORCA_MOBILE_WS_URL=ws://127.0.0.1:6768 pnpm exec tsx scripts/repro-terminal-colo
   <deviceToken> <serverPublicKeyB64> "id:<worktreeId>"
 ```
 
-The script captures `terminal.subscribe` snapshots in an A → B → A sequence and writes raw snapshots to `mobile/terminal-color-repro/`. If the two A snapshots have different `sgrColor` counts, the desktop snapshot changed during the switch. If they match, the ANSI color data is still present and the bug is in mobile replay/rendering.
+The script captures `terminal.subscribe` snapshots in an A → B → A sequence and writes raw snapshots to `terminal-color-repro/` under the current working directory. If the two A snapshots have different `sgrColor` counts, the desktop snapshot changed during the switch. If they match, the ANSI color data is still present and the bug is in mobile replay/rendering.
 
 ## Validation
 
@@ -195,7 +195,7 @@ UI copy goes through `src/i18n`, with the same call shape and languages as deskt
 - In components and hooks: `const t = useMobileTranslation()`, then `t('area.thing.label', 'English text')`.
   The function changes with the language, so list it in memo and callback dependencies.
 - In helpers and imperative code (alerts, notifications): `translate(key, fallback, options)` from
-  `src/i18n/mobile-i18n`, called when the text is shown, never at module scope.
+  [`mobile-i18n.ts`](src/i18n/mobile-i18n.ts), called when the text is shown, never at module scope.
 - Counts: `count === 1 ? t('x.files_one', '{{count}} file', { count }) : t('x.files_other', '{{count}} files', { count })`.
 - Dates and numbers: pass `getUiIntlLocale()` to `Intl` formatters instead of `undefined`.
 - Keep identity separate from display text: never compare or key on a translated string.
@@ -225,8 +225,11 @@ workflow fails before building if any of these is missing:
 
 ## Android Release
 
-Android ships as `dev.orca.app` (iOS keeps `com.stably.orca.mobile`). Pushing an `android-v<version>`
-tag, or running `.github/workflows/mobile-android-release.yml` by hand, does this:
+Mygorca builds signed APKs in [the release workflow](../.github/workflows/mygorca-release.yml). For local builds, see [Mygorca private Android build](#mygorca-private-android-build).
+
+### Upstream Android release
+
+Upstream Android ships as `dev.orca.app` (iOS keeps `com.stably.orca.mobile`). The upstream `android-v<version>` release workflow:
 
 - builds the AAB with the upload key and uploads it to Play's internal testing track
 - downloads Google's signed universal APK for that versionCode (`fastlane android download_signed_apk`)
@@ -398,7 +401,7 @@ bash scripts/build-mygorca-apk.sh --init-key
 bash scripts/build-mygorca-apk.sh
 ```
 
-The script builds a fresh Android project beside `mobile/`, leaving `mobile/android/` untouched. It checks the signer against the local certificate, inspects the APK manifest and writes the APK and SHA-256 file to `../out/mygorca-android/`. Run `bash scripts/build-mygorca-apk.sh --verify /path/to/file.apk` to repeat those checks. This build disables FCM. Use a mobile Relay invitation from `orca pair --mobile --relay`.
+The script builds a fresh Android project beside `mobile/`, leaving the local `android/` directory inside `mobile/` untouched. It checks the signer against the local certificate, inspects the APK manifest and writes the APK and SHA-256 file to `../out/mygorca-android/`. Run `bash scripts/build-mygorca-apk.sh --verify /path/to/file.apk` to repeat those checks. This build disables FCM. Use a mobile Relay invitation from `orca pair --mobile --relay`.
 
 Back up **both** `~/.android/mygorca/release.p12` and `~/.android/mygorca/release.pass` securely. Keep them out of the repo and away from distributed files. When moving machines, restore them with owner-only access. A replacement key cannot update the installed APK in place. Increment the private `config.android.versionCode` in `app.config.js` for each Mygorca update.
 

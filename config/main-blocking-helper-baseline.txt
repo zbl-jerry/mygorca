@@ -53,6 +53,8 @@
 1 src/main/ai-vault/scanners/omp/omp-session-root.ts
 1 src/main/ai-vault/scanners/opencode/sqlite/session-scanner-opencode-sqlite-open.ts
 1 src/main/ai-vault/session-titles/session-title-resolver.ts
+1 src/main/ai-vault/structured-sessions/resume-command-scope.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
+3 src/main/ai-vault/structured-sessions/structured-session-ownership.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 4 src/main/amp/hook-service.ts
 1 src/main/antigravity/accounts/native-account-host.ts
 2 src/main/antigravity/credentials/native-credential-backend.ts
@@ -64,8 +66,6 @@
 1 src/main/artifacts/artifact-guarded-secure-write.ts # per artifact write: writeSecureFileAsync keeps only its renameSync in the fence-check turn so a sign-out clear cannot land between; replaces sync reads, stage and fsync
 1 src/main/artifacts/artifact-publisher.ts
 8 src/main/artifacts/artifact-share-record-store.ts
-1 src/main/automations/external-managers/external-manager-discovery.ts
-1 src/main/automations/external-managers/scoped-external-automations.ts
 1 src/main/avatar-generation/avatar-generation-ipc.ts # per Generate click: the agent env prep commit-message generation shares; its sync read is a shell rc lookup for GROK_HOME only when it is unset
 1 src/main/backend-desktop/backend-bootstrap.ts # one-shot pre-Store startup resolution of desktop-core-owner.json
 1 src/main/backend-desktop/backend-supervisor.ts # re-exports one-shot startup captureBackendBootstrap
@@ -74,7 +74,7 @@
 1 src/main/backend/backend-ipc-rows.ts # one-shot catalog Git router registration moved from backend-runtime-host.ts (3 -> 2)
 2 src/main/backend/backend-runtime-host.ts # one-shot backend utility startup via activateBackendRuntime and acquireProfileStateRuntimeAdmission
 1 src/main/backend/backend-wsl-startup.ts # one-shot backend core startup: main's WSL steps (UNC conversion, move recovery), run here when main skips its foundation
-12 src/main/backend/core-runtime-activation.ts # +1 one-shot: registerRuntimeMetadataCleanup, which only runs its delete at the end of shutdown
+10 src/main/backend/core-runtime-activation.ts # +1 one-shot: registerRuntimeMetadataCleanup, which only runs its delete at the end of shutdown
 2 src/main/backend/core-runtime.ts
 1 src/main/backend/runtime-metadata-cleanup.ts # one-shot: clears this runtime's metadata file at the end of shutdown (the desktop does the same on quit)
 1 src/main/bots/access/bot-access-request-watch.ts
@@ -194,13 +194,20 @@
 11 src/main/claude/agent-view/agent-view-install.ts
 2 src/main/claude/agent-view/agent-view-plugin.ts
 1 src/main/claude/child-process/claude-agent-sdk-process-spawn.ts
+11 src/main/claude/claude-env-profile-validation.ts # Mygorca: validate and commit the independent route marker before the catalog
+32 src/main/claude/claude-env-profiles.ts # Mygorca: registry transactions and pre-spawn binding checks against CLI edits
+6 src/main/claude/claude-profile-activity.ts # Mygorca: live route revisions and secure lease creation; lease scans and removal are async
+20 src/main/claude/claude-terminal-route.ts # Mygorca: guard terminal adoption, rebind and resume against cross-profile reuse
 1 src/main/claude/conversation-naming/claude-naming-invocation.ts
 15 src/main/claude/hook-service.ts
 2 src/main/claude/hooks/claude-profile-hook-target.ts
 1 src/main/claude/hooks/statusline-install.ts
 3 src/main/claude/hooks/windows-hook-files.ts
 2 src/main/claude/structured/claude-structured-session-adapter.ts
+2 src/main/claude/structured/launch/claude-profile-spawn.ts # Mygorca: pin and recheck the executable in the SDK spawn hook
+2 src/main/claude/structured/launch/claude-structured-acquisition-launch.ts # Mygorca: verify managed executable and resume ownership before acquisition
 1 src/main/claude/structured/launch/claude-structured-child-env.ts
+1 src/main/claude/structured/lifecycle/claude-structured-session-acquisition.ts # Mygorca: acquisition reaches the managed resume fence
 1 src/main/claude/theme-sync/claude-code-theme-sync-schedule.ts
 10 src/main/claude/theme-sync/claude-code-theme-sync.ts
 1 src/main/claude/transcripts/claude-conversation-copy.ts
@@ -531,10 +538,10 @@
 1 src/main/ipc/accounts/grok-accounts.ts
 1 src/main/ipc/accounts/lazy-codex-accounts-handlers.ts # codex account handler charge moved from register-core-handlers; module imports on first invoke, never at boot
 3 src/main/ipc/accounts/zcode-plan-credentials.ts
+1 src/main/ipc/ai-vault/ai-vault-resume.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 1 src/main/ipc/ai-vault/ai-vault-search.ts
 1 src/main/ipc/ai-vault/ai-vault-subagent-list.ts
 1 src/main/ipc/app.ts
-1 src/main/ipc/automations.ts
 1 src/main/ipc/browser/browser-extensions.ts
 1 src/main/ipc/browser/browser-passwords-import-ipc.ts
 1 src/main/ipc/browser/browser-passwords-ipc.ts
@@ -563,8 +570,6 @@
 1 src/main/ipc/filesystem/watchers/filesystem-watcher-wsl.ts
 1 src/main/ipc/filesystem/watchers/wsl-watcher-spawn.ts
 1 src/main/ipc/linear/register-handlers.ts
-1 src/main/ipc/notebook-ipc-registration.ts # one-shot lazy notebook IPC registration moved from lazy-rare-ipc-handlers.ts (2 -> 1)
-3 src/main/ipc/notebook.ts
 1 src/main/ipc/orca-uninstall.ts
 1 src/main/ipc/plugins/plugin-management-ipc.ts # moved from plugins.ts for lazy IPC loading
 1 src/main/ipc/plugins/plugins.ts # lazy loader references registerPluginManagementHandlers
@@ -574,9 +579,12 @@
 2 src/main/ipc/pty/delivery/wire-session.ts
 2 src/main/ipc/pty/ipc/codex-shared-server.ts
 1 src/main/ipc/pty/ipc/pty-management.ts
+1 src/main/ipc/pty/ipc/spawn-run.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 1 src/main/ipc/pty/provider/local-configure.ts
 1 src/main/ipc/pty/register-handlers.ts
 1 src/main/ipc/pty/register-headless-runtime.ts
+1 src/main/ipc/pty/runtime/spawn.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
+2 src/main/ipc/pty/spawn/spawn-agent-launch-plugin-hook.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 1 src/main/ipc/pty/spawn/spawn-begin.ts
 2 src/main/ipc/pty/spawn/spawn-host-env.ts
 1 src/main/ipc/pty/spawn/spawn-options-assembly.ts
@@ -711,7 +719,6 @@
 1 src/main/node-runtime/managed-runtime-release-install.ts
 1 src/main/node-runtime/managed-runtime-release-users.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check); read only when a launch runs from a managed release
 1 src/main/node-runtime/managed-runtime-release.ts
-9 src/main/notebook/python-environments.ts
 4 src/main/observability/bundle.ts
 4 src/main/observability/index.ts
 4 src/main/observability/local-file-sink.ts
@@ -770,6 +777,7 @@
 1 src/main/orcad/boot.ts
 3 src/main/orcad/browser-providers/orcad-browser-provider.ts
 1 src/main/orcad/browser-providers/orcad-browser-startup.ts
+6 src/main/orcad/claude-profile-command.ts # Mygorca: one-shot CLI mode; runs instead of the server
 7 src/main/orcad/credentials/orcad-plaintext-credential-migration.ts
 7 src/main/orcad/credentials/orcad-secret-key-record.ts
 13 src/main/orcad/credentials/orcad-secret-key-resolution.ts # one-shot orcad startup: adopts the pre-machine-id key record once
@@ -809,6 +817,13 @@
 5 src/main/orcad/launcher.cjs # runs once before a server exists: the old service command's process checks its slot and hands off
 1 src/main/orcad/migration/orcad-migration-destination-capabilities.ts
 3 src/main/orcad/migration/orcad-migration-wsl-destination.ts
+3 src/main/orcad/mygo-approval.ts # Mygorca: capture sealed Relay identity for native approval
+14 src/main/orcad/mygo-control.ts # Mygorca: startup pairing, approved Relay operations and native recovery checks
+5 src/main/orcad/mygo-device.ts # Mygorca: publish the paired identity before marking a socket trusted
+2 src/main/orcad/mygo-recovery.ts # Mygorca: read host start time once and verify PTY health on adoption
+4 src/main/orcad/mygo-update-recovery.ts # Mygorca: verify Relay targets and publish a durable update receipt before stopping PTYs
+2 src/main/orcad/mygo-update-snapshot.ts # Mygorca: offline maintenance admission and backup in the standalone updater process
+1 src/main/orcad/mygo-update.ts # Mygorca: durable recovery receipt at shutdown
 2 src/main/orcad/native-runtime/node-pty-prebuilt-slot.ts
 2 src/main/orcad/native-runtime/node-pty-precondition.ts
 3 src/main/orcad/native-runtime/orcad-native-preflight.ts # +1 one-shot: evaluateOrcadNativePreflightReport is the `--orcad-native-preflight` probe process's node-pty fallback, moved here from main.ts
@@ -818,8 +833,14 @@
 5 src/main/orcad/runtime-launch/orcad-bundled-runtime.ts
 7 src/main/orcad/runtime-launch/orcad-profile-preflight.ts # disposable preflight child only: a staging preflight records the startup qualification around its full check
 3 src/main/orcad/runtime-launch/windows-breakaway-launcher.ts
+11 src/main/orcad/runtime-relay/desktop-credentials.ts # Mygorca: serialize sealed directory changes with credential rotation and retirement
+43 src/main/orcad/runtime-relay/desktop-hosts.ts # Mygorca: revalidate the active owner and serialize credential changes; idle retirement polling removed
+3 src/main/orcad/runtime-relay/file-watch.ts # Mygorca: open only the approved Relay host before subscribing
+1 src/main/orcad/runtime-relay/forward.ts # Mygorca: validate the saved Relay identity before forwarding
+11 src/main/orcad/runtime-relay/port-forward.ts # Mygorca: recheck pairing and persist approved forward changes atomically
 6 src/main/orcad/serve-startup/orcad-cli-launcher.ts
 3 src/main/orcad/serve-startup/orcad-command-startup.ts
+2 src/main/orcad/serve-startup/orcad-serve-readiness.ts # Mygorca: one-shot control startup and pairing publication moved from core-runtime-activation
 2 src/main/orcad/serve-startup/orcad-ws-port-policy.ts
 3 src/main/orcad/updates/orcad-remote-updater-staging.ts # user-started update staging and its collector only, never startup or a poll: charged for installOrcadBundle (held-fence token file) and the per-generation daemon probes, and the activation lock around the Bun pair record
 1 src/main/persistence/atomic-snapshot-writer.ts # quit-time writeSync: renameFileWithWindowsRetry replaces bare renameSync (main-sync-fs 6 -> 5)
@@ -1029,6 +1050,8 @@
 3 src/main/runtime/integrations/git/runtime-git-generation-commands.ts
 1 src/main/runtime/integrations/linear/runtime-linear-connection-commands.ts
 2 src/main/runtime/mobile-cloud-relay/authentication/relay-auth-context.ts
+3 src/main/runtime/mobile-cloud-relay/authentication/runtime-relay-policy.ts # Mygorca: check current profile ownership before accepting delegated Relay authority
+1 src/main/runtime/mobile-cloud-relay/demand/relay-demand-ledger.ts # Mygorca: check current profile ownership before accepting delegated Relay authority
 1 src/main/runtime/mobile-cloud-relay/desktop-relay-service.ts
 2 src/main/runtime/mobile-cloud-relay/pairing/relay-revoke-outbox.ts
 4 src/main/runtime/mobile-cloud-relay/region-selection/relay-region-preference.ts
@@ -1335,6 +1358,7 @@
 1 src/main/runtime/rpc/methods/connectors/connector-react.ts
 1 src/main/runtime/rpc/methods/connectors/connector.ts
 1 src/main/runtime/rpc/methods/google/google-files.ts
+1 src/main/runtime/rpc/methods/history/ai-vault.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 1 src/main/runtime/rpc/methods/mcp-servers/mcp-servers-sign-in.ts # the host MCP list reuses the bot tools file and its synchronous credential store, read per user action as bots-tools.ts does
 2 src/main/runtime/rpc/methods/mcp-servers/mcp-servers.ts # the host MCP list reuses the bot tools file and its synchronous credential store, read per user action as bots-tools.ts does
 1 src/main/runtime/rpc/methods/orcad/orcad-migration.ts
@@ -1430,9 +1454,16 @@
 3 src/main/runtime/rpc/methods/orchestration/worker/worker-stop.ts
 3 src/main/runtime/rpc/methods/orchestration/worker/worker-transcript.ts
 6 src/main/runtime/rpc/methods/paired-server-asks/paired-server-asks-methods.ts
+1 src/main/runtime/rpc/methods/session-tabs/session-tab-create-terminal-method.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 1 src/main/runtime/rpc/methods/structured-sessions/conversation/structured-agent-session-delete-method.ts
 1 src/main/runtime/rpc/methods/terminal/session-terminal-scrollback.ts
+1 src/main/runtime/rpc/methods/terminal/terminal-agent-teams-methods.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 3 src/main/runtime/rpc/methods/terminal/terminal-lifecycle-methods.ts
+1 src/main/runtime/rpc/methods/terminal/terminal-send-text-check.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
+1 src/main/runtime/rpc/mobile/mobile-device-auth-resolvers.ts # Mygorca: check current profile ownership before accepting delegated Relay authority
+1 src/main/runtime/rpc/mobile/mobile-socket-device-key.ts # Mygorca: check current profile ownership before accepting delegated Relay authority
+1 src/main/runtime/rpc/mobile/mobile-socket-wiring.ts # Mygorca: persist first desktop pairing before granting access
+1 src/main/runtime/rpc/server/device-requests.ts # Mygorca: check current profile ownership before accepting delegated Relay authority
 5 src/main/runtime/rpc/server/network-source-policy-store.ts
 3 src/main/runtime/rpc/server/pairing/bot-share-device-store.ts # startup load hardens and sets aside a corrupt file once; per share change writeSecureFileAsync keeps only its renameSync
 12 src/main/runtime/rpc/server/pairing/device-registry-disk-merge.ts # writeAsync calls writeSecureFileAsync (sync guarded renameSync only; staging/fsync moved off-thread)
@@ -1440,8 +1471,11 @@
 3 src/main/runtime/rpc/server/pairing/e2ee-keypair.ts
 2 src/main/runtime/rpc/server/pairing/host-pairing-identity.ts # moved from runtime-rpc-lifecycle.ts
 1 src/main/runtime/rpc/server/pairing/pairing-parts.ts # moved from runtime-rpc-mobile-devices.ts
+2 src/main/runtime/rpc/server/pairing/relay-device-bindings.ts # Mygorca: check current profile ownership before accepting delegated Relay authority
+1 src/main/runtime/rpc/server/runtime-client-relay-dispatch.ts # Mygorca: check current profile ownership before accepting delegated Relay authority
 1 src/main/runtime/rpc/server/runtime-metadata-publication.ts # moved from runtime-rpc-request-admission.ts
 3 src/main/runtime/rpc/server/runtime-metadata.ts
+2 src/main/runtime/rpc/server/runtime-rpc-desktop-relay-offers.ts # Mygorca: check current profile ownership before accepting delegated Relay authority
 4 src/main/runtime/rpc/server/runtime-rpc-lifecycle.ts
 1 src/main/runtime/rpc/server/runtime-rpc-parts.ts # moved from runtime-rpc-share-dispatch.ts
 1 src/main/runtime/rpc/server/serve-network-source-policy.ts
@@ -1450,9 +1484,12 @@
 1 src/main/runtime/rpc/transports/websocket/ws-transport.ts
 2 src/main/runtime/session-construction/agent-session/runtime-agent-session-resumption.ts
 1 src/main/runtime/session-tabs/chat/start-structured-chat-host.ts
+1 src/main/runtime/session-tabs/chat/structured-session-claude-profile.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
+1 src/main/runtime/session-tabs/chat/structured-session-creates.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 1 src/main/runtime/session-tabs/chat/structured-session-startup.ts
 1 src/main/runtime/speech/runtime-mobile-dictation-controller.ts
 2 src/main/runtime/speech/runtime-mobile-speech-catalog.ts
+1 src/main/runtime/terminal/input/terminal-resume-scopes.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 1 src/main/runtime/terminal/launch/agent-launch-scope-runtime.ts
 1 src/main/runtime/terminal/launch/agent-teams-launch-plan.ts
 1 src/main/runtime/terminal/launch/claude-agent-team-leads.ts
@@ -1460,8 +1497,10 @@
 1 src/main/runtime/terminal/launch/mobile-terminal-chat-fork.ts
 2 src/main/runtime/terminal/launch/mobile-terminal-startup.ts
 1 src/main/runtime/terminal/launch/qoder-terminal-command-resolution.ts
+2 src/main/runtime/terminal/launch/runtime-agent-launch-preparation.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 1 src/main/runtime/terminal/launch/runtime-agent-terminal-startup.ts
 1 src/main/runtime/terminal/launch/terminal-create-team-allocation.ts
+2 src/main/runtime/terminal/launch/terminal-start-ownership.ts # Mygorca: reject unmanaged resume of a profile-bound Claude transcript before dispatch
 6 src/main/runtime/terminal/launch/wsl-host-agent-terminal-launch.ts
 1 src/main/runtime/terminal/launch/wsl-host-windows-drive-guard.ts
 1 src/main/runtime/terminal/lifecycle/coordinator-pane-retirement.ts

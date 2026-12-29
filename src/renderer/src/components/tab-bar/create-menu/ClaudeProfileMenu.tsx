@@ -7,6 +7,7 @@ import {
   observedRuntimeEnvironmentRuntimeId,
   subscribeRuntimeCompatibilityStatus
 } from '@/runtime/rpc/compatibility/runtime-compatibility-cache'
+import { useTranslate } from '@/i18n/use-translate'
 import { toast } from 'sonner'
 import { createWebRuntimeSessionTerminalResult } from '@/runtime/hosted-terminals/creation/web-runtime-terminal-create-operation'
 import { useEffect, useState, useSyncExternalStore } from 'react'
@@ -36,6 +37,7 @@ export function ClaudeProfileMenu({
   model: NewTabAgentMenuModel
   launch: ReturnType<typeof useTabAgentMenuLaunch>
 }) {
+  const t = useTranslate()
   const row =
     model.state === 'settled'
       ? listAgentMenuRows(model.rows).find(
@@ -104,7 +106,9 @@ export function ClaudeProfileMenu({
   }
   return (
     <DropdownMenuSub>
-      <DropdownMenuSubTrigger>Claude Profile</DropdownMenuSubTrigger>
+      <DropdownMenuSubTrigger>
+        {t('web.mygo.claudeProfile', 'Claude Profile')}
+      </DropdownMenuSubTrigger>
       <DropdownMenuSubContent>
         {chat &&
           choices.profiles.map((profile) => (
@@ -146,10 +150,16 @@ export function ClaudeProfileMenu({
                         toast.error(outcome.message)
                       }
                     })
-                    .catch(() => toast.error('Could not start Claude terminal'))
+                    .catch(() =>
+                      toast.error(
+                        t('web.mygo.claudeTerminalFailed', 'Could not start Claude terminal')
+                      )
+                    )
                 }}
               >
-                <span className="max-w-64 truncate">Terminal · {name}</span>
+                <span className="max-w-64 truncate">
+                  {t('web.mygo.profileTerminal', 'Terminal · {{name}}', { name })}
+                </span>
               </DropdownMenuItem>
             )
         )}

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
+import { isWindowVisible } from '@/lib/window-activity/window-visibility-interval'
+import { installWindowVisibilityTimeoutPoller } from '@/lib/window-activity/window-visibility-timeout-poller'
 import { invokeMygo } from './preload-api/mygo'
 import { useActiveWorktreeId } from '@/store/workspaces/selection/use-selected-worktree'
 import { getActiveWorktreeRuntimeEnvironmentId } from '@/components/terminal/workbench/terminal-workspace-model'
@@ -14,17 +16,23 @@ export default function HostProxyChangeNotice() {
   }, [workspace])
   useEffect(() => {
     let previous: string | undefined
-    let revision = 0
+    let revision: symbol | null = null
+    let delay = 60_000
     async function check() {
-      const request = ++revision
+      if (!isWindowVisible()) {
+        return
+      }
+      const request = Symbol()
+      revision = request
       try {
         const { revision: routeRevision, active } = await invokeMygo<{
           revision: string
           active: boolean
         }>('settings.proxyStatus', 'watch')
-        if (request !== revision || typeof routeRevision !== 'string') {
+        if (request !== revision || !isWindowVisible() || typeof routeRevision !== 'string') {
           return
         }
+        delay = 60_000
         const changed = previous !== undefined && previous !== routeRevision
         previous = routeRevision
         if (!changed) {
@@ -64,18 +72,23 @@ export default function HostProxyChangeNotice() {
           }
         )
       } catch {
-        // A disconnected bridge is not a route change. Retry on recovery.
+        if (request === revision) {
+          delay = Math.min(delay * 2, 5 * 60_000)
+        }
       }
     }
-    void check()
-    const timer = window.setInterval(check, 60000)
+    const stop = installWindowVisibilityTimeoutPoller({
+      run: check,
+      getDelayMs: () => delay,
+      replayVisibilityWhileInFlight: () => true
+    })
     const events = ['online', 'mygorca-resumed', 'mygorca-proxy-saved']
     for (const event of events) {
       window.addEventListener(event, check)
     }
     return () => {
-      revision++
-      window.clearInterval(timer)
+      revision = null
+      stop()
       for (const event of events) {
         window.removeEventListener(event, check)
       }
