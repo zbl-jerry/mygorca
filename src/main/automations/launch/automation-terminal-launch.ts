@@ -12,6 +12,7 @@ import { getRepoExecutionHostId } from '#shared/execution-host/execution-host'
 
 import type { AgentLaunchSurfaceExecution } from '../../agent-launch/agent-launch-execution'
 import { openAgentLaunch } from '../../agent-launch/agent-launch-executor'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
 import { tuiAgentDisplayName } from '#shared/agent-launch/catalog/tui-agent-display-names'
 import type { RuntimeTerminalCreate } from '#shared/terminal/runtime/runtime-terminal-create-contract'
 import type { Automation } from '#shared/automations/automation-definition'
@@ -48,6 +49,9 @@ export async function launchAutomationTerminalAgent(
   }
 ): Promise<AutomationTerminalAgentLaunch> {
   const { automation, run, target, gate } = request
+  if (!isTuiAgent(automation.agentId)) {
+    throw new Error(`Unsupported terminal automation agent "${automation.agentId}".`)
+  }
   const agent = automation.agentId
   const profiles = guardClaudeProfile(automation, gate)
   const route = profiles?.automationRoute(automation.id)

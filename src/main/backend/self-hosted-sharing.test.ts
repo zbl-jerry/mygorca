@@ -63,7 +63,7 @@ it.each(['explicit', 'inherited'])(
       SharingUnavailableOnHostError
     )
     expect(() => runtime.assertAgentSkillSharingAllowed()).toThrow(SharingUnavailableOnHostError)
-    await expect(runtime.botShares()).rejects.toThrow()
+    await expect(runtime.parts.bots.botShares()).rejects.toThrow()
     expect(outbound).toEqual([])
   }
 )

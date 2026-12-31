@@ -1,3 +1,4 @@
+import { MAX_RESTORE_TAIL_SEED_CHARS } from '#shared/terminal/replay/terminal-scrollback-limits'
 import { sliceTailAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import { normalizeTerminalChunk, parseAnsiControlSequence } from '../terminal-ansi-normalization'
 import {
@@ -9,9 +10,6 @@ import { appendNormalizedToTailBuffer } from './terminal-tail-buffer'
 import { MAX_TAIL_LINES } from './terminal-tail-limits'
 import { appendCompletedTerminalTranscript } from './terminal-tail-state'
 import type { RetainedTailRedrawCursor } from './terminal-tail-redraw-buffer'
-
-// Multi-MB restore payloads retain only a tail; cap spawn-path parsing to the relevant suffix.
-export const MAX_RESTORE_TAIL_SEED_CHARS = 256 * 1024
 
 export type RestoredTerminalTailSeed = {
   lines: TerminalLineRing
@@ -25,7 +23,7 @@ export type RestoredTerminalTailSeed = {
   preview: string | null
 }
 
-export type RestorableTerminalTailRecord = {
+type RestorableTerminalTailRecord = {
   lastOutputAt: number | null
   tailBuffer: TerminalLineRing
   tailTranscriptBuffer: TerminalLineRing
@@ -48,7 +46,7 @@ export function restoredTerminalTailSeedAllowed(record: RestorableTerminalTailRe
 }
 
 // Deliberately untouched: historical bytes must not read as fresh activity or a live wait signal.
-export function applyRestoredTerminalTailSeed(
+function applyRestoredTerminalTailSeed(
   record: RestorableTerminalTailRecord,
   seed: RestoredTerminalTailSeed,
   options: { cloneRings?: boolean; claimOwner?: boolean } = {}

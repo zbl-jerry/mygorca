@@ -145,6 +145,16 @@ function keepMigratedPlaceholders(
   }
 }
 
+// A background reply from an old tab must never select its server again.
+// Explicit pairing still uses saveStoredWebRuntimeEnvironment directly.
+function persistCurrentPairingUpdate(next: StoredWebRuntimeEnvironment): void {
+  const stored = readStoredWebRuntimeEnvironment()
+  if (!stored || stored.id !== next.id || pairingRevision(stored) !== pairingRevision(next)) {
+    return
+  }
+  saveStoredWebRuntimeEnvironment(next)
+}
+
 function pairingRevision(environment: StoredWebRuntimeEnvironment): number {
   return environment.pairingRevision ?? environment.createdAt
 }
@@ -277,7 +287,7 @@ export function updateStoredEnvironmentRuntimeId(
     updatedAt: now,
     lastUsedAt: now
   }
-  saveStoredWebRuntimeEnvironment(next)
+  persistCurrentPairingUpdate(next)
   return next
 }
 
@@ -297,7 +307,7 @@ export function replaceStoredTokenWithDeviceKey(
       deviceToken: `${MIGRATED_DEVICE_TOKEN_PREFIX}${deviceId}`
     }))
   }
-  saveStoredWebRuntimeEnvironment(next)
+  persistCurrentPairingUpdate(next)
   return next
 }
 

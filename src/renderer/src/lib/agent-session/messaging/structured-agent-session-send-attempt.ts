@@ -70,7 +70,7 @@ async function knownFence(target: RuntimeClientTarget, sessionId: string): Promi
   return fence
 }
 
-export type StructuredAgentSessionSendAttempt =
+type StructuredAgentSessionSendAttempt =
   | {
       kind: 'answered'
       evidence: StructuredAgentSessionSendEvidence

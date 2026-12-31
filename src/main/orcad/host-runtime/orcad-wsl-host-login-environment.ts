@@ -2,6 +2,7 @@ import { GH_TOKEN_ENV_KEYS, snapshotGhEnv } from '../../../shared/self-hosted/gi
 import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
 // WSL exec skips shell setup; hydrate login-shell credentials/proxies before git and daemon startup.
 import { isWslHostOrcadProcess } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
+import { SHELL_NETWORK_ENVIRONMENT_KEYS } from '../../shell-environment/sign-in-network-environment'
 import { PROBE_MARKER_ENV_VAR } from '../../shell-environment/hydrate-shell-path'
 import { resolveLoginShellEnvironment } from '../../shell-environment/login-shell-environment'
 
@@ -14,17 +15,7 @@ const WSL_HOST_LOGIN_ENV_NAMES: readonly string[] = [
   'GIT_SSH_VARIANT',
   'GIT_CONFIG_GLOBAL',
   'GNUPGHOME',
-  'HTTPS_PROXY',
-  'https_proxy',
-  'HTTP_PROXY',
-  'http_proxy',
-  'ALL_PROXY',
-  'all_proxy',
-  'NO_PROXY',
-  'no_proxy',
-  'SSL_CERT_FILE',
-  'SSL_CERT_DIR',
-  'NODE_EXTRA_CA_CERTS',
+  ...SHELL_NETWORK_ENVIRONMENT_KEYS,
   'GIT_SSL_CAINFO',
   'CURL_CA_BUNDLE',
   'REQUESTS_CA_BUNDLE',
@@ -43,7 +34,7 @@ const WSL_HOST_LOGIN_ENV_NAMES: readonly string[] = [
   'XDG_RUNTIME_DIR'
 ]
 
-export function wslHostLoginEnvironmentOverlay(
+function wslHostLoginEnvironmentOverlay(
   shellEnv: NodeJS.ProcessEnv,
   current: NodeJS.ProcessEnv
 ): Record<string, string> {
@@ -61,7 +52,7 @@ export function wslHostLoginEnvironmentOverlay(
 }
 
 /** Failed login probes retain the launch environment; non-WSL hosts remain unchanged. */
-export async function adoptWslHostLoginEnvironment(
+async function adoptWslHostLoginEnvironment(
   env: NodeJS.ProcessEnv = process.env,
   // Reuse PATH probe markers to suppress interactive rc behavior within its startup budget.
   resolveShellEnv: () => Promise<NodeJS.ProcessEnv> = () =>

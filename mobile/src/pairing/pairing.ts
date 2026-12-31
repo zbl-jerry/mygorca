@@ -1,10 +1,13 @@
+import * as z from 'zod'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import { requirePrivateRelayRoute } from '../transport/self-hosted-endpoint'
 import {
   PairingOfferSchema,
   type PairingOffer
-} from '../../../src/shared/remote-runtime/pairing/mobile-relay-pairing-offer'
-import { normalizePairingBase64 } from '../../../src/shared/remote-runtime/pairing/mobile-pairing-base64'
-import { PAIRING_INPUT_MAX_CHARACTERS } from '../../../src/shared/remote-runtime/pairing/mobile-pairing-protocol-limits'
+} from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+import { normalizePairingBase64 } from '#shared/remote-runtime/pairing/mobile-pairing-base64'
+import { cleanPastedPairingCode } from '#shared/remote-runtime/pairing/pasted-pairing-code'
+import { PAIRING_INPUT_MAX_CHARACTERS } from '#shared/remote-runtime/pairing/mobile-pairing-protocol-limits'
 
 // Keep parsing aligned with src/shared/remote-runtime/pairing/pairing.ts; use mobile base64 APIs instead of Node Buffer.
 
@@ -71,12 +74,35 @@ export function parsePairingCode(input: string): PairingOffer | null {
   }
 }
 
+export function parsePastedPairingCode(input: string): PairingOffer | null {
+  return parsePairingCode(cleanPastedPairingCode(input))
+}
+
+const InviteExpirySchema = lazyZodSchema(() =>
+  z.object({ relay: z.object({ inviteExpiresAt: z.number() }) })
+)
+
+/** A real code whose Relay invite ran out, which `parsePairingCode` refuses like any other text. */
+export function isExpiredPairingCode(input: string): boolean {
+  try {
+    const cleaned = cleanPastedPairingCode(input).trim()
+    const code = extractPairingCodeFromUrl(cleaned) ?? cleaned
+    const { data } = InviteExpirySchema.safeParse(readPairingJson(code))
+    return data !== undefined && data.relay.inviteExpiresAt <= Date.now()
+  } catch {
+    return false
+  }
+}
+
 function decodePairingBase64(base64url: string): PairingOffer {
-  // Restore desktop-stripped QR padding for runtimes that reject unpadded atob input.
-  const json = atob(normalizePairingBase64(base64url))
-  const offer = PairingOfferSchema.parse(JSON.parse(json))
+  const offer = PairingOfferSchema.parse(readPairingJson(base64url))
   if (offer.relay) {
     requirePrivateRelayRoute(offer.relay)
   }
   return offer
+}
+
+function readPairingJson(base64url: string): unknown {
+  // Restore desktop-stripped QR padding for runtimes that reject unpadded atob input.
+  return JSON.parse(atob(normalizePairingBase64(base64url)))
 }

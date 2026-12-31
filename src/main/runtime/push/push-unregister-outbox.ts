@@ -11,7 +11,7 @@ import {
   writeSecureJsonFile
 } from '#shared/secure-storage/secure-file'
 
-export type PushUnregisterOutboxItem = {
+type PushUnregisterOutboxItem = {
   reqId: string
   gatewayOrigin?: string
   registrationId: string

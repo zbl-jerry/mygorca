@@ -159,7 +159,10 @@ export function McpServerPage({
   const { list, error, reload, forgetProblem } = servers
   const { agents, detection, inventory } = useMcpServerAgents(target)
   const detectionRefresh = useInstalledAgentRefresh(detection, inventory)
-  const workspaces = useMcpHostWorkspaces(target, list?.projectBoundBotHomeKeys)
+  const { workspaces, closedThreadKeys } = useMcpHostWorkspaces(
+    target,
+    list?.projectBoundBotHomeKeys
+  )
   const workspacesCatalog = useMcpHostWorkspacesCatalog(target)
   const retryPage = (): void => {
     reload()
@@ -348,6 +351,7 @@ export function McpServerPage({
         target={target}
         server={server}
         workspaces={workspaces}
+        closedThreadKeys={closedThreadKeys}
         loading={workspacesCatalog.loading}
         retrying={workspacesCatalog.retrying}
         readOnly={isMygoRelaySettingsTarget(target)}

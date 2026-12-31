@@ -10,15 +10,15 @@ import {
   NOTIFICATION_PUSH_COVERAGE_MAX_DIGESTS,
   type PushCoverageRequest,
   type PushCoverageResult
-} from '../../../shared/rpc-contract/notifications/notifications-params'
+} from '#shared/rpc-contract/notifications/notifications-params'
 import {
   MAX_PUSH_DELIVERIES,
   phoneQuestion,
   type PhoneQuestion
 } from './mobile-push-delivery-policy'
 import { livePushTargets, type PushDispatcherRegistry } from './push-target-registry'
-import { allowsMobilePushDelivery } from '../../../shared/notifications/mobile-push-alert'
-import type { MobileNotificationDispatchEvent } from './notifications/runtime-mobile-notification-controller'
+import { allowsMobilePushDelivery } from '#shared/notifications/mobile-push-alert'
+import type { MobileNotificationDispatchEvent } from '#shared/notifications/mobile-notification-events'
 
 // Keyed news is announced once by its producer, so only its own repeat may collapse it.
 function pushBurstSubject(event: { attentionKey?: string; worktreeId?: string }): string {
@@ -26,7 +26,7 @@ function pushBurstSubject(event: { attentionKey?: string; worktreeId?: string })
 }
 
 // Pane keys are already host-relative here. Desktop dismissal ids still refer to the mirror.
-export function pushAlertId(
+function pushAlertId(
   event: Pick<
     MobileNotificationDispatchEvent,
     'paneKey' | 'agentState' | 'agentTurnId' | 'attentionKey'
@@ -63,7 +63,7 @@ function coveragePane({ pane, subject, alertId }: PushCoverageRequest) {
 const digestHolder = (tokenDigest: string): string => `digest:${tokenDigest}`
 
 /** Room for a host's 2 s send retry after a fast failure; the asker adds network headroom on top. */
-export const PUSH_COVERAGE_ANSWER_BUDGET_MS = 3_000
+const PUSH_COVERAGE_ANSWER_BUDGET_MS = 3_000
 export const PUSH_COVERAGE_TIMEOUT_MS = PUSH_COVERAGE_ANSWER_BUDGET_MS + 1_500
 
 /** A phone's re-paired rows share its token digest, so they share one slot; a legacy row holds its own. */
@@ -80,6 +80,7 @@ export type ExecutionHostPushCoverage = {
 export type MirrorCoverage = {
   digests: ReadonlySet<string>
   receipts: ReadonlyMap<string, string>
+  desktopAway?: boolean
 }
 
 /** Only a mirrored session needs its execution host's verdict. Other sends stay synchronous. */
@@ -92,6 +93,7 @@ export function mirrorCoverage(
     return
   }
   const tokenDigests: string[] = []
+  let needsPresence = false
   for (const { registration } of livePushTargets(registry.listDevices(), Date.now())) {
     const digest = pushCoverageDigest(registration)
     if (!digest || !allowsMobilePushDelivery(registration.filter, event)) {
@@ -102,7 +104,7 @@ export function mirrorCoverage(
       break
     }
   }
-  if (!tokenDigests.length) {
+  if (!tokenDigests.length && !needsPresence) {
     return
   }
   const pane = phoneAlertPane(event)

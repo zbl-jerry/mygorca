@@ -2,6 +2,7 @@ import { executionHostRequestProxy } from './execution-host-proxy'
 import { lookup as dnsLookup, type LookupAddress } from 'node:dns'
 import type { LookupFunction } from 'node:net'
 import { readNetworkProxySettings } from './network-proxy-settings-source'
+import type { ProxyLookupSession } from './electron-default-proxy-session'
 import { resolveEnvProxyUrlForWebSocket } from '../../shared/network/websocket/env-proxy-websocket-agent'
 import {
   RoutedWebSocketAgent,
@@ -25,7 +26,10 @@ const MAX_CACHED_ORIGINS = 32
  * never used before, so a tunnel through it that fails dials directly (directFallback); the
  * environment and Orca's setting are explicit choices and stay strict.
  */
-export async function lookupWebSocketRoute(target: URL): Promise<WebSocketRoute | null> {
+export async function lookupWebSocketRoute(
+  target: URL,
+  proxySession?: ProxyLookupSession
+): Promise<WebSocketRoute | null> {
   if (process.env.ORCA_SELF_HOSTED === '1') {
     if (['localhost', '127.0.0.1', '[::1]'].includes(target.hostname)) {
       return null
@@ -35,13 +39,24 @@ export async function lookupWebSocketRoute(target: URL): Promise<WebSocketRoute 
   }
   const httpTarget = new URL(target.href)
   httpTarget.protocol = target.protocol === 'wss:' ? 'https:' : 'http:'
+  const settings = proxySession ? readNetworkProxySettings() : null
   let resolved: Awaited<ReturnType<typeof resolveConfiguredOrSystemProxyEnv>> | null
   try {
     resolved = await resolveConfiguredOrSystemProxyEnv(undefined, {
+      proxySession,
       targetUrls: [httpTarget.href]
     })
   } catch {
     resolved = null
+  }
+  if (proxySession) {
+    const current = readNetworkProxySettings()
+    if (
+      current?.httpProxyUrl !== settings?.httpProxyUrl ||
+      current?.httpProxyBypassRules !== settings?.httpProxyBypassRules
+    ) {
+      throw new Error('Proxy settings changed during relay lookup')
+    }
   }
   const proxy = resolveEnvProxyUrlForWebSocket(target, resolved?.env ?? process.env)
   return proxy ? { proxy, directFallback: resolved?.source === 'system' } : null

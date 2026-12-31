@@ -27,7 +27,7 @@ function usesUpstreamBaseline(entry: RemoteServerUpdateEntry): boolean {
 }
 
 /** One id per line: servers still showing such a state that now refuse this pairing. */
-export function refusedRemoteServerUpdateIds(entries: Entries, statuses: RuntimeStatuses): string {
+function refusedRemoteServerUpdateIds(entries: Entries, statuses: RuntimeStatuses): string {
   let ids = ''
   for (const entry of entries.values()) {
     if (
@@ -41,7 +41,7 @@ export function refusedRemoteServerUpdateIds(entries: Entries, statuses: Runtime
 }
 
 /** Those servers as the next check would leave them: unreachable, with nothing to update or retry. */
-export function withoutRefusedRemoteServerUpdates(entries: Entries, refusedIds: string): Entries {
+function withoutRefusedRemoteServerUpdates(entries: Entries, refusedIds: string): Entries {
   if (!refusedIds) {
     return entries
   }

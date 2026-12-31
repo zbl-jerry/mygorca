@@ -3,7 +3,7 @@ import { isRuntimeOwnedSshTargetId } from '../../../../../shared/execution-host/
 import {
   getRuntimeSshAccess,
   type PublicKnownRuntimeEnvironment
-} from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+} from '#shared/remote-runtime/host-catalog/runtime-environments'
 import { resolveOwner, type WorkspaceOwnerRef } from '../../workspace/ownership/resolve-owner'
 import type { WorktreeOperationRouteState } from '../../workspace/ownership/worktree-operation-route'
 

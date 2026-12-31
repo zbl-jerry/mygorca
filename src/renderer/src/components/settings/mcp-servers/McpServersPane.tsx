@@ -11,12 +11,9 @@ import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-ho
 import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { botToolErrorMessage } from '@/components/bots/tools/bot-tools-client'
-import type { BotToolInput } from '../../../../../shared/bot-tools'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import {
-  mcpMoveRemovesFrom,
-  type DiscoveredMcpServer
-} from '../../../../../shared/mcp-servers/mcp-servers'
+import type { BotToolInput } from '#shared/bot-tools'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import { mcpMoveRemovesFrom, type DiscoveredMcpServer } from '#shared/mcp-servers/mcp-servers'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import {
   addMcpServer,
@@ -74,7 +71,7 @@ export function McpServersPane({
   const servers = useMcpServers(target, true)
   const { list, discovered, problems, error, refreshing, checkingProblems } = servers
   const { agents } = useMcpServerAgents(target)
-  const workspaces = useMcpHostWorkspaces(target, list?.projectBoundBotHomeKeys)
+  const { workspaces } = useMcpHostWorkspaces(target, list?.projectBoundBotHomeKeys)
   const [adding, setAdding] = useState(false)
   const [signingIn, setSigningIn] = useState<McpSignInServer | null>(null)
   const [moving, setMoving] = useState<ReadonlySet<string>>(new Set())

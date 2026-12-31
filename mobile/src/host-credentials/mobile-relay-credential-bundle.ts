@@ -6,7 +6,7 @@ import {
 } from '../transport/self-hosted-endpoint'
 import { Platform } from 'react-native'
 import * as z from 'zod'
-import type { DeviceCredentialInstalled } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
+import type { DeviceCredentialInstalled } from '#shared/remote-runtime/relay/mobile-relay-credential-contract'
 import type { MobileRelayPairingJournal } from '../pairing/mobile-relay-pairing-journal'
 import {
   deletePairingKeychainItem,

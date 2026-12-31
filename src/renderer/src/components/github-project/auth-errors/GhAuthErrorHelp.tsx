@@ -5,12 +5,12 @@ import { ExternalLink, RotateCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { CopyTextButton } from '@/components/clipboard/CopyTextButton'
 import { Button } from '@/components/ui/button'
-import type { GitHubProjectViewError } from '../../../../../shared/github/projects/project-result-types'
-import type { GhAuthDiagnostic } from '../../../../../shared/github/accounts/auth-types'
+import type { GitHubProjectViewError } from '#shared/github/projects/project-result-types'
+import type { GhAuthDiagnostic } from '#shared/github/accounts/auth-types'
 import {
   ghAuthLoginCommand,
   ghAuthRefreshCommand
-} from '../../../../../shared/github/projects/project-gh-auth-commands'
+} from '#shared/github/projects/project-gh-auth-commands'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { projectViewErrorMessage } from './project-view-error-copy'
@@ -34,7 +34,7 @@ function refreshCommandForHost(host: string | null | undefined): string {
 // Environment cleanup commands differ between PowerShell on Windows and bash/zsh on macOS/Linux.
 const IS_WINDOWS = typeof navigator !== 'undefined' && /Win(dows|32|64)/i.test(navigator.userAgent)
 
-export function reloadOrcaRenderer(): void {
+function reloadOrcaRenderer(): void {
   void window.api.app.reload().catch((error) => {
     console.error(
       '[github-projects] Renderer reload refused:',
@@ -95,7 +95,7 @@ type Remediation = {
   docsUrl?: string
 }
 
-export function buildRemediation(
+function buildRemediation(
   errorMessage: string,
   kind: AuthErrorKind,
   diag: GhAuthDiagnostic | null,

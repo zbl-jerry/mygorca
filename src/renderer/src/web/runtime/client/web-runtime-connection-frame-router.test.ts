@@ -31,6 +31,7 @@ it('delivers a terminal snapshot before the text event that follows it in the sa
     method: 'terminal.multiplex',
     params: {},
     needsReplay: false,
+    awaitingFirstResponse: false,
     callbacks: {
       onBinary: (data) => delivered.push(data[0]),
       onResponse: () => delivered.push('driver')

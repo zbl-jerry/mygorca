@@ -13,6 +13,7 @@ import { selfHosted } from '@/lib/self-hosted'
 import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
 import { getSettingsHostServerName, type SettingsRenderContext } from './settings-render-context'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
+import { savedHostName } from '@/runtime/hosts/display/saved-host-name'
 import { SettingsHostScopeUnavailableNotice } from '../host-scope/SettingsHostScopePicker'
 
 export function renderAppearanceSettingsSection(
@@ -179,9 +180,7 @@ export function renderStatsSettingsSection(
   const hostTarget = model.settingsHostScope.target
   const hostName =
     hostTarget.kind === 'environment'
-      ? (model.runtimeEnvironments.find(
-          (environment) => environment.id === hostTarget.environmentId
-        )?.name ?? hostTarget.environmentId)
+      ? (savedHostName(model, hostTarget.environmentId) ?? hostTarget.environmentId)
       : null
   return (
     <SettingsSection

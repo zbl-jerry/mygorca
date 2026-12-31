@@ -42,6 +42,11 @@ export function GeneralConfirmationsSection({
         updateSettings({ skipDeleteWorktreeConfirm: !settings.skipDeleteWorktreeConfirm })
     },
     {
+      ...entries.thread,
+      checked: !settings.skipDeleteThreadConfirm,
+      onChange: () => updateSettings({ skipDeleteThreadConfirm: !settings.skipDeleteThreadConfirm })
+    },
+    {
       ...entries.automation,
       checked: !settings.skipDeleteAutomationConfirm,
       onChange: () =>

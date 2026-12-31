@@ -24,6 +24,7 @@ import {
 } from './mobile-relay-physical-client'
 import { isExplicitCredentialRejection } from '../transport/relay/relay-credential-eligibility'
 import { createRecoveringPairingRelayCandidate } from './pairing-relay-candidate'
+import { isConfirmed } from '../account/computers/computer-keys'
 import { assertCommittedInstall, relayHost } from './pairing-relay-host'
 import {
   relayCredentialProvision,
@@ -184,6 +185,23 @@ async function runRecovery(
   ) {
     await dependencies.clearJournal(journal.metadata.journalId)
     return recovered
+  }
+  // As for the opening itself: one the phone does not have yet needs a fresh answer.
+  if (openedBy !== undefined) {
+    if (!hosts) {
+      return 'deferred'
+    }
+    if (!hosts.some((one) => one.publicKeyB64 === host.publicKeyB64)) {
+      const { phoneAccount } = await import('../account/phone-account')
+      const known = await phoneAccount.computerKeys().catch(() => null)
+      if (!isConfirmed(known, host.publicKeyB64)) {
+        if (!known) {
+          return 'deferred'
+        }
+        await dependencies.clearJournal(journalId).catch(() => {})
+        return 'abandoned'
+      }
+    }
   }
 
   const priorToken = selfHosted ? undefined : bundle?.current.token

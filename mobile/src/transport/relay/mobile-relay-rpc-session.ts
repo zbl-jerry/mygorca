@@ -22,7 +22,7 @@ import {
   type RpcRequestFrame
 } from '../rpc/rpc-envelope-fields'
 import { openRpcRequestBudget, resolvePostConnectRequestTimeout } from '../rpc/rpc-request-budget'
-import { isRpcResponse } from '../../../../src/shared/remote-runtime/rpc/rpc-response-shape'
+import { isRpcResponse } from '#shared/remote-runtime/rpc/rpc-response-shape'
 import { RelayDialStageTracker } from './relay-dial-stage'
 import { RelayPendingRequests } from './relay-pending-requests'
 import { MobileRelayConnectWaiters } from './mobile-relay-connect-waiters'

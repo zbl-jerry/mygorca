@@ -169,7 +169,9 @@ export async function runAutomationLaunch<Target extends RunTarget>(
     const linked = ctx.transition({
       status: 'dispatching',
       ...launchRunTarget,
-      launchedAt: dispatchedAt
+      launchedAt: dispatchedAt,
+      // Why: a failed prompt delivery below must not lose the precheck that already passed.
+      precheckResult
     })
     if (!linked.applied) {
       return linked.run

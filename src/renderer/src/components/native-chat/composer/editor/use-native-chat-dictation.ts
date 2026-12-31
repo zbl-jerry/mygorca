@@ -1,6 +1,7 @@
 import { selfHosted } from '@/lib/self-hosted'
 import { useExternalVoice } from './use-external-voice'
 import { useCallback, useState, type RefObject } from 'react'
+import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { dispatchDictationControl } from '../../../dictation/dictation-control-events'
 
@@ -24,7 +25,8 @@ export function useNativeChatDictation(
     dictationState === 'starting' ||
     dictationState === 'listening' ||
     dictationState === 'stopping'
-  const dictationDisabled = !isDictating && (disabled || voiceSettings?.enabled !== true)
+  const dictationDisabled =
+    !isDictating && (disabled || (isPairedWebClientWindow() && !voiceSettings?.enabled))
   const focusForDictation = useCallback(() => textareaRef.current?.focus(), [textareaRef])
   const toggleDictation = useCallback(() => {
     if (isDictating) {

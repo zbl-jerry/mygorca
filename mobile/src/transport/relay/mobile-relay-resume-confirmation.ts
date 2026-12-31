@@ -115,7 +115,7 @@ export function createMobileRelayResumeConfirmationTracker(args: {
   }
 }
 
-export type ResumeConfirmationWaitOutcome<T> =
+type ResumeConfirmationWaitOutcome<T> =
   | { status: 'confirmed'; value: T }
   | { status: 'failed' }
   | { status: 'released-early' }

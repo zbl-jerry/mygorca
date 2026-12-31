@@ -39,7 +39,7 @@ type GiteaPreflightStatus = {
   tokenConfigured: boolean
 }
 
-export function tokenApiStatusFromPreflight(
+function tokenApiStatusFromPreflight(
   status: TokenApiPreflightStatus | undefined
 ): AzureDevOpsStatus {
   if (!status?.configured) {

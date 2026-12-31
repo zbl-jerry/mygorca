@@ -4,7 +4,7 @@ import { GH_TOKEN_ENV_KEYS, snapshotGhEnv } from '../../self-hosted/github-envir
 // narrower environment (`passEnv`) and let the UI name the credential-like variables a recipe sees.
 
 /** Variables every recipe keeps even with `passEnv`, so shells and provider CLIs still start. */
-export const RECIPE_BASE_ENV_NAMES: readonly string[] = [
+const RECIPE_BASE_ENV_NAMES: readonly string[] = [
   'PATH',
   'HOME',
   'USER',

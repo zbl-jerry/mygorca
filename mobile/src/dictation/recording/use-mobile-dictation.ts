@@ -89,12 +89,15 @@ export function useMobileDictation(options: UseMobileDictationOptions): UseMobil
     (next: DictationStatus, keepText = next === 'recording' || next === 'processing') => {
       statusRef.current = next
       setStatus(next)
-      setTranscriptSoFar((text) => (keepText ? text : ''))
+      if (!keepText) {
+        keptTranscript.clear()
+        setTranscriptSoFar('')
+      }
       if (next !== 'recording' && next !== 'processing') {
         clearEngine()
       }
     },
-    [clearEngine]
+    [clearEngine, keptTranscript]
   )
 
   const setKeptFailure = useCallback((next: MobileDictationKeptFailure | null) => {
@@ -130,6 +133,8 @@ export function useMobileDictation(options: UseMobileDictationOptions): UseMobil
     }
   }, [capture])
 
+  const meter = useMobileDictationMeter(capture, status === 'recording')
+
   const run = useMemo<MobileDictationRun>(() => {
     const created: MobileDictationRun = {
       status: statusRef,
@@ -151,6 +156,7 @@ export function useMobileDictation(options: UseMobileDictationOptions): UseMobil
       onAudioLimitReached: onAudioLimitReachedRef,
       worktreeId: worktreeIdRef,
       keptTranscript,
+      lastSpeechAt: meter.lastSpeechAt,
       applyStatus,
       showEngine,
       closeDictationAudio,
@@ -159,7 +165,7 @@ export function useMobileDictation(options: UseMobileDictationOptions): UseMobil
         failActiveMobileDictation(created, dictationId, err)
     }
     return created
-  }, [applyStatus, closeDictationAudio, keptTranscript, reportError, showEngine])
+  }, [applyStatus, closeDictationAudio, keptTranscript, meter, reportError, showEngine])
 
   useMobileDictationAudioChunks(capture, run)
 
@@ -175,9 +181,9 @@ export function useMobileDictation(options: UseMobileDictationOptions): UseMobil
     // Speech is held from the tap, so a stop before the host answers finishes once it does.
     if (statusRef.current === 'starting') {
       stopWhenStartedRef.current = true
-      return
+    } else if (statusRef.current === 'recording') {
+      await finishDictation(dictationSessionErrorMessage('no-speech'))
     }
-    await finishDictation(dictationSessionErrorMessage('no-speech'))
   }, [finishDictation])
 
   const start = useCallback(
@@ -197,9 +203,10 @@ export function useMobileDictation(options: UseMobileDictationOptions): UseMobil
       // A new dictation replaces a failed one's kept recording.
       setKeptFailure(null)
       recordingRef.current.clear()
+      meter.forgetSpeech()
       await startMobileDictation(run, capture, setupIfHost)
     },
-    [capture, run, setKeptFailure]
+    [capture, meter, run, setKeptFailure]
   )
 
   const retry = useCallback(async () => {
@@ -291,6 +298,6 @@ export function useMobileDictation(options: UseMobileDictationOptions): UseMobil
     retry,
     stop,
     cancel,
-    meter: useMobileDictationMeter(capture, status === 'recording')
+    meter
   }
 }

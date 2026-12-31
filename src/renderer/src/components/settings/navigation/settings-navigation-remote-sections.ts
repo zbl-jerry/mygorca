@@ -18,8 +18,8 @@ import {
   PROJECT_SETTINGS_SECTION_ID,
   type SettingsNavSection
 } from '@/components/settings/navigation/settings-navigation-types'
-import { getRepoKindLabel } from '../../../../../shared/repository/repo-kind'
-import type { Repo } from '../../../../../shared/repository/repo-types'
+import { getRepoKindLabel } from '#shared/repository/repo-kind'
+import type { Repo } from '#shared/repository/repo-types'
 import {
   Blocks,
   Bug,

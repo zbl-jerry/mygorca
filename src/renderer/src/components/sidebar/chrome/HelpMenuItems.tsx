@@ -24,13 +24,13 @@ import {
   getUpdateCheckClickOptions,
   getUpdateCheckHint
 } from '@/app-shell/updates/update-check-click-options'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { openHelpLink } from './help-link-open'
-import type { HelpMenuDividers, SetupMilestones } from './help-menu-controller'
+import type { HelpMenuScope, SetupMilestones } from './help-menu-controller'
 import { appStoreActions } from '@/store/actions'
 import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
 import { selfHosted } from '@/lib/self-hosted'
 import { hasMygo } from '@/web/preload-api/mygo'
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { isMygoUpdateBusy, useMygoUpdateState } from '@/app-shell/updates/use-mygo-update-state'
 
 const DOCS_URL = 'https://orca.dev/docs'
@@ -154,14 +154,14 @@ export function MilestonesMenuItemContent({
 
 export function HelpMenuItems({
   milestones,
-  dividers,
+  scope,
   isRestartingOrca,
   onRestartOrca,
   onOpenFeedback,
   lastShowOnboardingAtRef
 }: {
   milestones: SetupMilestones | null
-  dividers: HelpMenuDividers
+  scope: HelpMenuScope
   isRestartingOrca: boolean
   onRestartOrca: () => void
   onOpenFeedback: () => void
@@ -206,8 +206,7 @@ export function HelpMenuItems({
     void window.api.updater.check(getUpdateCheckClickOptions(modifiers))
   }
 
-  // Dividers that only the standalone Help menu shows.
-  const innerSeparator = dividers === 'default' ? <DropdownMenuSeparator /> : null
+  const showAll = scope === 'all'
 
   return (
     <>
@@ -215,8 +214,8 @@ export function HelpMenuItems({
         <Keyboard className="size-3.5" />
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.e565171a7c', 'Keyboard Shortcuts')}
       </DropdownMenuItem>
-      {innerSeparator}
-      {!selfHosted ? (
+      {showAll ? <DropdownMenuSeparator /> : null}
+      {showAll && !selfHosted && !web ? (
         <DropdownMenuItem onSelect={onOpenFeedback}>
           <MessageSquareText className="size-3.5" />
           {t('auto.components.sidebar.SidebarSettingsHelpMenu.4cf5b868d7', 'Send Feedback')}
@@ -231,8 +230,12 @@ export function HelpMenuItems({
         <School className="size-3.5" />
         {t('auto.components.sidebar.SidebarSettingsHelpMenu.b7e4d2a19c', 'Onboarding')}
       </DropdownMenuItem>
-      <HelpExternalMenuItems showInnerSeparator={dividers === 'default'} />
-      <DropdownMenuSeparator />
+      {showAll ? (
+        <>
+          <HelpExternalMenuItems showInnerSeparator />
+          <DropdownMenuSeparator />
+        </>
+      ) : null}
       {canCheckForUpdates && (
         <>
           <DropdownMenuItem
@@ -252,7 +255,7 @@ export function HelpMenuItems({
             )}
             {t('auto.components.sidebar.SidebarSettingsHelpMenu.29c56f30ee', 'Check for Updates')}
           </DropdownMenuItem>
-          {innerSeparator}
+          {showAll ? <DropdownMenuSeparator /> : null}
         </>
       )}
       <DropdownMenuItem onSelect={onRestartOrca} disabled={isRestartingOrca}>

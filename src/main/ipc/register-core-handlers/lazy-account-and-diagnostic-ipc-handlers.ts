@@ -15,7 +15,7 @@ const LOCAL_DIAGNOSTICS_CHANNELS = [
   'diagnostics:discardBundlePreview'
 ] as const
 
-const DIAGNOSTICS_CHANNELS = [
+export const DIAGNOSTICS_CHANNELS = [
   ...LOCAL_DIAGNOSTICS_CHANNELS,
   'diagnostics:uploadBundle',
   'diagnostics:deleteBundle'
@@ -36,7 +36,7 @@ export function registerLazyDeveloperPermissionHandlers(): void {
   })
 }
 
-const COMPUTER_USE_PERMISSION_CHANNELS = [
+export const COMPUTER_USE_PERMISSION_CHANNELS = [
   'computerUsePermissions:openSetup',
   'computerUsePermissions:getStatus',
   'computerUsePermissions:reset'
@@ -166,5 +166,24 @@ function registerCredentialHandlers(rateLimits: RateLimitService): void {
   registerLazyIpcHandleGroup(COPILOT_ACCOUNT_CHANNELS, async (ipc) => {
     const { registerCopilotAccountHandlers } = await import('../accounts/copilot-accounts')
     registerCopilotAccountHandlers(ipc)
+  })
+}
+
+export function registerLazyDiagnosticsHandlers(): void {
+  registerLazyIpcHandleGroup(DIAGNOSTICS_CHANNELS, async (ipc) => {
+    const { registerDiagnosticsHandlers } = await import('../diagnostics')
+    registerDiagnosticsHandlers(ipc)
+  })
+
+  registerLazyIpcHandleGroup(['diagnostics:readFrameWindowState'], async (ipc) => {
+    const { registerFrameWindowStateHandler } = await import('../frame-window-state')
+    registerFrameWindowStateHandler(ipc)
+  })
+}
+
+export function registerLazyComputerUsePermissionHandlers(): void {
+  registerLazyIpcHandleGroup(COMPUTER_USE_PERMISSION_CHANNELS, async (ipc) => {
+    const { registerComputerUsePermissionHandlers } = await import('../computer-use-permissions')
+    registerComputerUsePermissionHandlers(ipc)
   })
 }

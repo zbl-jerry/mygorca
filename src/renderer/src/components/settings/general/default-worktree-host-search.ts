@@ -1,13 +1,10 @@
-import {
-  isOwnedSshTargetId,
-  normalizeHostPart
-} from '../../../../../shared/execution-host/execution-host'
-import { normalizeDefaultWorktreeHostId } from '../../../../../shared/execution-host/default-worktree-host'
+import { isOwnedSshTargetId, normalizeHostPart } from '#shared/execution-host/execution-host'
+import { normalizeDefaultWorktreeHostId } from '#shared/execution-host/default-worktree-host'
 import {
   isEphemeralVmRuntimeEnvironment,
   type PublicKnownRuntimeEnvironment
-} from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+} from '#shared/remote-runtime/host-catalog/runtime-environments'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { hasMygo } from '@/web/preload-api/mygo'
 import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'

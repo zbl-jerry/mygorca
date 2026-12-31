@@ -31,7 +31,7 @@ function onlySignedOutAtChanged(
 }
 
 /** Account changes invalidate probe answers even when the account path stays the same. */
-export function expireAgentModelCatalogFailuresForSettings(
+function expireAgentModelCatalogFailuresForSettings(
   store: Pick<AgentModelCatalogStore, 'expireScopes'>,
   updates: Partial<GlobalSettings>,
   previous?: Partial<Pick<GlobalSettings, 'claudeManagedAccounts' | 'codexManagedAccounts'>>
@@ -96,7 +96,7 @@ function launchKeys(
   return keys
 }
 
-export function agentsWithChangedLaunchSettings(
+function agentsWithChangedLaunchSettings(
   previous: AgentLaunchSettings,
   next: AgentLaunchSettings
 ): string[] {

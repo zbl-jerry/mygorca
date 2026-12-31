@@ -128,6 +128,8 @@ export type RpcRequest = {
   orchestrationPeerRun?: unknown
   compatibilityInvocationId?: string
   orchestrationCompatibilityEvidence?: OrchestrationCompatibilityEvidence
+  /** Only for `memberTurnRefuses`: nothing else treats the call as that chat's. */
+  memberCheckChat?: string
   // Untrusted wire evidence; runtime-source-admission validates it.
   expectedRuntimeSource?: unknown
   expectedRuntimeId?: unknown
@@ -167,6 +169,8 @@ export type RpcContext = {
   pairedDeviceId?: string
   // The paired device's own socket, signed in with a credential no other client holds.
   pairedDeviceHeldByOneClient?: boolean
+  // When that device was first paired, in epoch ms.
+  pairedDeviceSince?: () => number
   // Delegated phones use their parent desktop's workspaces.
   pairedDeviceParentId?: string
   // Host-assigned transport identity; absent means the caller could not be established.

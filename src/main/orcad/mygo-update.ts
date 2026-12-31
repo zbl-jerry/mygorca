@@ -106,7 +106,7 @@ export async function stopForMygoUpdate(
     if (!requestMygoUpdateShutdown({ run: () => replyFlushed, deadlineMs: 2_000 })) {
       throw new Error('Local host shutdown handler is unavailable')
     }
-    rpc.fenceForIdleStop()
+    rpc.fenceForIdleStop(true)
     return true
   } finally {
     lease.release()

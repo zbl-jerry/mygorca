@@ -1,6 +1,6 @@
 import '../assets/renderer.css'
 
-import { Suspense, useMemo, useState } from 'react'
+import { Suspense, useState } from 'react'
 import { ignoreAnimationIterationEvents } from '@/app-shell/startup/ignore-animation-iteration-events'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import ReactDOM from 'react-dom/client'
@@ -9,6 +9,7 @@ import { MIGRATED_DEVICE_TOKEN_PREFIX } from './runtime/security/web-runtime-cre
 import WebConnect from './pairing/WebConnect'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
 import {
+  readPairingLinkProblem,
   clearPairingInputFromAddressBar,
   decideWebPairingStartup,
   parseWebPairingInput,
@@ -60,76 +61,81 @@ type WebRootProps = {
 }
 
 function WebRoot({ keylessPairingRevision }: WebRootProps): React.JSX.Element {
-  const initialPairingInput = useMemo(() => {
+  const [startupState, setStartupState] = useState<
+    | { kind: 'ready' }
+    | { kind: 'invalid-local-pairing' }
+    | {
+        kind: 'connect'
+        initialPairingInput: string | null
+        pairingLinkProblem: ReturnType<typeof readPairingLinkProblem>
+        confirmReplacingSavedServer: boolean
+        canKeepSavedServer: boolean
+      }
+  >(() => {
     const { search, hash } = window.location
-    if (hasMygo() && (search || (hash && !hash.startsWith('#pairing=')))) {
-      clearPairingInputFromAddressBar()
-      return null
-    }
-    return readPairingInputFromLocation(window.location)
-  }, [])
-  // Why: current runtime links carry scope metadata. Runtime-scope offers keep
-  // the instant save path; mobile/legacy-unknown offers must be shown/probed.
-  const startupDecision = useMemo(() => {
-    const storedEnvironment = readStoredWebRuntimeEnvironment()
+    const initialPairingInput =
+      hasMygo() && (search || (hash && !hash.startsWith('#pairing=')))
+        ? (clearPairingInputFromAddressBar(), null)
+        : readPairingInputFromLocation(window.location)
+    const stored = readStoredWebRuntimeEnvironment()
     if (hasMygo()) {
       clearPairingInputFromAddressBar()
       if (initialPairingInput) {
         const offer = parseWebPairingInput(initialPairingInput)
         if (offer?.scope !== 'runtime' || !isMygoLocalEndpoint(offer.endpoint)) {
-          return { kind: 'invalid-local-pairing' } as const
+          return { kind: 'invalid-local-pairing' }
         }
-      } else if (!isSavedLocalPairing(storedEnvironment)) {
-        return { kind: 'invalid-local-pairing' } as const
+      } else if (!isSavedLocalPairing(stored)) {
+        return { kind: 'invalid-local-pairing' }
       }
     }
-    const decision = decideWebPairingStartup({ initialPairingInput, storedEnvironment })
-    if (
+    const canUseSavedServer =
+      stored !== null && pairingRevisionOf(stored) !== keylessPairingRevision
+    const decision = decideWebPairingStartup({ initialPairingInput, storedEnvironment: stored })
+    const hasPairingInput =
       decision.kind === 'auto-save-runtime-offer' ||
       decision.kind === 'confirm-replace-saved-server' ||
       (decision.kind === 'show-connect' && decision.initialPairingInput !== null)
-    ) {
+    if (hasPairingInput) {
       clearPairingInputFromAddressBar()
     }
-    return decision
-  }, [initialPairingInput])
-  const [hasEnvironment, setHasEnvironment] = useState(() => {
-    if (startupDecision.kind === 'auto-save-runtime-offer') {
+    // Only replace a usable saved server after WebConnect succeeds (MyGo local offers are already validated).
+    if (decision.kind === 'auto-save-runtime-offer' && (!canUseSavedServer || hasMygo())) {
       saveStoredWebRuntimeEnvironment(
         createStoredWebRuntimeEnvironment({
           name: selfHosted ? 'Mygorca Server' : 'Orca Server',
-          offer: startupDecision.offer,
-          previousEnvironment: readStoredWebRuntimeEnvironment()
+          offer: decision.offer,
+          previousEnvironment: stored
         })
       )
-      return true
+      return { kind: 'ready' }
     }
-    // Why keep it stored: re-pairing reuses its id, which this browser's saved sessions are keyed by.
-    const stored = readStoredWebRuntimeEnvironment()
-    return (
-      startupDecision.kind === 'use-stored-environment' &&
-      stored !== null &&
-      pairingRevisionOf(stored) !== keylessPairingRevision
-    )
+    if (decision.kind === 'use-stored-environment' && canUseSavedServer) {
+      return { kind: 'ready' }
+    }
+    if (hasMygo() && decision.kind === 'use-stored-environment') {
+      return { kind: 'invalid-local-pairing' }
+    }
+    return {
+      kind: 'connect',
+      initialPairingInput: hasPairingInput ? initialPairingInput : null,
+      pairingLinkProblem: hasPairingInput ? null : readPairingLinkProblem(window.location),
+      confirmReplacingSavedServer: decision.kind === 'confirm-replace-saved-server',
+      canKeepSavedServer: canUseSavedServer
+    }
   })
 
-  if (
-    startupDecision.kind === 'invalid-local-pairing' ||
-    (hasMygo() && !hasEnvironment && startupDecision.kind === 'use-stored-environment')
-  ) {
+  if (startupState.kind === 'invalid-local-pairing') {
     return <MygoStartupError storage={false} />
   }
-  if (!hasEnvironment) {
+  if (startupState.kind === 'connect') {
     return (
       <WebConnect
-        initialPairingInput={
-          startupDecision.kind === 'show-connect' ||
-          startupDecision.kind === 'confirm-replace-saved-server'
-            ? startupDecision.initialPairingInput
-            : null
-        }
-        confirmReplacingSavedServer={startupDecision.kind === 'confirm-replace-saved-server'}
-        onConnected={() => setHasEnvironment(true)}
+        initialPairingInput={startupState.initialPairingInput}
+        pairingLinkProblem={startupState.pairingLinkProblem}
+        confirmReplacingSavedServer={startupState.confirmReplacingSavedServer}
+        canKeepSavedServer={startupState.canKeepSavedServer}
+        onConnected={() => setStartupState({ kind: 'ready' })}
       />
     )
   }

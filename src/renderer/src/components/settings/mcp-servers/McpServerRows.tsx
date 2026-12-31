@@ -12,10 +12,7 @@ import {
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { BotToolLogo } from '@/components/bots/apps/BotToolLogo'
-import {
-  mcpMoveRemovesFrom,
-  type DiscoveredMcpServer
-} from '../../../../../shared/mcp-servers/mcp-servers'
+import { mcpMoveRemovesFrom, type DiscoveredMcpServer } from '#shared/mcp-servers/mcp-servers'
 import type { McpRowStatus } from './mcp-server-words'
 import type { McpServerView } from '@/runtime/mcp-servers/mcp-servers-client'
 import type { McpServersState } from './use-mcp-servers'
@@ -27,7 +24,7 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 const ROW_BODY = 'flex min-h-[42px] w-full items-center gap-3'
 const ROW = `${ROW_BODY} text-left outline-none focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring/50`
 
-export const MCP_STATUS_DOT: Record<McpRowStatus['tone'], string | null> = {
+const MCP_STATUS_DOT: Record<McpRowStatus['tone'], string | null> = {
   success: null,
   attention: 'bg-status-warning',
   failed: 'bg-destructive'

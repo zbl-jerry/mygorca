@@ -14,7 +14,7 @@ import {
   saveNotificationDeliveryPreferences,
   type NotificationDeliveryPreferences
 } from './delivery-policy/notification-delivery-preferences'
-import { NOTIFICATIONS_REMOTE_PUSH_RUNTIME_CAPABILITY as NOTIFICATIONS_REMOTE_PUSH_CAPABILITY } from '../../../src/shared/remote-runtime/protocol/mobile-runtime-capabilities'
+import { NOTIFICATIONS_REMOTE_PUSH_RUNTIME_CAPABILITY as NOTIFICATIONS_REMOTE_PUSH_CAPABILITY } from '#shared/remote-runtime/protocol/mobile-runtime-capabilities'
 import type { UnvalidatedRpcRequestPort } from '../transport/rpc/unvalidated-rpc-request-port'
 import { startRuntimeCapabilityProbe } from '../transport/connection/runtime-capability-probe'
 import {
@@ -22,8 +22,8 @@ import {
   sendUnregister
 } from './push-registration/mobile-push-registration-operations'
 import {
-  loadPushNotificationsEnabled,
   loadRemotePushHostRegistrations,
+  readPushNotificationsPreference,
   savePushNotificationsEnabled,
   saveRemotePushHostRegistrations
 } from '../storage/preferences'
@@ -56,6 +56,11 @@ let registrationRecords: RegistrationRecords | null = null
 let tokenPromise: Promise<MobilePushToken | null> | null = null
 // A late registration must not overwrite a newer preference or consent choice.
 let consentGeneration = 0
+let pendingConsentWrites = 0
+
+export function getPushConsentGeneration(): number {
+  return consentGeneration
+}
 
 function hostState(hostId: string): HostPushState {
   let state = hostsById.get(hostId)
@@ -101,7 +106,7 @@ async function currentToken(): Promise<MobilePushToken | null> {
   return tokenPromise
 }
 
-async function reconcileHost(hostId: string): Promise<void> {
+async function reconcileHost(hostId: string): Promise<number | void> {
   const state = hostsById.get(hostId)
   const client = state?.connection.client
   if (!state || !client) {
@@ -120,7 +125,7 @@ async function reconcileHost(hostId: string): Promise<void> {
       current.registered.delete(hostId)
     })
     // A preference change can invalidate a register without disabling push.
-    if (!(await loadPushNotificationsEnabled())) {
+    if (!(await readPushNotificationsPreference()).value) {
       return
     }
   }
@@ -141,7 +146,12 @@ async function reconcileHost(hostId: string): Promise<void> {
   if (!state.supported || !isCurrent()) {
     return
   }
-  if (!(await loadPushNotificationsEnabled())) {
+  const preference = await readPushNotificationsPreference()
+  // A temporary storage error is not a decision to disable push.
+  if (!preference.loaded) {
+    return
+  }
+  if (!preference.value) {
     // Saved consent recovers a disable even if its pending-record write failed.
     if (await sendUnregister(client, REQUEST_TIMEOUT_MS)) {
       await mutateRecords((current) => {
@@ -170,7 +180,17 @@ async function reconcileHost(hostId: string): Promise<void> {
   ) {
     return
   }
-  if (!(await sendRegister(client, token, filter)) || hostsById.get(hostId) !== state) {
+  const result = await sendRegister(client, token, filter)
+  if (
+    result === 'gateway_unreachable' &&
+    generation === consentGeneration &&
+    pendingConsentWrites === 0 &&
+    !value.registered.has(hostId) &&
+    !value.pending.has(hostId)
+  ) {
+    return generation
+  }
+  if (result !== 'registered' || hostsById.get(hostId) !== state) {
     return
   }
   if (generation !== consentGeneration) {
@@ -189,10 +209,24 @@ function enqueueReconcile(hostId: string): Promise<void> {
     state.connection.support?.complete(false)
     return state.chain
   }
-  state.chain = state.chain
+  const registration = state.connection.support?.registration
+  const run: Promise<void> = state.chain
     .then(() => (hostsById.get(hostId) === state ? reconcileHost(hostId) : undefined))
-    .catch(() => console.warn('[push] Failed to reconcile notification registration'))
-  return state.chain
+    .catch(() => {
+      console.warn('[push] Failed to reconcile notification registration')
+    })
+    .then((generation) => {
+      if (registration?.pending === run) {
+        registration.pending = null
+        registration.gatewayUnreachableGeneration = generation ?? null
+      }
+    })
+  if (registration) {
+    registration.pending = run
+    registration.gatewayUnreachableGeneration = null
+  }
+  state.chain = run
+  return run
 }
 
 async function reconcileAllHosts(): Promise<void> {
@@ -233,10 +267,20 @@ export function attachPushRegistration(
   }
 }
 
+// A reconnect or token refresh can retry registration before the new setting is visible.
+async function saveConsent(write: () => Promise<void>): Promise<void> {
+  consentGeneration++
+  pendingConsentWrites++
+  try {
+    await write()
+  } finally {
+    pendingConsentWrites--
+  }
+}
+
 // Consent completion covers local persistence; host reconciliation runs in the background.
 export async function setRemotePushEnabled(enabled: boolean): Promise<void> {
-  consentGeneration++
-  await savePushNotificationsEnabled(enabled)
+  await saveConsent(() => savePushNotificationsEnabled(enabled))
   try {
     await mutateRecords((current) => {
       if (!enabled) {
@@ -255,9 +299,8 @@ export async function setRemotePushEnabled(enabled: boolean): Promise<void> {
 export async function setNotificationDeliveryPreferences(
   value: NotificationDeliveryPreferences
 ): Promise<void> {
-  consentGeneration++
-  await saveNotificationDeliveryPreferences(value)
-  await reconcileAllHosts()
+  await saveConsent(() => saveNotificationDeliveryPreferences(value))
+  void reconcileAllHosts()
 }
 
 // Offline hosts retain the registration until unpaired or its mobile-use lease expires.

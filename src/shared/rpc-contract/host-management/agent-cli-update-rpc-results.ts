@@ -2,11 +2,8 @@ import type {
   AgentCliUpdateCheckResult,
   AgentCliUpdateRunResult
 } from '../../agent-launch/installation/agent-cli-update'
-import type {
-  AgentCliAutoUpdateState,
-  AgentCliPolicy,
-  AgentCliUpdateMode
-} from '../../updater/agent-cli-update-mode'
+import type { AgentCliAutoUpdateState, AgentCliPolicy } from '../../updater/agent-cli-update-mode'
+import type { AgentCliUpdateMode } from '../../updater/automatic-update-mode'
 
 export type AgentCliConsentReply = {
   revision: string

@@ -70,7 +70,11 @@ export async function reuseAutomationChat(
         throw preparationError?.error
       }
       const selected = store.selectWritableRecord(id)
-      if (selected.kind === 'missing' && !store.readOnly) {
+      const move = selected.kind === 'unreadable' ? store.chatMove(id) : undefined
+      if (move?.state === 'locked') {
+        throw new AutomationRunLaunchError(automationRunFailure('chatMoveInProgress'))
+      }
+      if ((selected.kind === 'missing' || move?.state === 'moved') && !store.readOnly) {
         continue
       }
       if (selected.kind !== 'writable' || store.isSessionUnreadable(id)) {

@@ -21,7 +21,7 @@ import {
 } from './legacy-opencode-go-api-key-migration'
 import { isPlainRecord } from '#shared/validation/plain-record'
 
-export type ProfileSecretsForHydration = {
+type ProfileSecretsForHydration = {
   unseals: ProtectedSecretCiphertext[]
   seals: ProtectedSecretPlaintext[]
 }

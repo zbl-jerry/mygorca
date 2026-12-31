@@ -13,6 +13,7 @@ import { sessionBelongsToServer } from '../cloud-session/profile-cloud-session-s
 import { requiresExplicitCloudServiceUrl } from './profile-cloud-server-preferences'
 import {
   invalidateCloudSessionChanges,
+  loadCloudSessionOnMiss,
   readCloudSession,
   signInCloudSession,
   signOutCloudSession
@@ -47,6 +48,7 @@ import {
 
 import {
   commitExchangedCloudSession,
+  pendingAccountCommit,
   type CloudSessionCommitGuards
 } from '../cloud-session/profile-cloud-session-commit'
 import * as connectAttempts from './profile-cloud-connect-attempts'
@@ -167,13 +169,19 @@ export async function signOutCurrentOrcaProfile(
   endOrcaCloudSignInProgress()
   const active = ensureActiveOrcaProfile(userDataPath)
   const configState = getOrcaCloudAuthConfig()
-  const session = readCloudSession(active.profile.id, userDataPath)
+  // A superseded account change restores the old session before we revoke it.
+  const pending = pendingAccountCommit(active.profile.id, userDataPath)
+  if (pending) {
+    await pending
+  }
+  const load = loadCloudSessionOnMiss(active.profile.id, userDataPath)
+  const session = load ? await load : readCloudSession(active.profile.id, userDataPath)
   // Fence before network I/O so in-flight refreshes cannot save after sign-out.
   invalidateCloudSessionChanges(active.profile.id, userDataPath)
   if (
     !isOrcaCloudDevAuthEnabled() &&
     configState.configured &&
-    session.status === 'found' &&
+    session?.status === 'found' &&
     sessionBelongsToServer(session.session, configState.config)
   ) {
     await leaveAccount(userDataPath, configState.config, active.profile.cloud, session.session)

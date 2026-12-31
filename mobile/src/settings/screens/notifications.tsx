@@ -24,12 +24,11 @@ export default function NotificationSettingsPage() {
       }
     >
       {(enabled) => (
-        <>
-          <NativeNotificationDeliverySettings enabled={enabled} />
-          {!selfHosted && (
+        <NativeNotificationDeliverySettings enabled={enabled}>
+          {!selfHosted ? (
             <NotificationDisplayTest onTroubleshoot={() => router.push('/troubleshoot')} />
-          )}
-        </>
+          ) : null}
+        </NativeNotificationDeliverySettings>
       )}
     </NotificationsScreen>
   )

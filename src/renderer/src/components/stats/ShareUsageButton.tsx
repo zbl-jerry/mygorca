@@ -5,7 +5,7 @@ import { Button } from '../ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '../ui/dialog'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '../ui/tooltip'
 import { ShareUsageCard, type ShareUsageCardProps } from './ShareUsageCard'
-import { getTotalTokens } from './share-card-utils'
+import { getTotalTokens } from './usage-token-total'
 import { formatTokens } from './usage-formatters'
 import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
 import { selfHosted } from '@/lib/self-hosted'
@@ -115,7 +115,7 @@ export function ShareUsageButton(props: ShareUsageButtonProps): React.JSX.Elemen
     const lines = [
       `My ${rangeLabel} ${providerName} usage via ${selfHosted ? 'Mygorca' : '@orca_build'}`,
       '',
-      `${formatTokens(totalTokens)} tokens · ${costStr} est. cost`,
+      `${formatTokens(totalTokens, 'en-US')} tokens · ${costStr} est. cost`,
       '',
       selfHosted ? MYGORCA_GITHUB_URL.replace(/^https?:\/\//, '') : 'github.com/stablyai/orca'
     ]

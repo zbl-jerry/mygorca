@@ -12,12 +12,12 @@ import {
   UNRESOLVED_OWNER_HOST_ID,
   toRuntimeExecutionHostId,
   type ExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
-import { windowsRuntimeDefaultWslDistro } from '../../../../../shared/execution-host/windows-runtime-default-wsl-distro'
-import { sameWslDistroName } from '../../../../../shared/file-access/windows-path-access'
+} from '#shared/execution-host/execution-host'
+import { windowsRuntimeDefaultWslDistro } from '#shared/execution-host/windows-runtime-default-wsl-distro'
+import { sameWslDistroName } from '#shared/file-access/windows-path-access'
 import type { BotCreateHost } from './bot-create-hosts'
 
-export type BotCreateDefaultHost = {
+type BotCreateDefaultHost = {
   hostId: ExecutionHostId
   mygoLocalHostId?: ExecutionHostId
   /** The owner's default host when it can't take a bot now, so New bot opened on this computer. */
@@ -26,7 +26,7 @@ export type BotCreateDefaultHost = {
 
 const THIS_COMPUTER: BotCreateDefaultHost = { hostId: LOCAL_EXECUTION_HOST_ID, unavailable: null }
 
-export function botCreateDefaultHost(input: {
+function botCreateDefaultHost(input: {
   hosts: readonly BotCreateHost[]
   /** The default host for new projects. */
   focusedHostId: ExecutionHostId

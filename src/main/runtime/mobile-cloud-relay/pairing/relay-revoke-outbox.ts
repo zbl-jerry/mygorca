@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import {
   hardenExistingSecureFile,
   writeSecureJsonFile
-} from '../../../../shared/secure-storage/secure-file'
+} from '#shared/secure-storage/secure-file'
 
 export type RelayDeviceBinding = {
   relayDirectorUrl?: string

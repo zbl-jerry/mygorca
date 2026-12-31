@@ -302,10 +302,14 @@ export const NOTEBOOK_METHODS = [
           resolve()
         }
         const abort = () => {
-          context.runtime.cleanupSubscription(subscriptionId)
+          context.runtime.parts.events.subscriptions.cleanup(subscriptionId)
           cleanup()
         }
-        context.runtime.registerSubscriptionCleanup(subscriptionId, cleanup, context.connectionId)
+        context.runtime.parts.events.subscriptions.register(
+          subscriptionId,
+          cleanup,
+          context.connectionId
+        )
         if (context.signal?.aborted) {
           return abort()
         }

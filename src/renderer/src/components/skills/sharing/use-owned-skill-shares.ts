@@ -1,7 +1,7 @@
 import { selfHosted } from '@/lib/self-hosted'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import type { SkillCloudOwnedShare } from '../../../../../shared/skills/sharing/skill-cloud-contract'
+import type { SkillCloudOwnedShare } from '#shared/skills/sharing/skill-cloud-contract'
 import { translate } from '@/i18n/i18n'
 
 function reconnectError(): string {

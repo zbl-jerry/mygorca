@@ -8,10 +8,7 @@ import { randomUUID } from 'node:crypto'
 import { dirname } from 'node:path'
 import { isFileMissing } from '#shared/errors/errno-code'
 import { writeRollingFileBackup } from '../filesystem/rolling-file-backup'
-import {
-  bestEffortFsyncDirectorySync,
-  fsyncFileSync
-} from '../../shared/secure-storage/secure-file'
+import { bestEffortFsyncDirectorySync, fsyncFileSync } from '#shared/secure-storage/secure-file'
 import {
   createDefaultLocalOrcaProfile,
   DEFAULT_LOCAL_ORCA_PROFILE_ID,
@@ -22,7 +19,7 @@ import {
   type OrcaProfileIndex,
   type OrcaProfileListState,
   type OrcaProfileSummary
-} from '../../shared/orca-profiles/orca-profiles'
+} from '#shared/orca-profiles/orca-profiles'
 import {
   getOrcaProfileDataFile,
   getOrcaProfileDirectory,
@@ -49,7 +46,7 @@ export type ActiveOrcaProfileState = {
 
 type ProfileReadMode = 'recover' | 'authorize'
 
-function readProfileIndexFile(
+export function readProfileIndexFile(
   indexPath: string,
   mode: ProfileReadMode = 'recover'
 ): OrcaProfileIndex | null {

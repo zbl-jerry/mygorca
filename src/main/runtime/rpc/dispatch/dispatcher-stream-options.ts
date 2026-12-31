@@ -15,6 +15,7 @@ export type RpcDispatchStreamingOptions = Pick<
   | 'clientId'
   | 'pairedDeviceId'
   | 'pairedDeviceHeldByOneClient'
+  | 'pairedDeviceSince'
   | 'pairedDeviceParentId'
   | 'caller'
   | 'plugin'
@@ -64,7 +65,7 @@ export function rpcContextFromTransport(
     // Session tabs always need this fence. COMPAT(terminal request-addressed unsubscribe): terminal only for phones without `requestId`.
     // Capture before middleware yields to a replacement subscribe on the same connection.
     subscriptionRegistrationVersion: isRegistrationFencedUnsubscribe(request.method)
-      ? runtime.getSubscriptionRegistrationVersion()
+      ? runtime.parts.events.subscriptions.getRegistrationVersion()
       : undefined,
     structuredAgentCliSourceEvidence:
       request.method === 'agentSession.create'
@@ -77,6 +78,7 @@ export function rpcContextFromTransport(
     clientId: options?.clientId,
     pairedDeviceId: options?.pairedDeviceId,
     pairedDeviceHeldByOneClient: options?.pairedDeviceHeldByOneClient,
+    pairedDeviceSince: options?.pairedDeviceSince,
     pairedDeviceParentId: options?.pairedDeviceParentId,
     caller: resolveRpcCallerIdentity(options),
     plugin: options?.plugin,

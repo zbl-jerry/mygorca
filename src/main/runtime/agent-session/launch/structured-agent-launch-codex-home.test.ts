@@ -380,7 +380,7 @@ describe('structured chat selected CODEX_HOME (#63518)', () => {
     // WSL guest orcad (Linux, no local account services) reads the desktop-pushed Linux path.
     vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
     const wslRuntime = new OrcaRuntimeService(store)
-    wslRuntime.setHostAccountLaunchEnv({
+    wslRuntime.parts.host.accounts.setHostLaunchEnv({
       wslDistro: 'Ubuntu',
       claude: {
         CLAUDE_CONFIG_DIR: '/home/dev/.local/share/orca/claude-profiles/c1/home',

@@ -2,7 +2,7 @@ import { sessionBelongsToServer } from '../cloud-session/profile-cloud-session-s
 import type { OrcaProfileAuthStatus } from '../../../shared/orca-profiles/orca-profiles'
 import { englishTranslate } from '../../../shared/i18n/english-translate'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
-import { evaluateManagedAuthGate } from '../../../shared/orca-profiles/orca-managed-auth-gate'
+import { evaluateManagedAuthGate } from '#shared/orca-profiles/orca-managed-auth-gate'
 import type { ActiveOrcaProfileState } from '../profile-index-store'
 import { getManagedPolicyState } from '../managed-policy/managed-policy-state'
 import { getOrcaCloudAuthConfig, isOrcaCloudDevAuthEnabled } from './profile-cloud-auth-config'

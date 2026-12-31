@@ -1,7 +1,7 @@
 import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
 import type { StructuredAgentLaunchBasis } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import type { NamedPreparation } from '../../../codex-accounts/runtime-home/routing/named-codex-launch-home'
-import { isDefinitiveAbsence } from '../../../../shared/errors/definitive-filesystem-absence'
+import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
 import { fileStatSignature } from '../../../filesystem/file-stat-signature'
 import { join } from 'node:path'
 import { open, stat } from 'node:fs/promises'
@@ -14,9 +14,9 @@ import {
   requireLegacyAgentSessionAccountHome,
   type AgentSessionAccountHome,
   type AgentSessionLaunchedAccountRoute
-} from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
-import { normalizeRuntimePathForComparison } from '../../../../shared/file-access/cross-platform-path'
-import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+} from '#shared/agent-session/lifecycle/accounts/agent-session-account-home'
+import { normalizeRuntimePathForComparison } from '#shared/file-access/cross-platform-path'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { normalizeCodexRuntimeSelection } from '../../../codex-accounts/account-management/runtime-selection'
 import type { AgentSessionLaunchAccountProof } from '../../../runtime/agent-session/ownership/agent-session-owner-proof'
 import type {

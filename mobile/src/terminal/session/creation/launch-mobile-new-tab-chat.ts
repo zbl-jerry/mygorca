@@ -5,7 +5,7 @@ import {
   mobileClaudeProfileChoices,
   newTabSettingsRead
 } from '../../../session/agent-launch/mobile-new-tab-settings-operations'
-import type { MobileNewTabAgentOption } from '../../../session/agent-launch/mobile-new-tab-agent-options'
+import type { TuiAgent } from '#shared/agent-launch/catalog/tui-agent'
 import { createMobileStructuredAgentSession } from '../../../session/native-chat/agent-session/mobile-structured-agent-session-launch'
 import { launchedSelection, withLaunchReply } from '../../../session/tabs/pending-session-selection'
 
@@ -48,7 +48,7 @@ async function checkedClaudeProfile(
 export async function launchMobileNewTabChat(args: {
   client: RpcClient
   scope: Pick<MobileSessionTerminalCreateScope, 'route' | 'selection' | 'tabReconciliation'>
-  agent: MobileNewTabAgentOption['agent'] | undefined
+  agent: TuiAgent | undefined
   profileId: string | undefined
   isCurrent: () => boolean
   clientMutationId: string

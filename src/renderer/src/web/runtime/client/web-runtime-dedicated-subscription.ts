@@ -1,7 +1,7 @@
 import {
   throwIfSignalAborted,
   waitForPromiseWithSignal
-} from '../../../../../shared/concurrency/abort-signal-reason'
+} from '#shared/concurrency/abort-signal-reason'
 
 import type { WebRuntimeClient } from './web-runtime-client'
 import type {
@@ -103,7 +103,15 @@ export async function enrollWebRuntimeSubscription({
   options?.assertCurrent?.()
   const id = nextId()
   const expectedRuntimeId = options?.expectedEnvironmentRuntimeId
-  const subscription = { id, method, params, callbacks, needsReplay: false, expectedRuntimeId }
+  const subscription = {
+    id,
+    method,
+    params,
+    callbacks,
+    needsReplay: false,
+    awaitingFirstResponse: true,
+    expectedRuntimeId
+  }
   subscriptions.set(id, subscription)
   if (
     !sendEncrypted({

@@ -1,15 +1,12 @@
 import { readFileSync, statSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import {
-  writeDurableSecureJsonFile,
-  writeSecureJsonFile
-} from '../../../../../shared/secure-storage/secure-file'
-import { writeSecureFileAsync } from '../../../../../shared/secure-storage/secure-file-async-write'
+import { writeDurableSecureJsonFile, writeSecureJsonFile } from '#shared/secure-storage/secure-file'
+import { writeSecureFileAsync } from '#shared/secure-storage/secure-file-async-write'
 import type { DeviceEntry } from './device-entry'
 import { stripPlaintextTokensForDisk } from './device-token-hash'
 import { quarantineCorruptRegistry } from './device-registry-corruption'
 import { readDeviceRegistryFile, type DeviceRegistryFileRead } from './device-registry-file-read'
-import { isFileMissing } from '../../../../../shared/errors/errno-code'
+import { isFileMissing } from '#shared/errors/errno-code'
 
 // Older hosts send any pushRegistration to their current gateway, even after a rollback.
 function deviceForDisk(device: DeviceEntry) {

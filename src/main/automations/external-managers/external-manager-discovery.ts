@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type {
   ExternalAutomationManager,
   ExternalAutomationProvider
-} from '../../../shared/automations/external/external-automation'
+} from '#shared/automations/external/external-automation'
 import { describeExternalManagerFailure } from './external-automation-manager-cache'
 import { usesLocalOpenClawGateway } from './openclaw-gateway-ownership'
 import { mapOpenClawJobs } from './openclaw-job-records'
@@ -12,7 +12,7 @@ import {
   isExternalAutomationCommandOnPath,
   readLocalAutomationJson
 } from './external-manager-local-command'
-import { englishTranslate } from '../../../shared/i18n/english-translate'
+import { englishTranslate } from '#shared/i18n/english-translate'
 import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
 import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
 import { isPlainRecord } from '../../../shared/validation/plain-record'

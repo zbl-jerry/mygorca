@@ -12,7 +12,7 @@ import {
 
 // Omitted sources fall back to each importer's auto-discovery default.
 export function registerSettingsImportHandlers(
-  store: Store,
+  store: Pick<Store, 'getSettings'>,
   ipc: IpcHandleRegistrar = ipcMain
 ): void {
   ipc.handle('settings:previewGhosttyImport', (event, source?: unknown) =>

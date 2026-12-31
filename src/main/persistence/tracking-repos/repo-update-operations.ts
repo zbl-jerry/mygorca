@@ -8,14 +8,16 @@ import type { RepoHostTarget } from '../../../shared/repository/repo-host-identi
 
 import { isLegacyRepoForExternalWorktreeVisibility } from '../../../shared/worktree/visibility/external-worktree-visibility'
 import { applyExternalWorktreeImport } from '../../../shared/worktree/visibility/external-worktree-inbox'
-import type { ExternalWorktreeImportBase } from '../../../shared/worktree/visibility/external-worktree-inbox'
-import { normalizeRepoSourceControlAiOverrides } from '../../../shared/source-control/ai/settings/source-control-ai-repo-settings'
 import { isGitHubAvatarOf } from '../../../shared/repository/appearance/repo-icon'
-import type { RepoWorkspaceCleanupPolicyUpdate } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { normalizeWorktreeVisibilitySourcePreferences } from '../../../shared/worktree/visibility/visibility-sources'
-import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
 import { invalidateGhAccountTokenCache } from '../../github/accounts/gh-account-token'
-import { sanitizeRepoCleanupUpdate, sanitizeRepoUpdatesForPersistence } from './repo-sanitization'
+import {
+  expandWorktreeBasePathHome,
+  sanitizeRepoCleanupUpdate,
+  STORED_REPO_UPDATE_CHECKS,
+  type StoredRepoUpdate
+} from './repo-sanitization'
+import { sanitizeRepoUpdate } from '../../../shared/rpc-contract/projects/repo-update'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { findExtraFolderWorkspaceIds } from '../../workspaces/catalog/folder-workspace-meta-presence'
 
@@ -91,52 +93,7 @@ export class RepoUpdatePersistenceOperations {
     return this.operations.hydrateRepo(repo)
   }
 
-  updateRepo(
-    target: RepoHostTarget,
-    updates: Partial<
-      Pick<
-        Repo,
-        | 'displayName'
-        | 'badgeColor'
-        | 'repoIcon'
-        | 'upstream'
-        | 'gitRemoteIdentity'
-        | 'hookSettings'
-        | 'editorFormatter'
-        | 'worktreeBaseRef'
-        | 'worktreeBasePath'
-        | 'kind'
-        | 'folderUpgradeGitRootPath'
-        | 'keepFolderKind'
-        | 'executionHostId'
-        | 'symlinkPaths'
-        | 'dictationTerms'
-        | 'issueSourcePreference'
-        | 'defaultJiraProject'
-        | 'forkSyncMode'
-        | 'agentWorkspaceTrust'
-        | 'externalWorktreeVisibilityPromptDismissedAt'
-        | 'externalWorktreeInboxBaselinePaths'
-        | 'importedExternalWorktreePaths'
-        | 'forgottenWorktreePaths'
-        | 'customWorktreeVisibilitySources'
-        | 'worktreeVisibilitySourcePreferences'
-        | 'projectGroupId'
-        | 'projectHostSetupMethod'
-        | 'linkedFolderProjectId'
-      >
-    > & {
-      projectGroupOrder?: number | null
-      externalWorktreeVisibility?: Repo['externalWorktreeVisibility'] | null
-      agentWorktreeVisibility?: Repo['agentWorktreeVisibility'] | null
-      sourceControlAi?: Repo['sourceControlAi'] | null
-      workspaceCleanupPolicy?: RepoWorkspaceCleanupPolicyUpdate
-      externalWorktreeDiscoverySuppressedAt?: Repo['externalWorktreeDiscoverySuppressedAt'] | null
-      hiddenAt?: Repo['hiddenAt'] | null
-      ghAccount?: GhAccountBinding | null
-      browserProfileId?: string | null
-    } & ExternalWorktreeImportBase
-  ): Repo | null {
+  updateRepo(target: RepoHostTarget, updates: StoredRepoUpdate): Repo | null {
     const repo = findRepoRowForHostScopedWrite(
       this.state.repos,
       target.id,
@@ -150,7 +107,7 @@ export class RepoUpdatePersistenceOperations {
       throw new Error('This folder is already linked to another project.')
     }
     assertKindChangeKeepsFolderWorkspaces(repo, updates.kind, this.state.worktreeMeta)
-    const sanitizedUpdates = sanitizeRepoUpdatesForPersistence(updates)
+    const sanitizedUpdates = sanitizeRepoUpdate(updates, STORED_REPO_UPDATE_CHECKS)
     sanitizeRepoCleanupUpdate(
       repo,
       sanitizedUpdates,
@@ -235,6 +192,11 @@ export class RepoUpdatePersistenceOperations {
     if ('worktreeBasePath' in sanitizedUpdates && sanitizedUpdates.worktreeBasePath === undefined) {
       delete repo.worktreeBasePath
       delete sanitizedUpdates.worktreeBasePath
+    } else if ('worktreeBasePath' in sanitizedUpdates) {
+      sanitizedUpdates.worktreeBasePath = expandWorktreeBasePathHome({
+        ...repo,
+        ...sanitizedUpdates
+      })
     }
     if ('worktreeBaseRef' in sanitizedUpdates && sanitizedUpdates.worktreeBaseRef === undefined) {
       delete repo.worktreeBaseRef
@@ -278,15 +240,6 @@ export class RepoUpdatePersistenceOperations {
     if ('sourceControlAi' in sanitizedUpdates && sanitizedUpdates.sourceControlAi == null) {
       delete repo.sourceControlAi
       delete sanitizedUpdates.sourceControlAi
-    } else if ('sourceControlAi' in sanitizedUpdates) {
-      const normalizedSourceControlAi = normalizeRepoSourceControlAiOverrides(
-        sanitizedUpdates.sourceControlAi
-      )
-      if (normalizedSourceControlAi === undefined) {
-        delete sanitizedUpdates.sourceControlAi
-      } else {
-        sanitizedUpdates.sourceControlAi = normalizedSourceControlAi
-      }
     }
     if (sanitizedUpdates.workspaceCleanupPolicy === null) {
       delete repo.workspaceCleanupPolicy

@@ -1,7 +1,14 @@
+import { isDocumentRuntimeMethod } from '#shared/rpc-contract/document-runtime-methods'
+import {
+  BACKEND_RUNTIME_CALL_METHOD,
+  BACKEND_RUNTIME_SUBSCRIBE_METHOD
+} from '#shared/backend/backend-document-ipc'
 import type {
   RendererStatusPublication,
   RendererStatusAck
 } from '../../../shared/agent-status/renderer-status-publication'
+import { documentIpcEnabled } from '../../usage/backend-port-client'
+import { callRuntime, subscribeRuntime } from '../../runtime/direct-runtime'
 import { ipcRenderer } from 'electron'
 import { subscribeToIpc } from '../subscribe-to-ipc'
 import type { ClientHostedBrowserRowsEvent } from '../../../shared/browser/client-hosting/client-hosted-browser-rows'
@@ -32,7 +39,9 @@ export const runtimeApi = {
     args: Parameters<PreloadApi['runtime']['call']>[0]
   ): Promise<RuntimeRpcResponse<unknown>> => {
     requireLocalRuntime(args)
-    return ipcRenderer.invoke('runtime:call', args)
+    return documentIpcEnabled && isDocumentRuntimeMethod(BACKEND_RUNTIME_CALL_METHOD, args.method)
+      ? callRuntime(args)
+      : ipcRenderer.invoke('runtime:call', args)
   },
   subscribe: async (
     args: Parameters<PreloadApi['runtime']['subscribe']>[0],
@@ -40,6 +49,12 @@ export const runtimeApi = {
   ): Promise<RuntimeEnvironmentSubscriptionHandle> => {
     requireLocalRuntime(args)
     const subscriptionId = `desktop-${crypto.randomUUID()}`
+    if (
+      documentIpcEnabled &&
+      isDocumentRuntimeMethod(BACKEND_RUNTIME_SUBSCRIBE_METHOD, args.method)
+    ) {
+      return subscribeRuntime(subscriptionId, args, callback)
+    }
     const channel = `runtime:subscription:${subscriptionId}`
     const listener = (_event: Electron.IpcRendererEvent, response: RuntimeRpcResponse<unknown>) =>
       callback(response)
@@ -173,5 +188,9 @@ export const runtimeApi = {
   onMcpServersChanged: (callback: () => void): (() => void) => {
     const listener = (): void => callback()
     return subscribeToIpc('runtime:mcpServersChanged', listener)
+  },
+  onThreadsChanged: (callback: () => void): (() => void) => {
+    const listener = (): void => callback()
+    return subscribeToIpc('runtime:threadsChanged', listener)
   }
 } satisfies PreloadApi['runtime']

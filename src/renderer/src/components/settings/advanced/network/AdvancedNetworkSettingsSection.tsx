@@ -5,14 +5,15 @@ import { WebHostProxySettings } from './WebHostProxySettings'
 import type React from 'react'
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import {
   normalizeProxyBypassRules,
   normalizeProxyUrl,
   PROXY_URL_FAILURE_COPY,
   type ProxyUrlFailureCode
-} from '../../../../../../shared/network/network-proxy'
+} from '#shared/network/network-proxy'
 import { useSaveBeforeWindowClose } from '@/app-shell/shutdown/use-save-before-window-close'
+import { useSaveOnClose } from '@/app-shell/shutdown/use-save-on-close'
 import { cn } from '@/lib/class-names'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { Button } from '../../../ui/button'
@@ -32,7 +33,7 @@ import { matchesSettingsSearch, normalizeSettingsSearchQuery } from '../../searc
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 
-export function shouldOpenNetworkProxyConfig(searchQuery: string): boolean {
+function shouldOpenNetworkProxyConfig(searchQuery: string): boolean {
   return (
     normalizeSettingsSearchQuery(searchQuery) !== '' &&
     matchesSettingsSearch(searchQuery, getAdvancedNetworkSearchEntries())
@@ -40,7 +41,7 @@ export function shouldOpenNetworkProxyConfig(searchQuery: string): boolean {
 }
 
 /** Reveal configured proxies so saved values cannot remain hidden. */
-export function hasConfiguredNetworkProxy(settings: GlobalSettings): boolean {
+function hasConfiguredNetworkProxy(settings: GlobalSettings): boolean {
   return Boolean(
     settings.httpProxyUrl?.trim() ||
     settings.httpProxyBypassRules?.trim() ||
@@ -48,7 +49,7 @@ export function hasConfiguredNetworkProxy(settings: GlobalSettings): boolean {
   )
 }
 
-export type HttpProxyUrlDraftState = {
+type HttpProxyUrlDraftState = {
   sourceValue: string
   draft: string
   // A code, so the message follows the UI language.
@@ -71,9 +72,7 @@ function proxyUrlErrorText(code: ProxyUrlFailureCode, t: Translate = translate):
   }
 }
 
-export function createHttpProxyUrlDraftState(
-  httpProxyUrl: string | undefined
-): HttpProxyUrlDraftState {
+function createHttpProxyUrlDraftState(httpProxyUrl: string | undefined): HttpProxyUrlDraftState {
   const sourceValue = httpProxyUrl ?? ''
   return {
     sourceValue,
@@ -90,7 +89,7 @@ function resolveHttpProxyUrlDraftState(
   return state.sourceValue === sourceValue ? state : createHttpProxyUrlDraftState(httpProxyUrl)
 }
 
-export function updateHttpProxyUrlDraftState(
+function updateHttpProxyUrlDraftState(
   state: HttpProxyUrlDraftState,
   httpProxyUrl: string | undefined,
   draft: string
@@ -103,7 +102,7 @@ export function updateHttpProxyUrlDraftState(
   }
 }
 
-export function setHttpProxyUrlDraftErrorState(
+function setHttpProxyUrlDraftErrorState(
   state: HttpProxyUrlDraftState,
   httpProxyUrl: string | undefined,
   error: ProxyUrlFailureCode
@@ -114,12 +113,12 @@ export function setHttpProxyUrlDraftErrorState(
   }
 }
 
-export type HttpProxyBypassRulesDraftState = {
+type HttpProxyBypassRulesDraftState = {
   sourceValue: string
   draft: string
 }
 
-export function createHttpProxyBypassRulesDraftState(
+function createHttpProxyBypassRulesDraftState(
   httpProxyBypassRules: string | undefined
 ): HttpProxyBypassRulesDraftState {
   const sourceValue = httpProxyBypassRules ?? ''
@@ -139,7 +138,7 @@ function resolveHttpProxyBypassRulesDraftState(
     : createHttpProxyBypassRulesDraftState(httpProxyBypassRules)
 }
 
-export function updateHttpProxyBypassRulesDraftState(
+function updateHttpProxyBypassRulesDraftState(
   state: HttpProxyBypassRulesDraftState,
   httpProxyBypassRules: string | undefined,
   draft: string
@@ -277,16 +276,15 @@ function DesktopNetworkSettings({ settings, updateSettings }: AdvancedNetworkSet
     }
   }
 
-  useSaveBeforeWindowClose(httpProxyUrlDraft, async () => {
-    if (httpProxyUrlDraft !== (settings.httpProxyUrl ?? '')) {
-      await commitHttpProxyUrl()
-    }
-  })
-  useSaveBeforeWindowClose(httpProxyBypassRulesDraft, async () => {
-    if (httpProxyBypassRulesDraft !== (settings.httpProxyBypassRules ?? '')) {
-      await commitHttpProxyBypassRules()
-    }
-  })
+  const saveUrl = httpProxyUrlDraft === (settings.httpProxyUrl ?? '') ? null : commitHttpProxyUrl
+  useSaveOnClose(saveUrl)
+  useSaveBeforeWindowClose(httpProxyUrlDraft, async () => saveUrl?.())
+  const saveBypassRules =
+    httpProxyBypassRulesDraft === (settings.httpProxyBypassRules ?? '')
+      ? null
+      : commitHttpProxyBypassRules
+  useSaveOnClose(saveBypassRules)
+  useSaveBeforeWindowClose(httpProxyBypassRulesDraft, async () => saveBypassRules?.())
 
   return (
     <SearchableSetting

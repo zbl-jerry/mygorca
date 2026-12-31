@@ -1,7 +1,7 @@
 import { selfHosted } from '../distribution'
 import { useState, type ReactNode } from 'react'
 import { Pressable, View, Text } from 'react-native'
-import { Globe } from 'lucide-react-native'
+import { ArrowUpRight, Globe } from 'lucide-react-native'
 import Svg, { Path } from 'react-native-svg'
 import { OrcaLogo } from '../components/icons/OrcaLogo'
 import { LIST_LEADING_INSET, ListRow } from '../components/list/ListGroup'
@@ -47,6 +47,7 @@ export default function AboutScreen({
   const t = useMobileTranslation()
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
+  const leavesApp = <ArrowUpRight size={15} color={colors.textMuted} strokeWidth={2.2} />
   const [error, setError] = useState(false)
   const openLink = (url: string) => {
     setError(false)
@@ -69,6 +70,7 @@ export default function AboutScreen({
             key="website"
             title="orca.dev"
             leading={<Globe size={18} color={colors.textSecondary} />}
+            trailing={leavesApp}
             accessibilityLabel={t('settings.aboutScreen.website', 'Orca website')}
             onPress={() => openLink('https://orca.dev')}
           />
@@ -76,6 +78,7 @@ export default function AboutScreen({
             key="source"
             title="stablyai/orca"
             leading={<GithubIcon size={18} />}
+            trailing={leavesApp}
             accessibilityLabel={t('settings.aboutScreen.sourceCode', 'Orca source code')}
             onPress={() => openLink('https://github.com/stablyai/orca')}
           />
@@ -83,6 +86,7 @@ export default function AboutScreen({
             key="social"
             title="@orca_build"
             leading={<XIcon size={18} />}
+            trailing={leavesApp}
             accessibilityLabel={t('settings.aboutScreen.socialProfile', 'Orca on X')}
             onPress={() => openLink('https://x.com/orca_build')}
           />
@@ -115,6 +119,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
     marginTop: spacing.sm
   },
   brandSub: {
+    textAlign: 'center',
     fontSize: 13,
     color: colors.textMuted,
     marginTop: spacing.xs

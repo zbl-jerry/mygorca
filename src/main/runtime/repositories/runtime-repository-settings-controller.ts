@@ -4,10 +4,13 @@ import type { ProjectRemovalCaller } from '../../persistence/tracking-repos/proj
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { isRepoHidden } from '../../../shared/project/catalog/hidden-projects'
 import type { Repo } from '../../../shared/repository/repo-types'
+import type { RepoUpdate } from '../../../shared/rpc-contract/projects/repo-update'
+import {
+  applyHookSettingsChange,
+  takeHookSettingsChange
+} from '#shared/workspace-setup/repo-hook-settings-defaults'
 import { getRepoExecutionHostId } from '../../../shared/execution-host/execution-host'
-import type { SetupAgentStartupPolicy } from '../../../shared/workspace-setup/orca-yaml-hook-types'
 import type { RuntimeRepoSelector } from '../workspaces/catalog/runtime-repo-selector'
-import type { GhAccountBinding } from '../../../shared/github/accounts/account-binding'
 import { invalidateAuthorizedRootsCache } from '../../workspaces/authorized-roots/registered-worktree-roots-cache'
 import type { RuntimeStore } from '../construction/runtime-store-contract'
 import { assertWslMoveRepoWritable } from '../../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
@@ -35,46 +38,6 @@ type RuntimeRepositorySettingsDependencies = {
   notifyWorktreesChanged: (repoId: string, options: { invalidateGitScans: false }) => void
 }
 
-type RepositoryUpdates = Partial<
-  Pick<
-    Repo,
-    | 'displayName'
-    | 'badgeColor'
-    | 'repoIcon'
-    | 'upstream'
-    | 'hookSettings'
-    | 'editorFormatter'
-    | 'worktreeBaseRef'
-    | 'worktreeBasePath'
-    | 'kind'
-    | 'symlinkPaths'
-    | 'dictationTerms'
-    | 'issueSourcePreference'
-    | 'defaultJiraProject'
-    | 'externalWorktreeVisibility'
-    | 'externalWorktreeVisibilityPromptDismissedAt'
-    | 'externalWorktreeInboxBaselinePaths'
-    | 'importedExternalWorktreePaths'
-    | 'agentWorktreeVisibility'
-    | 'customWorktreeVisibilitySources'
-    | 'worktreeVisibilitySourcePreferences'
-    | 'projectGroupId'
-  >
-> & {
-  projectGroupOrder?: number | null
-  sourceControlAi?: Repo['sourceControlAi'] | null
-  workspaceCleanupPolicy?: RepoWorkspaceCleanupPolicyUpdate
-  externalWorktreeDiscoverySuppressedAt?: Repo['externalWorktreeDiscoverySuppressedAt'] | null
-  hiddenAt?: Repo['hiddenAt'] | null
-  /** Only `null` clears; `omitUndefined` drops a stripped (undefined) field so it never unbinds. */
-  ghAccount?: GhAccountBinding | null
-  browserProfileId?: string | null
-  /** Changes this one hook setting, keeping the rest of the saved row's. */
-  setupAgentStartupPolicy?: SetupAgentStartupPolicy
-  importedExternalWorktreePathsBase?: string[]
-  forgottenWorktreePathsRestore?: string[]
-}
-
 // Main computes each row's `visible` from these over cached raw Git scans, so re-list without rescanning.
 const WORKTREE_VISIBILITY_INPUTS = [
   'externalWorktreeVisibility',
@@ -83,7 +46,7 @@ const WORKTREE_VISIBILITY_INPUTS = [
   'worktreeBasePath',
   'customWorktreeVisibilitySources',
   'worktreeVisibilitySourcePreferences'
-] as const satisfies readonly (keyof RepositoryUpdates)[]
+] as const satisfies readonly (keyof RepoUpdate)[]
 
 function omitUndefined<T extends Record<string, unknown>>(value: T): Partial<T> {
   return Object.fromEntries(
@@ -130,14 +93,19 @@ export class RuntimeRepositorySettingsController {
     return updated
   }
 
-  async update(repoSelector: string, updates: RepositoryUpdates): Promise<Repo> {
+  async update(
+    repoSelector: string,
+    updates: Omit<RepoUpdate, 'workspaceCleanupPolicy'> & {
+      workspaceCleanupPolicy?: RepoWorkspaceCleanupPolicyUpdate
+    }
+  ): Promise<Repo> {
     const store = this.requireStore()
     const repo = await this.deps.resolveRepo(repoSelector)
     assertWslMoveRepoWritable(store, repo)
     if (updates.ghAccount && isSelfHostedBuild()) {
       throw new Error('Per-project GitHub accounts are unavailable in self-hosted builds.')
     }
-    const { setupAgentStartupPolicy, ...rowUpdates } = updates
+    const { change, rest: rowUpdates } = takeHookSettingsChange(updates)
     const sanitizedUpdates = omitUndefined(rowUpdates)
     if ('worktreeBasePath' in updates && updates.worktreeBasePath === undefined) {
       sanitizedUpdates.worktreeBasePath = undefined
@@ -145,35 +113,18 @@ export class RuntimeRepositorySettingsController {
     if ('worktreeBaseRef' in updates && updates.worktreeBaseRef === undefined) {
       sanitizedUpdates.worktreeBaseRef = undefined
     }
-    if (
-      'externalWorktreeDiscoverySuppressedAt' in updates &&
-      updates.externalWorktreeDiscoverySuppressedAt === null
-    ) {
-      sanitizedUpdates.externalWorktreeDiscoverySuppressedAt = undefined
-    }
-    if ('hiddenAt' in updates && updates.hiddenAt === null) {
-      sanitizedUpdates.hiddenAt = undefined
-    }
-    if ('sourceControlAi' in updates && updates.sourceControlAi === null) {
-      sanitizedUpdates.sourceControlAi = null
-    }
-    const buildSetupHookSettings = setupAgentStartupPolicy
-      ? (await import('../../../shared/workspace-setup/repo-hook-settings-defaults'))
-          .buildSetupAgentStartupHookSettings
-      : null
     const write = (proven: Pick<Repo, 'folderUpgradeGitRootPath'>): Repo | null => {
       assertWslMoveRepoWritable(store, repo)
       // Why read here: the caller's copy of the row may predate a script another device just saved.
       const saved = store.getRepoForHost(repo.id, getRepoExecutionHostId(repo)) ?? repo
-      const hookSettings =
-        setupAgentStartupPolicy && buildSetupHookSettings
-          ? {
-              hookSettings: buildSetupHookSettings(
-                sanitizedUpdates.hookSettings ?? saved.hookSettings,
-                setupAgentStartupPolicy
-              )
-            }
-          : {}
+      const hookSettings = change
+        ? {
+            hookSettings: applyHookSettingsChange(
+              sanitizedUpdates.hookSettings ?? saved.hookSettings,
+              change
+            )
+          }
+        : {}
       return store.updateRepo(repo, { ...sanitizedUpdates, ...hookSettings, ...proven })
     }
     const updated =

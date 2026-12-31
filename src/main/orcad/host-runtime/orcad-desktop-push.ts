@@ -8,13 +8,15 @@ import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 /** Phones register push tokens with this host; the service stops when orcad quits. */
 export function startOrcadDesktopPushService(
   runtime: OrcaRuntimeService,
-  runtimeRpc: OrcaRuntimeRpcServer
+  runtimeRpc: OrcaRuntimeRpcServer,
+  coverage?: Parameters<typeof DesktopPushService.create>[0]['coverage']
 ): () => void {
   const create = () =>
     DesktopPushService.create({
       runtime,
       runtimeRpc,
-      gatewayUrl: getOrcaPushGatewayUrl(process.env, getAppEnvironment().isPackaged())
+      gatewayUrl: getOrcaPushGatewayUrl(process.env, getAppEnvironment().isPackaged()),
+      coverage
     })
   let pushService = create()
   pushService?.start()

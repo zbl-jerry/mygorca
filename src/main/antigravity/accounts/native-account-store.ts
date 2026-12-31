@@ -55,6 +55,7 @@ export type AntigravityAccountVault = {
   accountOrder?: string[]
   selectedAccountId: string | null
   pendingAutomaticSelection?: string
+  pendingManualSelection?: string
   /** Saved accounts whose Orca-started agy processes ran under `selectedAccountId` and may have
    *  written their login back before a launch verified `selectedAccountId`. */
   driftingAccountIds?: string[]
@@ -266,6 +267,10 @@ export function createEncryptedAntigravityAccountStore(
             ids.has(value.pendingAutomaticSelection)
               ? { pendingAutomaticSelection: value.pendingAutomaticSelection }
               : {}),
+            ...(typeof value.pendingManualSelection === 'string' &&
+            ids.has(value.pendingManualSelection)
+              ? { pendingManualSelection: value.pendingManualSelection }
+              : {}),
             ...(driftingAccountIds.length > 0 ? { driftingAccountIds } : {}),
             ...(removedLoginGrants.length > 0 ? { removedLoginGrants } : {}),
             ...(Array.isArray(value.accountOrder) &&
@@ -326,7 +331,7 @@ export function createEncryptedAntigravityAccountStore(
           if (encrypted.length > MAX_VAULT_BYTES) {
             throw new Error('vault exceeds readable size')
           }
-          await (vault.pendingAutomaticSelection
+          await (vault.pendingAutomaticSelection || vault.pendingManualSelection
             ? inCredentialFileOrder(path, () =>
                 stageCredentialFile(path, encrypted, {
                   durable: true,

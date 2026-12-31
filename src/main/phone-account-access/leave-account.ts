@@ -6,7 +6,7 @@ import { requestConnector } from '../connector-cloud/connector-cloud-request'
 import { DEFAULT_CONNECTOR_ORIGIN } from '../connector-cloud/connector-origin'
 import { cleanCloudServiceOrigin } from '../../shared/network/cloud-service-url'
 import { requiresExplicitCloudServiceUrl } from '../orca-profiles/cloud-auth/profile-cloud-server-preferences'
-import { mainSessionFetch } from '../network/main-session-fetch'
+import { cloudSessionFetch } from '../network/main-session-fetch'
 import type { OrcaCloudAuthConfig } from '../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { OrcaCloudSession } from '../orca-profiles/cloud-session/profile-cloud-session-store'
 import { loadOrCreateHostInstallationId } from '../runtime/hosts/platform-probe/host-descriptor'
@@ -27,7 +27,7 @@ export async function leaveAccount(
   config: Pick<OrcaCloudAuthConfig, 'apiBaseUrl' | 'relayDirectorUrl' | 'clientId'>,
   account: { userId: string } | undefined,
   session: OrcaCloudSession,
-  fetchImpl: typeof globalThis.fetch = mainSessionFetch
+  fetchImpl: typeof globalThis.fetch = cloudSessionFetch
 ): Promise<void> {
   if (session.capabilities?.flags?.[ORCA_CLOUD_PHONE_SIGN_IN_FLAG] !== true) {
     return

@@ -1,7 +1,6 @@
 import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
 import { resolveCompatibilityCliCommand } from '../orchestration/recovery/runtime-compatibility'
 import { BOT_NOTED_GUIDES, botGuideNote } from '#shared/bots/settings/bot-work-choice-texts'
-import { BOT_WORK_CHOICE_DEFAULTS } from '#shared/bots/settings/bot-work-choice-values'
 import { readCallerBot } from '../bots/caller-bot'
 import type { CommandHandler, HandlerContext } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -163,7 +162,7 @@ async function withBotNote(
 ): Promise<string> {
   const noted = topics.some((topic) => BOT_NOTED_GUIDES.has(topic))
   const choices = noted ? (await readCallerBot(ctx.client))?.choices : undefined
-  const note = botGuideNote(choices ?? BOT_WORK_CHOICE_DEFAULTS, topics)
+  const note = botGuideNote(choices ?? null, topics)
   if (!note) {
     return markdown
   }

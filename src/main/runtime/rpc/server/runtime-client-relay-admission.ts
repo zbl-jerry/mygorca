@@ -8,9 +8,9 @@ import { denyRpcMethodForCaller, type RpcCallerScope } from '../callers/rpc-call
 import type { RpcMethodPermission } from '../callers/rpc-method-permission'
 import type { RpcRequest } from '../core'
 import type { DeviceEntry } from './pairing/device-entry'
-import { PAIRED_DESKTOP_ONLY_HOST_SETTING_KEYS } from '../../../../shared/settings/host-owned-settings'
+import { PAIRED_DESKTOP_ONLY_HOST_SETTING_KEYS } from '#shared/settings/host-owned-settings'
 
-export type RuntimeClientRelayAdmission =
+type RuntimeClientRelayAdmission =
   | { kind: 'run-here' }
   | { kind: 'relay'; environmentId: string }
   | {

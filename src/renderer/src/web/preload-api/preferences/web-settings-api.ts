@@ -178,6 +178,12 @@ export function createWebSettingsApi(): Pick<Partial<PreloadApi>, 'agentAwake'> 
           await syncRuntimeBackedSettings(sanitizedUpdates, mygoHostUpdates)
         )
       },
+      getWebDefaultRemovalState: (environmentId) => {
+        // Only an explicit null proves another tab cleared the default. Missing storage projects null too.
+        const stored = readJson<Partial<GlobalSettings>>(SETTINGS_STORAGE_KEY, {})
+        const id = stored.activeRuntimeEnvironmentId
+        return id === null ? 'cleared' : id === environmentId ? 'default' : 'changed'
+      },
       setActiveRuntimeEnvironmentPreference: async ({ environmentId }) => {
         const requestedEnvironmentId = environmentId?.trim() || null
         const activeRuntimeEnvironmentId = requestedEnvironmentId

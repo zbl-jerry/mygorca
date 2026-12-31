@@ -1,7 +1,7 @@
 import { selfHosted } from '@/lib/self-hosted'
 // A shared bot link to receive: from `orca://bots/share/<id>`, or pasted in New bot → From a link.
 import { useSyncExternalStore } from 'react'
-import { createListenerSet } from '../../../../../shared/collections/listener-set'
+import { createListenerSet } from '#shared/collections/listener-set'
 
 /** A link to review, or `paste` to ask for one; `key` remounts the flow when the same link opens again. */
 export type BotShareReceiveRequest = { shareId: string | null; key: number }

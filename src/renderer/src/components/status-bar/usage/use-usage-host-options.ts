@@ -5,9 +5,12 @@ import { selfHosted } from '@/lib/self-hosted'
 import { hasMygo } from '@/web/preload-api/mygo'
 import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
 import { visibleAccountHostId } from '@/lib/workspace/ownership/visible-account-surface'
-import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
+import {
+  EXECUTION_HOST_LABEL_FIELDS,
+  selectExecutionHostDisplayLabel
+} from '@/runtime/hosts/display/execution-host-display-label'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
-import { getHostSettingOverride } from '../../../../../shared/execution-host/host-setting-overrides'
+import { getHostSettingOverride } from '#shared/execution-host/host-setting-overrides'
 import type { AppState } from '@/store/types'
 import {
   isDisconnectedRuntimeHostState,
@@ -22,7 +25,7 @@ import {
   isUnresolvedOwnerHostId,
   toRuntimeExecutionHostId,
   type ExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 
 /** Which machine's usage the status bar shows. */
 export type UsageMachineView = {
@@ -37,7 +40,7 @@ export type UsageMachineView = {
   hasOtherMachines: boolean
 }
 
-export type UsageMachineOption = {
+type UsageMachineOption = {
   hostId: ExecutionHostId
   label: string
   unreachable: boolean
@@ -88,7 +91,7 @@ function useLocalHostname(enabled: boolean): string {
 
 /** Prefer the real local machine name over a generic label; fall back cleanly on web. */
 export function selectUsageMachineLabel(
-  state: AppState,
+  state: Pick<AppState, (typeof EXECUTION_HOST_LABEL_FIELDS)[number]>,
   hostId: ExecutionHostId,
   localHostname?: string
 ): string {
@@ -184,11 +187,15 @@ export function useLocalMachineLabel(enabled: boolean): string {
   )
 }
 
-/** Local machine first, then each Orca server; unreachable remotes stay listed if pinned or active. */
-export function useUsageMachineOptions(
-  pickedHostId: ExecutionHostId | null,
-  followHostId: ExecutionHostId | null = null
-): UsageMachineOption[] {
+export type MachineLabel = {
+  hostId: ExecutionHostId
+  /** Null for this computer. */
+  environmentId: string | null
+  label: string
+}
+
+/** This computer, then every Orca server whether or not it answers. */
+export function useMachineLabels(): MachineLabel[] {
   const environmentIds = useAppStoreFields(
     ['runtimeEnvironments'],
     useShallow((s) => {
@@ -215,23 +222,41 @@ export function useUsageMachineOptions(
         : environmentIds.map(toRuntimeExecutionHostId),
     [includeLocalHost, environmentIds]
   )
-  const labels = useAppStore(
+  const labels = useAppStoreFields(
+    EXECUTION_HOST_LABEL_FIELDS,
     useShallow((s) => hostIds.map((hostId) => selectUsageMachineLabel(s, hostId, localHostname)))
   )
+  return useMemo(
+    () =>
+      hostIds.map((hostId, index) => ({
+        hostId,
+        environmentId:
+          (includeLocalHost ? environmentIds[index - 1] : environmentIds[index]) ?? null,
+        label: labels[index] ?? hostId
+      })),
+    [hostIds, includeLocalHost, environmentIds, labels]
+  )
+}
+
+/** Local machine first, then each Orca server; unreachable remotes stay listed if pinned or active. */
+export function useUsageMachineOptions(
+  pickedHostId: ExecutionHostId | null,
+  followHostId: ExecutionHostId | null = null
+): UsageMachineOption[] {
+  const machines = useMachineLabels()
   const statuses = useRuntimeStatusByEnvironmentId()
   return useMemo(
     () =>
-      hostIds.flatMap((hostId, index) => {
-        const environmentId = includeLocalHost ? environmentIds[index - 1] : environmentIds[index]
+      machines.flatMap(({ hostId, environmentId, label }) => {
         const unreachable =
-          environmentId !== undefined &&
+          environmentId !== null &&
           isDisconnectedRuntimeHostState(
             runtimeHostConnectionStateForEntry(runtimeHostStatusEntry(statuses, environmentId))
           )
         return unreachable && hostId !== pickedHostId && hostId !== followHostId
           ? []
-          : [{ hostId, label: labels[index] ?? hostId, unreachable }]
+          : [{ hostId, label, unreachable }]
       }),
-    [hostIds, includeLocalHost, environmentIds, labels, statuses, pickedHostId, followHostId]
+    [machines, statuses, pickedHostId, followHostId]
   )
 }

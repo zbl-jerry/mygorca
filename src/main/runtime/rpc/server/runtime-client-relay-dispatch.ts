@@ -17,7 +17,7 @@ import {
   type RuntimeClientRelayAdmissionInput
 } from './runtime-client-relay-admission'
 
-export type RuntimeClientRelayDeps = {
+type RuntimeClientRelayDeps = {
   relay: MobileDesktopRelay | null
   clients: RelayedRuntimeClients
   methodPolicy: RuntimeClientRelayAdmissionInput['methodPolicy']

@@ -4,7 +4,7 @@ import {
   ORCA_CLOUD_TEAM_POLICY_FLAGS,
   isOrcaCloudTeamFeatureBlocked,
   type OrcaCloudTeamFeatureFlag
-} from '../../../shared/orca-profiles/orca-cloud-team-policy'
+} from '#shared/orca-profiles/orca-cloud-team-policy'
 
 export function useOrcaTeamFeatureBlocked(flag: OrcaCloudTeamFeatureFlag): boolean {
   return useAppStoreKey(

@@ -1,6 +1,6 @@
 import { useTranslate } from '@/i18n/use-translate'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import type { HostOwnedSwitchKey } from '../../../../../shared/settings/host-owned-settings'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import type { HostOwnedSwitchKey } from '#shared/settings/host-owned-settings'
 import { SettingsSwitchRow } from '../form-controls/SettingsFormControls'
 import {
   isMygoRelaySettingsTarget,
