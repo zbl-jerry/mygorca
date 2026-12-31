@@ -33,7 +33,7 @@ export function enableManualStart(work, tools) {
   const rollback = readFileSync(source, 'utf8')
   if (
     createHash('sha256').update(rollback).digest('hex') !==
-    '07e09341cf117958509af4c8a2ddc63411d9df3118c99bdbfe374d052ff930e0'
+    '1c435061f5652e421f015e7994488c21e5f8d9a76042a388ab0952ce87e31037'
   ) {
     throw new Error('Review MyGo startup confirmation before changing the pinned version')
   }
@@ -93,7 +93,10 @@ func checkUpdatedStart(target, version string) bool {
 
 `
     )
-    .replace('if first {\n\t\twatchFirstStart()\n\t} else {', 'if !first {')
+    .replace(
+      'if first {\n\t\toff := watchFirstStart()\n\t\tfirstStart.Lock()\n\t\tif firstStart.target != "" {\n\t\t\tfirstStart.off = off\n\t\t\tfirstStart.Unlock()\n\t\t} else {\n\t\t\tfirstStart.Unlock()\n\t\t\toff()\n\t\t}\n\t} else {',
+      'if !first {'
+    )
   if (
     !manual.includes('if !first {') ||
     manual.includes('restorePrevious(prev, target);') ||
@@ -106,7 +109,7 @@ func checkUpdatedStart(target, version string) bool {
   const install = readFileSync(updater, 'utf8')
   if (
     createHash('sha256').update(install).digest('hex') !==
-    '193db99a31177177027761ef7a0204d440019874cb839431389520dcded9930d'
+    'bd493adc4095668a8588fc0a2c480e4644185e2b7e8a774e177ab6b3a03dd7ca'
   ) {
     throw new Error('Review the MyGo bundle swap before changing the pinned version')
   }

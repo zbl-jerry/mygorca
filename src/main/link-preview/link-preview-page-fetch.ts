@@ -284,18 +284,26 @@ async function requestProxied(
     }
     try {
       response = await mainSessionFetch(url.href, { ...init, signal: dispatchSignal })
-    } catch { return null } finally { stopPolicyWatch?.() }
+    } catch {
+      return null
+    } finally {
+      stopPolicyWatch?.()
+    }
     if (dispatchSignal.aborted) {
       await response.body?.cancel().catch(() => undefined)
       return null
     }
   }
-  const outcome = readHead(url, {
-    status: response.status,
-    contentType: response.headers.get('content-type') ?? '',
-    contentLength: response.headers.get('content-length') ?? undefined,
-    location: response.headers.get('location') ?? undefined
-  }, request)
+  const outcome = readHead(
+    url,
+    {
+      status: response.status,
+      contentType: response.headers.get('content-type') ?? '',
+      contentLength: response.headers.get('content-length') ?? undefined,
+      location: response.headers.get('location') ?? undefined
+    },
+    request
+  )
   const reader = isBodyReader(outcome) ? response.body?.getReader() : undefined
   if (!isBodyReader(outcome) || !reader) {
     await response.body?.cancel().catch(() => undefined)
@@ -304,7 +312,9 @@ async function requestProxied(
   try {
     for (;;) {
       const { done, value } = await reader.read()
-      if (done) { return outcome.end() }
+      if (done) {
+        return outcome.end()
+      }
       const hop = await outcome.add(Buffer.from(value.buffer, value.byteOffset, value.byteLength))
       if (hop !== undefined) {
         await reader.cancel().catch(() => undefined)

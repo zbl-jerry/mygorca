@@ -206,7 +206,11 @@ export async function acquireClaudeSession(
           // Again after the waits: a team rule can arrive while the launch resolves.
           prefixArgs:
             launch.prefixArgs &&
-            withoutBlockedFullAccessWords('claude', [...launch.prefixArgs], launch.configuredProgram),
+            withoutBlockedFullAccessWords(
+              'claude',
+              [...launch.prefixArgs],
+              launch.configuredProgram
+            ),
           prepareProfileSpawn: launch.prepareProfileSpawn,
           options: allowedClaudeLaunchOptions(launch.options),
           cwd: launch.cwd,
@@ -276,7 +280,10 @@ export async function acquireClaudeSession(
     }
     acquisitions.assertCurrent(sessionId, attempt)
     if (connection.closed) {
-      throw childEnded ?? new Error(`claude stream-json for session ${sessionId} exited while being acquired`)
+      throw (
+        childEnded ??
+        new Error(`claude stream-json for session ${sessionId} exited while being acquired`)
+      )
     }
     const { session, acquisition } = publication.createClaudeSessionPublication({
       connection,

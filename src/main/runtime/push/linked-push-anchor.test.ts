@@ -46,11 +46,14 @@ function createService(registry: DeviceRegistry, gatewayUrl = 'https://push.exam
   const service = DesktopPushService.create({
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub supplies only the push service dependencies exercised here.
     runtime: {
-      setMobilePushRegistrar: vi.fn(),
-      onNotificationDispatched: vi.fn(() => () => {}),
-      onClientEvent: vi.fn(() => () => {}),
-      listSessions: vi.fn(() => []),
-      getNotificationUnreadCount: vi.fn(() => 0)
+      parts: {
+        events: {
+          mobileNotifications: {
+            setPushRegistrar: vi.fn(),
+            onDispatched: vi.fn(() => () => {})
+          }
+        }
+      }
     } as never,
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub supplies only keypair, registry and outbox accessors.
     runtimeRpc: {

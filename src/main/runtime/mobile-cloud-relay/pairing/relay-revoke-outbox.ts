@@ -1,10 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { lstatSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import {
-  hardenExistingSecureFile,
-  writeSecureJsonFile
-} from '#shared/secure-storage/secure-file'
+import { hardenExistingSecureFile, writeSecureJsonFile } from '#shared/secure-storage/secure-file'
 
 export type RelayDeviceBinding = {
   relayDirectorUrl?: string

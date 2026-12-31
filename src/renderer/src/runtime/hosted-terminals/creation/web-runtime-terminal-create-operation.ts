@@ -291,7 +291,11 @@ export async function createWebRuntimeSessionTerminalResult(
     )
     if (createdTabId) {
       // Expire create placement or later user drags can be yanked back.
-      forgetWebSessionTerminalPlacement({ environmentId, worktreeId: args.worktreeId, hostTabId: webTerminalPlacementParentTabId(createdTabId) })
+      forgetWebSessionTerminalPlacement({
+        environmentId,
+        worktreeId: args.worktreeId,
+        hostTabId: webTerminalPlacementParentTabId(createdTabId)
+      })
     }
     if (!hostCreated && workspaceSelectionRollback) {
       restoreActiveWorkspaceSelection(workspaceSelectionRollback)
