@@ -22,28 +22,14 @@ var orcaUpstreamTag, commit, buildTime string
 var denied = errors.New("desktop request denied")
 
 type sessionGrants struct {
-	mu            sync.Mutex
-	clipboardRead bool
-	editors       map[string]bool
+	mu      sync.Mutex
+	editors map[string]bool
 }
 
 func (g *sessionGrants) clear() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	g.clipboardRead = false
 	g.editors = nil
-}
-
-func (g *sessionGrants) hasClipboardRead() bool {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	return g.clipboardRead
-}
-
-func (g *sessionGrants) grantClipboardRead() {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	g.clipboardRead = true
 }
 
 func (g *sessionGrants) hasEditor(editor string) bool {
@@ -142,30 +128,6 @@ func (d *Desktop) approve(ctx context.Context, w *mygo.Window, title, detail str
 	return d.verified(ctx, w) && confirm(w, title, detail) && d.verified(ctx, w)
 }
 
-func (d *Desktop) approveClipboardRead(ctx context.Context, w *mygo.Window) bool {
-	if !d.verified(ctx, w) {
-		return false
-	}
-	if d.grants.hasClipboardRead() {
-		return true
-	}
-	res, err := mygo.Dialog.Message(mygo.MessageOptions{
-		Parent:        w,
-		Message:       "Paste from clipboard?",
-		Detail:        "Allow Mygorca to read the current clipboard. Session access resets when the window closes or reloads.",
-		Buttons:       []string{"Cancel", "Allow Once", "Allow for This Session"},
-		DefaultButton: 1,
-		CancelButton:  0,
-	})
-	if err != nil || res.Button < 1 || !d.verified(ctx, w) {
-		return false
-	}
-	if res.Button == 2 {
-		d.grants.grantClipboardRead()
-	}
-	return true
-}
-
 func (d *Desktop) approveEditor(ctx context.Context, w *mygo.Window, editor, path string) bool {
 	if !d.verified(ctx, w) {
 		return false
@@ -227,7 +189,8 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 		return nil, denied
 	}
 	switch op {
-	case "clipboard.write", "clipboard.hasImage", "notify", "notify.dismiss", "notify.ack", "notify.settings", "notify.sound", "voice.status", "voice.start", "voice.save", "voice.permission", "tools.status", "cli.status", "awake.status", "login.get", "update.status", "update.check", "update.install", "update.retryRecovery", "window.saveMaterial", "window.setMaterialSuppressed":
+	case "clipboard.write", "clipboard.hasImage", "clipboard.read", "clipboard.png", "clipboard.paste",
+		"notify", "notify.dismiss", "notify.ack", "notify.settings", "notify.sound", "voice.status", "voice.start", "voice.save", "voice.permission", "tools.status", "cli.status", "awake.status", "login.get", "update.status", "update.check", "update.install", "update.retryRecovery", "window.saveMaterial", "window.setMaterialSuppressed":
 		if !d.verified(ctx, w) {
 			return nil, denied
 		}
@@ -255,17 +218,12 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 		return nil, nil
 	case "clipboard.hasImage":
 		return clipboardHasImage(), nil
-	case "clipboard.read", "clipboard.png", "clipboard.paste":
-		if !d.approveClipboardRead(ctx, w) {
-			return nil, denied
-		}
-		switch op {
-		case "clipboard.paste":
-			return clipboardPaste()
-		case "clipboard.png":
-			return base64.StdEncoding.EncodeToString(mygo.Clipboard.ReadImage()), nil
-		}
+	case "clipboard.read":
 		return mygo.Clipboard.ReadText(), nil
+	case "clipboard.png":
+		return base64.StdEncoding.EncodeToString(mygo.Clipboard.ReadImage()), nil
+	case "clipboard.paste":
+		return clipboardPaste()
 	case "clipboard.writePng":
 		data, err := base64.StdEncoding.DecodeString(arg)
 		if err != nil || len(data) > 32<<20 || !d.verified(ctx, w) {
