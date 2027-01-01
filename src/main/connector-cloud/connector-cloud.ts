@@ -196,7 +196,10 @@ export class ConnectorCloud {
   }
 
   /** Quit or relaunch: stop now; pending turn ends stay on disk for the next launch of this account. */
-  readonly fence = (): void => this.reconcile()
+  readonly fence = (): void => {
+    this.client?.seam.flushSlackHolds()
+    this.reconcile()
+  }
 
   /** The sign-out ended, either way; a sign-in that finished meanwhile resumes here. */
   signOutFinished(): void {

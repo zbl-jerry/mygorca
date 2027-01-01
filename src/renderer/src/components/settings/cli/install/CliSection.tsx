@@ -128,34 +128,44 @@ function DesktopCliSection({
       onSettled: closeDialog
     })
 
-  const refreshStatus = useCallback(async (): Promise<void> => {
-    setLoading(true)
-    clearInstallFailure()
-    try {
-      handleStatusChange(await window.api.cli.getInstallStatus())
-    } catch (error) {
-      if (mountedRef.current) {
-        toast.error(
-          error instanceof Error
-            ? formatCliUserFacingDetail(error.message) || error.message
-            : translate(
-                'auto.components.settings.CliSection.7baec27029',
-                'Failed to load CLI status.'
-              )
+  // Mount reads reuse the cached shell PATH; the refresh button re-probes the login shell.
+  const refreshStatus = useCallback(
+    async (refreshShellPath = false): Promise<void> => {
+      setLoading(true)
+      clearInstallFailure()
+      try {
+        const nextStatus = await window.api.cli.getInstallStatus(
+          refreshShellPath ? { refreshShellPath: true } : undefined
         )
+        handleStatusChange(nextStatus)
+      } catch (error) {
+        if (mountedRef.current) {
+          toast.error(
+            error instanceof Error
+              ? formatCliUserFacingDetail(error.message) || error.message
+              : translate(
+                  'auto.components.settings.CliSection.7baec27029',
+                  'Failed to load CLI status.'
+                )
+          )
+        }
+      } finally {
+        if (mountedRef.current) {
+          setLoading(false)
+        }
       }
-    } finally {
-      if (mountedRef.current) {
-        setLoading(false)
-      }
-    }
-  }, [clearInstallFailure, handleStatusChange, mountedRef])
+    },
+    [clearInstallFailure, handleStatusChange, mountedRef]
+  )
 
   useEffect(() => {
     void refreshStatus()
   }, [refreshStatus])
 
   const pathStatusUnknown = currentPlatform === 'win32' && status?.pathConfigured === null
+  // A registration of the user's own stays removable and repairable.
+  const packagedCommandPath =
+    status?.state === 'not_installed' ? status.packagedCommandPath : undefined
   const isEnabled = status?.state === 'installed' && !pathStatusUnknown
   const isSupported = status?.supported ?? false
   const isBrowserManaged = status?.unsupportedReason === 'launch_mode_unavailable'
@@ -195,10 +205,14 @@ function DesktopCliSection({
                   : showDiagnostics
                     ? formatCliUserFacingDetail(status?.detail) ||
                       getInstallDescription(currentPlatform, t)
-                    : t(
-                        'settings.general.cli.description',
-                        'Orca’s own terminals already have it.'
-                      )}
+                    : packagedCommandPath
+                      ? t('auto.lib.cli.detail.registeredAt', 'Registered at {{path}}.', {
+                          path: packagedCommandPath
+                        })
+                      : t(
+                          'settings.general.cli.description',
+                          'Orca’s own terminals already have it.'
+                        )}
               </p>
               {statusRegion}
             </div>
@@ -209,7 +223,7 @@ function DesktopCliSection({
                     <Button
                       variant="ghost"
                       size="icon-xs"
-                      onClick={() => void refreshStatus()}
+                      onClick={() => void refreshStatus(true)}
                       disabled={loading || busyAction !== null}
                       aria-label={t(
                         'auto.components.settings.CliSection.52e640f3a0',
@@ -227,8 +241,14 @@ function DesktopCliSection({
               {!isBrowserManaged ? (
                 <Switch
                   aria-label={shellCommandLabel}
-                  checked={isEnabled}
-                  disabled={loading || !isSupported || pathStatusUnknown || busyAction !== null}
+                  checked={isEnabled || Boolean(packagedCommandPath)}
+                  disabled={
+                    loading ||
+                    !isSupported ||
+                    pathStatusUnknown ||
+                    Boolean(packagedCommandPath) ||
+                    busyAction !== null
+                  }
                   onCheckedChange={() => setDialogOpen(true)}
                   className="disabled:opacity-60"
                 />
@@ -259,12 +279,6 @@ function DesktopCliSection({
                 'auto.components.settings.CliSection.7f2747f7dd',
                 'is not currently visible on PATH for this shell.'
               )}
-            </p>
-          ) : null}
-
-          {!loading && !isSupported && !isBrowserManaged && status?.detail ? (
-            <p className="text-xs text-muted-foreground">
-              {formatCliUserFacingDetail(status.detail)}
             </p>
           ) : null}
 

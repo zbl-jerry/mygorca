@@ -1,5 +1,6 @@
 import { isBoundRuntimeRelayDevice } from '../authentication/runtime-relay-policy'
 import { isTestRelayRuntimeDevice } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
+import { sameRelayAccount } from '../authentication/same-relay-account'
 import type { DeviceRegistry } from '../../rpc/server/pairing/device-registry'
 import type { RelayDeviceBinding, RelayRevokeOutbox } from '../pairing/relay-revoke-outbox'
 
@@ -58,7 +59,7 @@ export class RelayDemandLedger {
         (binding.relayDirectorUrl !== undefined &&
           this.options.relayDirectorUrl !== undefined &&
           binding.relayDirectorUrl !== this.options.relayDirectorUrl) ||
-        binding.ownerIdentityKey !== ownerIdentityKey ||
+        !sameRelayAccount(binding.ownerIdentityKey, ownerIdentityKey) ||
         binding.relayHostId !== this.options.relayHostId
       ) {
         return false

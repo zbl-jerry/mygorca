@@ -237,6 +237,7 @@ export function createCodexModelCatalogProbe(
             const listing = await fetchCodexModelCatalogListing({
               connection: rpc,
               cwd,
+              modelProfileFiles: stamper.modelProfileFiles,
               operation: runOperation,
               timeoutMs: null,
               publish: observe

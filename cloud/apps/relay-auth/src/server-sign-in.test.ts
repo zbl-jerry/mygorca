@@ -55,9 +55,9 @@ it('binds approval to its browser and claim, recovers lost codes across restart 
         string
       >
       const claim = { requestId, claimToken }
-      const poll = () => post(path + '/poll', claim)
-      const close = () => post(path + '/close', claim)
-      expect((await post(path + '/poll', { requestId, claimToken: 'y'.repeat(43) })).status).toBe(
+      const poll = () => post(`${path}/poll`, claim)
+      const close = () => post(`${path}/close`, claim)
+      expect((await post(`${path}/poll`, { requestId, claimToken: 'y'.repeat(43) })).status).toBe(
         404
       )
       const page = await service.app.request(verificationUrl!)

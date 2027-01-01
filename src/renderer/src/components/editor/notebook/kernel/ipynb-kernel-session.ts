@@ -224,7 +224,10 @@ export function interruptKernel(filePath: string): void {
   const binding = notebookBinding(filePath)
   const session = getSession(filePath)
   const key = runningCellKey(session)
-  updateSession(filePath, () => ({ queue: [] }))
+  // The running cell can catch KeyboardInterrupt and finish successfully.
+  if (session.queue.length > 0) {
+    updateSession(filePath, () => ({ queue: [] }))
+  }
   if (!binding || key === null) {
     return
   }
@@ -376,7 +379,13 @@ useAppStore.subscribe((state, previous) => {
     return
   }
   for (const [filePath, { binding }] of Object.entries(store.getState().sessions)) {
-    if (!state.openFiles.some((file) => file.filePath === filePath)) {
+    // Why: a same-path notebook on another host must not keep this kernel alive.
+    const open = state.openFiles.some(
+      (file) =>
+        file.filePath === filePath &&
+        resolveNotebookExecutionHost(state, file.worktreeId) !== 'remote'
+    )
+    if (!open) {
       currentStarts.delete(binding.kernelId)
       void window.api.notebook.shutdownKernel({ kernelId: binding.kernelId }).catch(() => {})
       removeSession(binding)

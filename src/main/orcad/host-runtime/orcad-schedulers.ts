@@ -1,5 +1,4 @@
 import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
-import { registerAgentCliConsent } from '../../runtime/host-runtime-capabilities'
 import {
   agentCliAutoUpdate,
   disposeAgentCliAutoUpdate
@@ -22,17 +21,29 @@ export function startOrcadSchedulers(
   store: Store,
   usage: OrcadUsageClients,
   registerCleanup: (cleanup: () => void) => void,
-  onTelemetryTick?: () => unknown
+  host?: {
+    desktopProfile?: boolean
+    windowRestoresTerminals?: boolean
+    getAutomationTelemetryTick?: () => (() => unknown) | undefined
+  }
 ): { automations: AutomationService } {
-  const automations = startOrcadAutomations(runtime, store, usage, registerCleanup, onTelemetryTick)
+  const automations = startOrcadAutomations(
+    runtime,
+    store,
+    usage,
+    registerCleanup,
+    !host?.desktopProfile,
+    host?.getAutomationTelemetryTick?.()
+  )
   const cleanupRunner = startWorkspaceCleanupRunner(runtime, store)
   registerCleanup(() => cleanupRunner?.stop())
-  registerAgentCliConsent(runtime, store)
   void store.parts.metadata.gcStaleWorktreeMeta().catch((error) => {
     console.warn('[worktrees] Failed to collect stale worktree metadata:', error)
   })
   if (!isSelfHostedBuild()) {
-    agentCliAutoUpdate(runtime).activate()
+    agentCliAutoUpdate(runtime).activate(
+      Boolean(host?.desktopProfile) && !host?.windowRestoresTerminals
+    )
   }
   registerCleanup(() => disposeAgentCliAutoUpdate(runtime))
   return { automations }

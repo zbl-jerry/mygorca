@@ -12,7 +12,7 @@ export const PAIRING_OFFER_VERSION = 2
 const PairingScopeSchema = lazyZodSchema(() => z.enum(['mobile', 'runtime']))
 const BASE64URL_16_PATTERN = /^[A-Za-z0-9_-]{16}$/
 const BASE64URL_43_PATTERN = /^[A-Za-z0-9_-]{43}$/
-const MAX_INVITE_TTL_MS = 10 * 60 * 1000
+export const MAX_INVITE_TTL_MS = 10 * 60 * 1000
 // Cell-stamped expiry needs skew leeway or an ahead cell clock invalidates every invite (as with host-proof freshness).
 const INVITE_EXPIRY_CLOCK_SKEW_MS = 30 * 1000
 
@@ -65,20 +65,29 @@ export const PAIRING_RELAY_OFFER_FIELDS = {
   e2eeFraming: lazyZodSchema(() => z.literal(2))
 }
 
-export function createPairingRelaySchema(now: () => number = () => Date.now()) {
+export function createPairingRelaySchema(
+  now: () => number = () => Date.now(),
+  options?: { enforceMaxInviteTtl?: boolean }
+) {
+  const enforceMaxInviteTtl = options?.enforceMaxInviteTtl ?? true
   return z.object({
     ...PAIRING_RELAY_OFFER_FIELDS,
     inviteExpiresAt: z
       .number()
       .int()
       .refine(
-        (value) => isPairingInviteFresh(value, now()),
-        'Expected a future invite expiry no more than 10 minutes away'
+        (value) => (enforceMaxInviteTtl ? isPairingInviteFresh(value, now()) : value > now()),
+        enforceMaxInviteTtl
+          ? 'Expected a future invite expiry no more than 10 minutes away'
+          : 'Expected a future invite expiry'
       )
   })
 }
-export function createPairingOfferSchema(now: () => number = () => Date.now()) {
-  const relaySchema = createPairingRelaySchema(now)
+export function createPairingOfferSchema(
+  now: () => number = () => Date.now(),
+  options?: { enforceMaxInviteTtl?: boolean }
+) {
+  const relaySchema = createPairingRelaySchema(now, options)
   return z
     .object({
       v: z.literal(PAIRING_OFFER_VERSION),

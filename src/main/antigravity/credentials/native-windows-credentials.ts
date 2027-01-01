@@ -10,7 +10,11 @@ import {
   createAntigravityFileCredentialBackend,
   forcesAntigravityFileStore
 } from './native-file-credentials'
-import { ANTIGRAVITY_CREDENTIAL_CONFLICT, markPublishedError } from './native-file-credential-stage'
+import {
+  ANTIGRAVITY_CREDENTIAL_CONFLICT,
+  AntigravityCredentialWriteRefused,
+  markPublishedError
+} from './native-file-credential-stage'
 import type { AntigravityCredentialBackend } from '../accounts/native-account-service'
 import {
   antigravityKeyringAccountForSlot,
@@ -128,9 +132,10 @@ function compareAndWriteNativeWith(
   try {
     wrote = addon.compareAndWriteGenericCredential(target, user, bytes, expectedBytes)
   } catch (error) {
-    throw new Error('The Antigravity Windows credential store could not be updated.', {
-      cause: error
-    })
+    throw new AntigravityCredentialWriteRefused(
+      'The Antigravity Windows credential store could not be updated.',
+      { cause: error }
+    )
   }
   if (!wrote) {
     throw new Error(ANTIGRAVITY_CREDENTIAL_CONFLICT)

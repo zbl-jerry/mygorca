@@ -18,7 +18,9 @@ import { toRuntimeWorktreeSelector } from '../../rpc/targets/runtime-worktree-se
 import { resolveWebRuntimeSessionEnvironmentId } from '../../web-session-tabs-sync/workspace-selection/web-runtime-session-workspace-routing'
 import { recordWebSessionFocusIntent } from '../../web-session-tabs-sync/navigation/web-session-focus-intent'
 import {
+  currentWebSessionTerminalUserMoveSeq,
   forgetWebSessionTerminalPlacement,
+  hasWebSessionTerminalUserMovedSince,
   recordWebSessionTerminalPlacement,
   webTerminalPlacementParentTabId
 } from '../placement/web-session-terminal-placement'
@@ -86,6 +88,13 @@ export async function createWebRuntimeSessionTerminalResult(
   }
   const selection =
     args.activate !== false ? captureTerminalCreateSelection(args.worktreeId) : undefined
+  const createMoveSeq = currentWebSessionTerminalUserMoveSeq()
+  const hasUserMoved = (hostTabId: string): boolean =>
+    hasWebSessionTerminalUserMovedSince({
+      worktreeId: args.worktreeId,
+      hostTabId: webTerminalPlacementParentTabId(hostTabId),
+      sinceSeq: createMoveSeq
+    })
   let hostCreated = false
   let createdTabId: string | undefined
   let createdLeafId: string | undefined
@@ -208,7 +217,12 @@ export async function createWebRuntimeSessionTerminalResult(
         createdTabId,
         created.adopted ? undefined : createdLeafId
       )
-      if (args.targetGroupId && createdTabId && !legacyAlreadyPlacedInGroup) {
+      if (
+        args.targetGroupId &&
+        createdTabId &&
+        !legacyAlreadyPlacedInGroup &&
+        !hasUserMoved(createdTabId)
+      ) {
         await callEnvironment({
           method: 'session.tabs.move',
           params: {
@@ -230,7 +244,7 @@ export async function createWebRuntimeSessionTerminalResult(
       createdLeafId = created.tab.leafId
       publishCreatedTerminalSelectionTabId(selection, createdTabId, createdLeafId)
     }
-    if (args.targetGroupId && createdTabId) {
+    if (args.targetGroupId && createdTabId && !hasUserMoved(createdTabId)) {
       // Host drops client-minted group IDs; client placement must land the mirrored tab in the requested pane.
       recordWebSessionTerminalPlacement({
         environmentId,
@@ -272,7 +286,8 @@ export async function createWebRuntimeSessionTerminalResult(
           groupId: args.targetGroupId,
           afterTabId: args.afterTabId,
           activate: args.activate !== false,
-          selection
+          selection,
+          createMoveSeq
         }
       )
     }

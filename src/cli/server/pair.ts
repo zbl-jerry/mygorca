@@ -40,7 +40,7 @@ export function formatPairingOffer(offer: PairingCreateOfferResult): string {
     if (offer.qr) {
       lines.push(offer.qr.trimEnd(), '')
     }
-    lines.push('Scan with Orca Mobile (Pair), or paste this link:', offer.pairingUrl)
+    lines.push('Scan with Orca Mobile, or paste this link:', offer.pairingUrl)
   } else {
     lines.push(
       offer.endpoint === null

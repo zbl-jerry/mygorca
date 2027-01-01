@@ -15,6 +15,7 @@ import {
   dropDeletedRemoteResumeCwd,
   prepareAiVaultSessionForFork
 } from '@/lib/agent-session/resume/history/ai-vault-session-resume-preparation'
+import { historySessionToStart } from '@/lib/agent-session/resume/history/confirm-old-folder-resume'
 import { isAiVaultOwnershipRefusal } from '@/lib/agent-session/resume/history/ai-vault-resume-refusal'
 import { hostCopyMessageText } from '@/lib/host-copy/host-copy-text'
 import { launchAiVaultSessionAndReveal } from '@/lib/agent-session/resume/history/launch-ai-vault-session-and-reveal'
@@ -61,7 +62,7 @@ export function describeAiVaultCliForkFailure(message: string): string {
     : hostCopyMessageText(code ?? message)
 }
 
-/** Confirm queued prompts, fork a chat-owned history row, and hold the shared claim through launch. */
+/** Confirm the folder and queued prompts, fork a chat-owned history row, and hold the shared claim through launch. */
 export async function launchAiVaultCliFork(args: {
   session: AiVaultSession
   worktreeId: string
@@ -99,6 +100,13 @@ export async function launchAiVaultCliFork(args: {
     if (controller.signal.aborted || (owner && !matchesWebSessionIntentOwner(owner))) {
       throw conversationHostUnavailableError()
     }
+    const allowed = await historySessionToStart(session, confirm, { signal: controller.signal })
+    if (controller.signal.aborted) {
+      throw conversationHostUnavailableError()
+    }
+    if (!allowed) {
+      return
+    }
     if (chatSessionId) {
       const confirmed = await confirmNativeChatCliForkQueuedPrompts({
         sessionId: chatSessionId,
@@ -125,7 +133,7 @@ export async function launchAiVaultCliFork(args: {
             executionHostId: session.executionHostId,
             fork: true
           })
-        : await prepareAiVaultSessionForFork(session)
+        : await prepareAiVaultSessionForFork(allowed)
     const target = await dropDeletedRemoteResumeCwd(prepared.session)
     const startup = buildAiVaultCliForkStartupForWorktree({
       state: useAppStore.getState(),

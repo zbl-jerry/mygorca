@@ -70,7 +70,7 @@ export default function AboutScreen({
             key="website"
             title="orca.dev"
             leading={<Globe size={18} color={colors.textSecondary} />}
-            trailing={leavesApp}
+            accessory={leavesApp}
             accessibilityLabel={t('settings.aboutScreen.website', 'Orca website')}
             onPress={() => openLink('https://orca.dev')}
           />
@@ -78,7 +78,7 @@ export default function AboutScreen({
             key="source"
             title="stablyai/orca"
             leading={<GithubIcon size={18} />}
-            trailing={leavesApp}
+            accessory={leavesApp}
             accessibilityLabel={t('settings.aboutScreen.sourceCode', 'Orca source code')}
             onPress={() => openLink('https://github.com/stablyai/orca')}
           />
@@ -86,7 +86,7 @@ export default function AboutScreen({
             key="social"
             title="@orca_build"
             leading={<XIcon size={18} />}
-            trailing={leavesApp}
+            accessory={leavesApp}
             accessibilityLabel={t('settings.aboutScreen.socialProfile', 'Orca on X')}
             onPress={() => openLink('https://x.com/orca_build')}
           />

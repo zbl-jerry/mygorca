@@ -1,4 +1,5 @@
 import { refuseManagedClaudeResume } from '../../claude/claude-terminal-route'
+import { assertDataAccountUsable } from '../../managed-data-accounts/launch-environment'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../shared/execution-host/execution-host'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -157,7 +158,8 @@ export function projectStructuredAiVaultSearchResponse(
       if (!opensChat(ownership.chatAgent ?? ownership.provider)) {
         return []
       }
-      const { resumeCommand: _resumeCommand, ...owned } = hit
+      // `movedTo` carries a terminal command too.
+      const { resumeCommand: _resumeCommand, movedTo: _movedTo, ...owned } = hit
       const row = redactForTransport({ ...owned, ...ownedRow(hit.agent, ownership) }, transport)
       return [{ row, ownership, filePath }]
     }
@@ -280,6 +282,9 @@ export function assertLegacyAiVaultResumeAllowed(args: AiVaultPrepareSessionResu
     if (args.filePath) {
       refuseManagedClaudeResume(args.filePath)
     }
+  }
+  if (!args.fork) {
+    assertDataAccountUsable(args)
   }
   // A fork writes a new conversation, and preparing its home never writes this one.
   const blocking = args.fork ? null : resumeOwnership(args, terminalResumeBlocked)

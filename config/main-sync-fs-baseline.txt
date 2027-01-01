@@ -67,7 +67,7 @@
 3 src/main/claude-accounts/profiles/setup/claude-profile-setup.ts # Only the setup worker checks for both the marker and home before resuming deferred hooks.
 11 src/main/claude-accounts/profiles/setup/claude-profile-sharing.ts
 3 src/main/claude-accounts/sign-in/claude-account-folder.ts
-3 src/main/claude/agent-view/agent-view-install.ts
+1 src/main/claude/agent-view/agent-view-install.ts
 1 src/main/claude/claude-env-profile-validation.ts # Mygorca: read the current registry and independent markers at the synchronous launch fence
 1 src/main/claude/claude-terminal-route.ts # Mygorca: check shared transcript ownership immediately before unmanaged resume
 1 src/main/claude/hook-service.ts
@@ -221,7 +221,6 @@
 3 src/main/kiro/hook-service.ts
 1 src/main/kiro/standalone-hooks.ts
 3 src/main/lib/hidden-probe-cwd.ts
-3 src/main/linear/accounts/linear-legacy-viewer-store.ts
 1 src/main/macos-permissions/macos-tcc-prompt-notice.ts
 1 src/main/managed-data-accounts/credential-capture.ts
 18 src/main/managed-data-accounts/profile-removal.ts

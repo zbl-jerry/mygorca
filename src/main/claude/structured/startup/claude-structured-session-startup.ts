@@ -310,7 +310,14 @@ async function settleClaudeStartupSettings(
     })
   }
   if (!isSelfHostedBuild()) {
-    input.diagnose(claudeAuthDiagnostic(facts.initialization, facts.init, settings))
+    input.diagnose(
+      claudeAuthDiagnostic(
+        facts.initialization,
+        facts.init,
+        settings,
+        session.connection.settingSources
+      )
+    )
   }
   const writtenSinceRead = sequence !== session.optionMutationSequence
   applyClaudeSettingsFacts(session, facts, writtenSinceRead)

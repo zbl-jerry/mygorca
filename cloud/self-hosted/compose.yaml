@@ -39,7 +39,13 @@ services:
       # ORCA_AUTH_UPSTREAM_CLIENT_ID: '123456789'
       # ORCA_AUTH_UPSTREAM_ALLOWED_EMAILS: you@example.com
     healthcheck:
-      test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:8080/healthz").then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))']
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'fetch("http://127.0.0.1:8080/healthz").then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))'
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -71,7 +77,13 @@ services:
       ORCA_RELAY_ADMIN_AUDIENCE: https://${ORCA_DOMAIN}/v1/admin
       ORCA_RELAY_DEPLOY_SERVICE_ACCOUNT: relay-admin@example.invalid
     healthcheck:
-      test: ['CMD', 'node', '-e', 'fetch("http://127.0.0.1:8080/ready").then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))']
+      test:
+        [
+          'CMD',
+          'node',
+          '-e',
+          'fetch("http://127.0.0.1:8080/ready").then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))'
+        ]
       interval: 10s
       timeout: 5s
       retries: 5

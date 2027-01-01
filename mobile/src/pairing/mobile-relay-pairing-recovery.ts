@@ -2,7 +2,8 @@ import { requireRelayInstallStatus } from '../../../src/shared/remote-runtime/re
 import { matchesRelayIdentity, requireBoundRelayRoute } from '../transport/self-hosted-endpoint'
 import { Platform } from 'react-native'
 import { selfHosted } from '../distribution'
-import type { PairingGetEndpointsResult } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
+import type { PairingGetEndpointsResult } from '#shared/remote-runtime/relay/mobile-relay-credential-contract'
+import { MAX_INVITE_TTL_MS } from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { loadHosts, savePairedHost } from '../host-catalog/host-store'
 import {
   promotePairingJournalCredential,
@@ -252,12 +253,18 @@ async function runRecovery(
       client?.close()
     }
   }
+  // Abandon uncommitted journals only after all credentials are rejected or invite expiry plus outage grace.
+  // Cap expiry by phone-local creation time so lagging clocks cannot retain journals indefinitely.
+  // A known committed install must retain its journal for local persistence retry.
   // A private install may have committed remotely just before the local bundle write.
+  const effectiveInviteExpiry = Math.min(
+    journal.metadata.relay.inviteExpiresAt,
+    journal.metadata.host.lastConnected + MAX_INVITE_TTL_MS
+  )
   if (
     !observedCommitted &&
     (rejectedCredentials === credentials.length ||
-      (!selfHosted &&
-        journal.metadata.relay.inviteExpiresAt + ABANDON_GRACE_MS <= dependencies.now()))
+      (!selfHosted && effectiveInviteExpiry + ABANDON_GRACE_MS <= dependencies.now()))
   ) {
     await dependencies.clearJournal(journal.metadata.journalId).catch(() => {})
     return 'abandoned'

@@ -36,7 +36,10 @@ import {
   isRecoverableRemoteRuntimeConnectionError,
   toRemoteRuntimeClientErrorLike
 } from '../../../../../shared/remote-runtime/remote-runtime-client-error-classification'
-import { RuntimeConnectionChangedBeforeSendError } from '../../../runtime/rpc/calls/runtime-rpc-result'
+import {
+  RuntimeConnectionChangedBeforeSendError,
+  RuntimeRpcCallError
+} from '../../../runtime/rpc/calls/runtime-rpc-result'
 import { relays } from '../../runtime/client/web-runtime-relays'
 import {
   requestedAiVaultSessionDepth,
@@ -138,7 +141,17 @@ export function createWebAiVaultApi(): NonNullable<Partial<PreloadApi>['aiVault'
         undefined,
         toRuntimeExecutionHostId(environment.id),
         beforeSend
-      )
+      ).catch((error: unknown) => {
+        // An older server doesn't know the question; the row stands as it is.
+        if (
+          'chatFolder' in args &&
+          error instanceof RuntimeRpcCallError &&
+          error.code === 'invalid_argument'
+        ) {
+          return { useRealCodexHome: false }
+        }
+        throw error
+      })
     },
     prepareSessionHandoff: async (args: AiVaultSessionHandoffArgs) => {
       const host = toRuntimeExecutionHostId(resolveWebExecutionHost(args.executionHostId).id)

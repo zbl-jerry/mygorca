@@ -2,14 +2,15 @@ import * as z from 'zod'
 import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import { requirePrivateRelayRoute } from '../transport/self-hosted-endpoint'
 import {
-  PairingOfferSchema,
+  createPairingOfferSchema,
   type PairingOffer
 } from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { normalizePairingBase64 } from '#shared/remote-runtime/pairing/mobile-pairing-base64'
 import { cleanPastedPairingCode } from '#shared/remote-runtime/pairing/pasted-pairing-code'
 import { PAIRING_INPUT_MAX_CHARACTERS } from '#shared/remote-runtime/pairing/mobile-pairing-protocol-limits'
 
-// Keep parsing aligned with src/shared/remote-runtime/pairing/pairing.ts; use mobile base64 APIs instead of Node Buffer.
+// Keep parsing aligned with src/shared/remote-runtime/pairing/pairing.ts; use mobile base64 APIs instead of Node Buffer,
+// and skip the client-side upper-bound invite TTL check so lagging phone clocks still pair while desktop stays strict.
 
 export function decodePairingUrl(url: string): PairingOffer | null {
   try {
@@ -94,8 +95,12 @@ export function isExpiredPairingCode(input: string): boolean {
   }
 }
 
+const MobilePairingOfferSchema = lazyZodSchema(() =>
+  createPairingOfferSchema(() => Date.now(), { enforceMaxInviteTtl: false })
+)
+
 function decodePairingBase64(base64url: string): PairingOffer {
-  const offer = PairingOfferSchema.parse(readPairingJson(base64url))
+  const offer = MobilePairingOfferSchema.parse(readPairingJson(base64url))
   if (offer.relay) {
     requirePrivateRelayRoute(offer.relay)
   }

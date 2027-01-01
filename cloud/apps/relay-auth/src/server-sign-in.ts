@@ -83,7 +83,9 @@ type Options = {
 export function installServerSignIn(app: Hono, options: Options) {
   const { db, config, token, hash, equal, seal, unseal, rate, startUpstream, issueCode } = options
   const serverId = config.serverClientId ?? 'orca-server'
-  if (serverId === config.clientId) throw new Error('Server and desktop client IDs must differ')
+  if (serverId === config.clientId) {
+    throw new Error('Server and desktop client IDs must differ')
+  }
   db.exec(`CREATE TABLE IF NOT EXISTS server_requests (
     id TEXT PRIMARY KEY, claim_hash TEXT NOT NULL, page_hash TEXT UNIQUE NOT NULL, user_code TEXT NOT NULL,
     binding TEXT NOT NULL, expires INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'pending',
@@ -109,7 +111,9 @@ export function installServerSignIn(app: Hono, options: Options) {
   }
   const confirm = (c: Context, page: string, identity?: Identity) => {
     const row = pending(page)
-    if (!row) return unavailable(c)
+    if (!row) {
+      return unavailable(c)
+    }
     const host = binding.parse(JSON.parse(row.binding))
     const csrf = browserSession(c, page, identity)
     c.header(
@@ -149,11 +153,14 @@ export function installServerSignIn(app: Hono, options: Options) {
   )
   app.post(requests, async (c) => {
     const limit = rate(c, 'server-start', 300, 30)
-    if (limit.limited) return c.json({ error: 'rate_limited' }, 429)
+    if (limit.limited) {
+      return c.json({ error: 'rate_limited' }, 429)
+    }
     limit.failure()
     const input = binding.safeParse(await c.req.json().catch(() => null))
-    if (!input.success || input.data.clientId !== serverId)
+    if (!input.success || input.data.clientId !== serverId) {
       return c.json({ error: 'invalid_request' }, 400)
+    }
     const requestId = token(),
       claimToken = token(),
       page = token()
@@ -185,7 +192,9 @@ export function installServerSignIn(app: Hono, options: Options) {
   })
   app.get(path, (c) => {
     const page = c.req.query('page') ?? ''
-    if (!pending(page)) return unavailable(c)
+    if (!pending(page)) {
+      return unavailable(c)
+    }
     if (
       config.upstream &&
       !(config.upstream.keepSecretLogin && c.req.query('secret_login') === 'true')
@@ -203,19 +212,26 @@ export function installServerSignIn(app: Hono, options: Options) {
       !form.success ||
       !browser ||
       !equal(hash(browser), form.data.csrf)
-    )
+    ) {
       return c.json({ error: 'invalid_request' }, 403)
+    }
     let session: { page: string; identity?: Identity }
     try {
       session = JSON.parse(unseal(browser))
     } catch {
       return c.json({ error: 'invalid_request' }, 403)
     }
-    if (session.page !== page) return c.json({ error: 'invalid_request' }, 403)
+    if (session.page !== page) {
+      return c.json({ error: 'invalid_request' }, 403)
+    }
     const row = pending(page)
-    if (!row) return unavailable(c)
+    if (!row) {
+      return unavailable(c)
+    }
     const check = rate(c, 'server-code')
-    if (check.limited) return c.json({ error: 'rate_limited' }, 429)
+    if (check.limited) {
+      return c.json({ error: 'rate_limited' }, 429)
+    }
     if (!equal(row.user_code, form.data.userCode)) {
       check.failure()
       return c.json({ error: 'invalid_code' }, 403)
@@ -223,7 +239,9 @@ export function installServerSignIn(app: Hono, options: Options) {
     let identity = session.identity
     if (!identity) {
       const limit = rate(c)
-      if (limit.limited) return c.json({ error: 'rate_limited' }, 429)
+      if (limit.limited) {
+        return c.json({ error: 'rate_limited' }, 429)
+      }
       if (
         !config.secret ||
         (config.upstream && !config.upstream.keepSecretLogin) ||
@@ -244,7 +262,9 @@ export function installServerSignIn(app: Hono, options: Options) {
   })
   const lookup = async (c: Context) => {
     const input = claim.safeParse(await c.req.json().catch(() => null))
-    if (!input.success) return
+    if (!input.success) {
+      return
+    }
     return db
       .prepare('SELECT * FROM server_requests WHERE id=? AND claim_hash=?')
       .get(input.data.requestId, hash(input.data.claimToken)) as Row | undefined
@@ -268,28 +288,44 @@ export function installServerSignIn(app: Hono, options: Options) {
   }
   app.post(`${requests}/close`, async (c) => {
     const row = await lookup(c)
-    if (!row) return c.json({ error: 'not_found' }, 404)
+    if (!row) {
+      return c.json({ error: 'not_found' }, 404)
+    }
     atomic(() => expire(row.id))
     return c.json({ ok: true })
   })
   app.post(`${requests}/poll`, async (c) => {
     const limit = rate(c, 'server-poll', 6000, 600)
-    if (limit.limited) return c.json({ status: 'slow_down', intervalSeconds: 10 })
+    if (limit.limited) {
+      return c.json({ status: 'slow_down', intervalSeconds: 10 })
+    }
     limit.failure()
     const found = await lookup(c)
-    if (!found) return c.json({ error: 'not_found' }, 404)
+    if (!found) {
+      return c.json({ error: 'not_found' }, 404)
+    }
     return atomic(() => {
-      const row = db.prepare('SELECT * FROM server_requests WHERE id=?').get(found.id) as Row | undefined
-      if (!row) return c.json({ status: 'expired' })
+      const row = db.prepare('SELECT * FROM server_requests WHERE id=?').get(found.id) as
+        | Row
+        | undefined
+      if (!row) {
+        return c.json({ status: 'expired' })
+      }
       const now = Date.now()
       if (row.expires <= now || JSON.parse(row.binding).clientId !== serverId) {
         expire(row.id)
         return c.json({ status: 'expired' })
       }
-      if (row.status === 'expired' || row.status === 'denied') return c.json({ status: row.status })
-      if (row.next_poll > now) return c.json({ status: 'slow_down', intervalSeconds: 5 })
+      if (row.status === 'expired' || row.status === 'denied') {
+        return c.json({ status: row.status })
+      }
+      if (row.next_poll > now) {
+        return c.json({ status: 'slow_down', intervalSeconds: 5 })
+      }
       db.prepare('UPDATE server_requests SET next_poll=? WHERE id=?').run(now + 5000, row.id)
-      if (row.status === 'pending') return c.json({ status: 'pending' })
+      if (row.status === 'pending') {
+        return c.json({ status: 'pending' })
+      }
       const redirectUri = `${config.issuer}${path}`
       if (row.sealed_code) {
         try {

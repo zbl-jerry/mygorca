@@ -78,6 +78,8 @@ export class DeviceRequests {
       stager?: AdmittedRpcRequest['stager']
       /** Stamped on this connection's status.get, beside the runtime's own capabilities. */
       connectionCapabilities?: readonly string[]
+      /** Monotonic timestamp when the transport frame reached the server. */
+      receivedAt?: number
     },
     paired: Partial<PairedDeviceContext> = {}
   ): Promise<void> {
@@ -164,6 +166,7 @@ export class DeviceRequests {
         // Diet only mobile payloads; retain full web/desktop replies.
         clientKind: device.scope,
         callerScope,
+        receivedAt: device.receivedAt,
         // A stream on a channel reads by what its own socket would have declared.
         clientCapabilities: channel?.capabilities.current ?? caps,
         capabilitySource: channel?.capabilities ?? authenticatedSocket?.capabilitySource,

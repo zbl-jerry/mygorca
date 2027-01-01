@@ -33,6 +33,7 @@ import { moreSshHostsLabel } from './ssh-status-segment-copy'
 import { SshHostFindPopover } from './SshHostFindPopover'
 import { splitSshStatusMenuRows } from './ssh-status-menu-rows'
 import { SshTargetStatusRow } from './SshTargetStatusRow'
+import { sshHostShownStatus } from '@/ssh/ssh-host-shown-status'
 import { syncSshConfigTargetsPassively } from '../../../runtime/hosts/ssh/ssh-config-passive-sync'
 import { connectRuntimeHostAndReloadProjects } from '@/runtime/hosts/connections/runtime-environment-explicit-connect'
 import {
@@ -46,7 +47,6 @@ import type { RuntimeHostBlockedRecovery } from './remote-host-connection-status
 import { runtimeHostConnectionStateForEntry } from '@/runtime/hosts/connections/runtime-host-connection-state'
 import { isConnectedRuntimeHostState } from '../../../../../shared/remote-runtime/host-status/runtime-host-connection-state'
 import { RuntimeRepairDialog } from '../../runtime-access/RuntimeRepairDialog'
-import type { SshConnectionStatus } from '../../../../../shared/remote-runtime/ssh/ssh-types'
 import { appStoreActions } from '@/store/actions'
 
 export const SshStatusSegment = React.memo(function SshStatusSegment(): React.JSX.Element | null {
@@ -110,11 +110,10 @@ export const SshStatusSegment = React.memo(function SshStatusSegment(): React.JS
         // Hide runtime-owned per-workspace SSH targets from the user-managed host list.
         .filter(([id]) => !isOwnedSshTargetId(id) && visibleHosts.has(toSshExecutionHostId(id)))
         .map(([id, label]) => {
-          const state = sshConnectionStates.get(id)
           return {
             id,
             label: visibleHosts.get(toSshExecutionHostId(id))?.label || label,
-            status: state?.status ?? ('disconnected' satisfies SshConnectionStatus)
+            status: sshHostShownStatus(sshConnectionStates.get(id))
           }
         }),
     [sshConnectionStates, sshTargetLabels, visibleHosts]

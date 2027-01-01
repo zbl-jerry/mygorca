@@ -16,6 +16,7 @@ import { resolveReviewRepository } from '@/lib/source-control/review/review-owne
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { OverlayActivityOwner } from '@/components/ui/use-overlay-focus-scope'
+import { detachedHeadLabel } from '@/components/source-control/detached-head-labels'
 import { Button } from '@/components/ui/button'
 import { Collapse } from '@/components/ui/collapse'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -111,9 +112,10 @@ const WorktreeSection = memo(
           worktreeName={owner.worktree.displayName}
           branch={
             identity?.kind === 'detached'
-              ? identity.sourceControlLabel
+              ? detachedHeadLabel(t, identity.shortHead)
               : (identity?.branchName ?? owner.worktree.branch)
           }
+          branchIdentity={identity?.kind === 'detached' ? identity.sourceControlLabel : undefined}
           ahead={remote?.ahead}
           behind={remote?.behind}
           changeCount={entries.length}

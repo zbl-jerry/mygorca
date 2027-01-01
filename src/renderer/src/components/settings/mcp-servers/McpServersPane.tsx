@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useConfirmationDialog } from '@/lib/confirmation/confirmation-dialog-context'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
+import { basename } from '@/lib/path'
 import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-host-scope'
 import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
@@ -275,6 +276,18 @@ export function McpServersPane({
     locale
   )
   const canOpenLocalFile = target.kind === 'local' && !isPairedWebClientWindow()
+  const openLocalFile = async (path: string): Promise<void> => {
+    const opened = await window.api.shell.openFilePath(path, getRuntimeTargetHostId(target))
+    if (opened === false) {
+      toast.error(
+        t(
+          'auto.components.terminal.pane.TerminalLinkActionPopover.openFailed',
+          "Failed to open '{{value0}}'.",
+          { value0: basename(path) }
+        )
+      )
+    }
+  }
   const firstRun = own.length === 0 && discovered.length > 0
   const isBusyRefreshing = refreshing || checkingProblems
   const refreshButton = (
@@ -319,10 +332,7 @@ export function McpServersPane({
               onMove={() => !isRelay && void move([server])}
               onCopy={() => !isRelay && runImport([server], 'copy')}
               onOpenFile={
-                canOpenLocalFile
-                  ? (path) =>
-                      void window.api.shell.openFilePath(path, getRuntimeTargetHostId(target))
-                  : undefined
+                canOpenLocalFile && !isRelay ? (path) => void openLocalFile(path) : undefined
               }
             />
           ))}

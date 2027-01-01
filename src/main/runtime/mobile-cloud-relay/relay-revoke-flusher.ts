@@ -1,4 +1,5 @@
 import { RelaySessionBroker } from './session-lifecycle/relay-session-broker'
+import { sameRelayAccount } from './authentication/same-relay-account'
 import type { RelayRevokeOutbox, RelayRevokeOutboxItem } from './pairing/relay-revoke-outbox'
 
 /** Sends queued device revokes to the relay server that issued their binding. */
@@ -14,7 +15,7 @@ export class RelayRevokeFlusher {
       (!item.relayDirectorUrl || item.relayDirectorUrl === this.relayDirectorUrl) &&
       broker instanceof RelaySessionBroker &&
       broker.hostId === item.relayHostId &&
-      broker.ownerIdentityKey === item.ownerIdentityKey
+      sameRelayAccount(broker.ownerIdentityKey, item.ownerIdentityKey)
     ) {
       void this.flush(broker, item)
     }

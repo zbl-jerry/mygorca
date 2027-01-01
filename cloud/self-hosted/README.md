@@ -29,10 +29,10 @@ curl -fsS https://orca.example.com/ready
 
 In a desktop build with self-hosted relay support, open **Settings → Mobile → Pair a phone** and select **Your own relay**. Enter these values.
 
-| Setting | Value |
-| --- | --- |
-| Auth server URL | `https://orca.example.com` |
-| Client ID | `orca-desktop` |
+| Setting            | Value                      |
+| ------------------ | -------------------------- |
+| Auth server URL    | `https://orca.example.com` |
+| Client ID          | `orca-desktop`             |
 | Relay director URL | `https://orca.example.com` |
 
 Press **Test connection**, then **Use this server**, and sign in with the admin secret from `.env`. Generate a fresh pairing QR code and scan it with the installed Mygorca phone app. The QR code carries the new relay address. Switching servers clears existing relay phone pairings, so pair those phones again. LAN pairings are kept. To use a separate desktop profile for this relay, create a local profile first and sign in from that profile.
