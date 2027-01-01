@@ -33,7 +33,7 @@ export function StartPageFrame({
           {rightSidebarOpen ? null : (
             <div
               data-window-controls-inset=""
-              className="w-[calc(40px+var(--window-controls-width,0px))] shrink-0 [-webkit-app-region:no-drag]"
+              className="w-[calc(40px+var(--window-controls-width,0px))] shrink-0 [-webkit-app-region:no-drag] [--app-region:no-drag]"
             />
           )}
         </div>

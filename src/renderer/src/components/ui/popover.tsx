@@ -263,7 +263,8 @@ function PopoverContent({
               style={
                 {
                   ...style,
-                  WebkitAppRegion: 'no-drag'
+                  WebkitAppRegion: 'no-drag',
+                  '--app-region': 'no-drag'
                 } as React.CSSProperties
               }
               onWheel={handleConsumerWheel}

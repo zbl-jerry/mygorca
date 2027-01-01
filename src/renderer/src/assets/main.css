@@ -2861,6 +2861,7 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
   }
 }
 
+/* Electron reads -webkit-app-region; MyGo (macOS WebKit) reads --app-region. Keep both on every drag region. */
 /* Electron drag hit-testing ignores z-index; every overlapping Radix portal needs explicit no-drag. */
 [data-radix-popper-content-wrapper],
 [data-slot='sheet-overlay'],
@@ -2868,6 +2869,7 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
 [data-slot='dialog-overlay'],
 [data-slot='dialog-content'] {
   -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 /* An outgoing preview can be invisible while Radix still holds it for the exit animation. */
@@ -2892,11 +2894,13 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
   background: var(--bg-titlebar, var(--tab-bar, var(--card)));
   border-bottom: 1px solid var(--border);
   -webkit-app-region: drag;
+  --app-region: drag;
   user-select: none;
 }
 
 .titlebar-no-drag {
   -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 /* Reserve the same 36px header height for macOS traffic lights and sidebar chrome. */
@@ -2912,6 +2916,7 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
      sidebar — match its surface so the left column reads as one panel. */
   background: var(--worktree-sidebar);
   -webkit-app-region: drag;
+  --app-region: drag;
   user-select: none;
 }
 
@@ -2923,6 +2928,11 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
 .titlebar-traffic-light-pad {
   width: calc(80px / var(--ui-zoom-factor, 1));
   flex-shrink: 0;
+}
+
+/* MyGo hidden title bars publish where the controls end; 0px in full screen collapses the pad. */
+:root[data-mygo-hidden-titlebar] .titlebar-traffic-light-pad {
+  width: var(--mygo-titlebar-inset-left, 80px);
 }
 
 /* Divide window-DIP viewport presets by live renderer zoom to match the CDP-emulated page width (STA-7568). */
@@ -2947,6 +2957,7 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
   flex-direction: row;
   height: var(--app-header-height);
   -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 .window-controls-btn {
@@ -2988,11 +2999,13 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
 
 .right-sidebar-header-drag {
   -webkit-app-region: drag;
+  --app-region: drag;
   user-select: none;
 }
 
 [data-terminal-focus-release-surface='true'] {
   -webkit-app-region: drag;
+  --app-region: drag;
 }
 
 /* Tiling window managers own window movement, so hide the extra strip drag handle. */
@@ -3008,11 +3021,13 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
     [data-terminal-focus-release-surface='true']
   ) {
   -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 /* The floating panel drags itself; a window drag region inside it would move the app window instead. */
 [data-floating-terminal-panel] [data-terminal-focus-release-surface='true'] {
   -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 /* Hidden workspaces stay laid out at opacity 0; Chromium skips only visibility:hidden app-regions, so their strips would steal visible tab clicks. */
@@ -3022,6 +3037,7 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
 
 .right-sidebar-header-no-drag {
   -webkit-app-region: no-drag;
+  --app-region: no-drag;
 }
 
 /* The resize band at the panel's edge outranks row and button cursors under it. */
@@ -3048,6 +3064,7 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
 
 .sidebar-toggle {
   -webkit-app-region: no-drag;
+  --app-region: no-drag;
   background: none;
   border: none;
   color: var(--muted-foreground);
@@ -3087,6 +3104,7 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
 
 .titlebar-app-name {
   -webkit-app-region: no-drag;
+  --app-region: no-drag;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -3117,6 +3135,7 @@ html.native-shell .app-layout[data-landing] > .app-shell-frame > [data-floating-
 
 .titlebar-icon-button {
   -webkit-app-region: no-drag;
+  --app-region: no-drag;
   background: none;
   border: none;
   color: var(--muted-foreground);

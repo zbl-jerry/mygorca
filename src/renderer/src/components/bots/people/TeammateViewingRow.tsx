@@ -51,11 +51,11 @@ export function TeammateViewingRow({
   return (
     <div
       data-teammate-viewing-row=""
-      className="flex h-(--app-header-height) shrink-0 items-center gap-2.5 bg-app-canvas pr-1.5 pl-3 text-xs [-webkit-app-region:drag]"
+      className="flex h-(--app-header-height) shrink-0 items-center gap-2.5 bg-app-canvas pr-1.5 pl-3 text-xs [-webkit-app-region:drag] [--app-region:drag]"
     >
       {/* Same spacers the top strip keeps: the floating sidebar toggles stay clickable. */}
       {sidebarOpen ? null : (
-        <CollapsedSidebarHeaderSpacer className="-ml-3 [-webkit-app-region:no-drag]" />
+        <CollapsedSidebarHeaderSpacer className="-ml-3 [-webkit-app-region:no-drag] [--app-region:no-drag]" />
       )}
       <ConnectorAvatar avatarUrl={null} name={name} className="size-4" />
       <p className="m-0 min-w-0 flex-1 truncate font-medium text-foreground">
@@ -66,7 +66,7 @@ export function TeammateViewingRow({
           <Button
             variant="ghost-muted"
             size="xs"
-            className="[-webkit-app-region:no-drag]"
+            className="[-webkit-app-region:no-drag] [--app-region:no-drag]"
             onClick={() => endTeammateView(home, 'back')}
           >
             {t('bots.people.back', 'Back')}
@@ -77,7 +77,7 @@ export function TeammateViewingRow({
       {rightSidebarOpen ? null : (
         <div
           data-window-controls-inset=""
-          className="w-[calc(40px+var(--window-controls-width,0px))] shrink-0 [-webkit-app-region:no-drag]"
+          className="w-[calc(40px+var(--window-controls-width,0px))] shrink-0 [-webkit-app-region:no-drag] [--app-region:no-drag]"
         />
       )}
     </div>

@@ -49,7 +49,7 @@ export function TabGroupStripActions({
           !isFocused &&
           'opacity-(--strip-unfocused-actions-opacity) hover:opacity-100 focus-within:opacity-100'
       )}
-      style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+      style={{ WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties}
     >
       {/* Why: drop an action whole once it cannot fit beside the tab floor. */}
       {repoCandidate !== null ? (

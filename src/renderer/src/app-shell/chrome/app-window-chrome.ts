@@ -5,6 +5,7 @@ import {
   shouldRenderCustomWindowControls,
   shouldRenderDesktopWindowChrome
 } from '@/app-shell/chrome/desktop-window-chrome'
+import { hasMygoHiddenTitleBar } from '@/web/preload-api/mygo'
 
 export const isMac = navigator.userAgent.includes('Mac')
 const isWindows = !isMac && navigator.userAgent.includes('Windows')
@@ -23,6 +24,6 @@ export const WINDOW_CONTROLS_WIDTH = resolveWindowControlsWidth(windowChrome)
 export const WINDOW_CONTROLS_HEIGHT_PX = hasCustomTitleBar ? 36 : 0
 export const WINDOW_CONTROLS_HEIGHT = `${WINDOW_CONTROLS_HEIGHT_PX}px`
 
-// Only macOS desktop windows need left-side traffic-light clearance.
-export const hasMacTrafficLights = isMac && !isPairedWebClientWindow()
+// Only macOS desktop windows need left-side traffic-light clearance: Electron's hiddenInset and MyGo's hidden title bar.
+export const hasMacTrafficLights = isMac && (!isPairedWebClientWindow() || hasMygoHiddenTitleBar())
 export const MAC_TRAFFIC_LIGHTS_WIDTH = hasMacTrafficLights ? '80px' : '0px'

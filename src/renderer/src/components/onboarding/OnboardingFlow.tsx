@@ -143,7 +143,7 @@ export default function OnboardingFlow({
       >
         <div
           className="absolute inset-x-0 top-0 h-8"
-          style={{ WebkitAppRegion: 'drag' } as React.CSSProperties}
+          style={{ WebkitAppRegion: 'drag', '--app-region': 'drag' } as React.CSSProperties}
         />
 
         <section

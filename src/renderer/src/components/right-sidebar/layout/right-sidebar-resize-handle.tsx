@@ -64,7 +64,7 @@ export function RightSidebarResizeHandle({
       ref={handleRef}
       className={cn(
         // Why no-drag: the handle's top runs through the titlebar's drag region, which would take the press.
-        'panel-drag-handle is-vertical is-edge-left absolute top-0 left-0 z-20 h-full w-1 cursor-col-resize [-webkit-app-region:no-drag]',
+        'panel-drag-handle is-vertical is-edge-left absolute top-0 left-0 z-20 h-full w-1 cursor-col-resize [-webkit-app-region:no-drag] [--app-region:no-drag]',
         isResizing && 'is-dragging'
       )}
       role="separator"

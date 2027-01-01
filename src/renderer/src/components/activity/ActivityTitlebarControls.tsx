@@ -16,7 +16,7 @@ export function ActivityTitlebarControls(): React.JSX.Element {
     <div className="flex h-full min-w-0 flex-1 items-center gap-3 border-l border-border px-3">
       <div
         className="flex min-w-0 items-center gap-2"
-        style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+        style={{ WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties}
       >
         {/* Activity hides sidebar navigation, so provide a dedicated Back action as Settings does. */}
         <Tooltip>

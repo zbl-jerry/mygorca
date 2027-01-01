@@ -27,7 +27,7 @@ export function ManagedSignInGateStatusError({
         className={`${contained ? 'absolute' : 'fixed'} inset-0 z-[120] flex flex-col bg-background text-foreground`}
       >
         {/* Keep the top titlebar draggable and clear of macOS traffic lights / window controls. */}
-        <div className="h-[var(--app-header-height,36px)] w-full shrink-0 [-webkit-app-region:drag]" />
+        <div className="h-[var(--app-header-height,36px)] w-full shrink-0 [-webkit-app-region:drag] [--app-region:drag]" />
         <div className="flex flex-1 items-center justify-center p-6">
           <div className="w-full max-w-md space-y-5 rounded-xl border border-border bg-card p-6 text-card-foreground shadow-xs">
             <div className="flex items-center justify-between gap-3">

@@ -44,7 +44,9 @@ function SheetOverlay({
         className
       )}
       // Disable native dragging: the titlebar hit-test ignores z-index and would drag the window instead of activating sheet controls.
-      style={{ ...style, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+      style={
+        { ...style, WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties
+      }
       {...props}
     />
   )
@@ -102,7 +104,13 @@ function SheetContent({
           data-slot="sheet-content"
           className={cn(sheetContentVariants({ side }), insidePopover && 'z-[65]', className)}
           // Disable native dragging where portaled sheet headers overlap the titlebar.
-          style={{ ...style, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+          style={
+            {
+              ...style,
+              WebkitAppRegion: 'no-drag',
+              '--app-region': 'no-drag'
+            } as React.CSSProperties
+          }
           {...props}
           {...initialFocusRingHandlers}
           ref={contentRef}

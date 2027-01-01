@@ -123,7 +123,13 @@ function DropdownMenuContent({
                 className
               )}
               // Disable native dragging: titlebar drag regions intercept menu clicks regardless of z-index.
-              style={{ ...style, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+              style={
+                {
+                  ...style,
+                  WebkitAppRegion: 'no-drag',
+                  '--app-region': 'no-drag'
+                } as React.CSSProperties
+              }
               {...props}
               onCloseAutoFocus={(event) =>
                 handleOverlayCloseAutoFocus(event, props.onCloseAutoFocus)
@@ -420,7 +426,13 @@ function DropdownMenuSubContent({
                 className
               )}
               // Disable native dragging where submenu content overlaps the titlebar.
-              style={{ ...style, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+              style={
+                {
+                  ...style,
+                  WebkitAppRegion: 'no-drag',
+                  '--app-region': 'no-drag'
+                } as React.CSSProperties
+              }
               {...props}
               {...pointerHighlight}
               ref={focusScopeRef}

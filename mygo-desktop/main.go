@@ -425,6 +425,9 @@ func (d *Desktop) startDesktop(root, assets string, keep *atomic.Bool) {
 		opts := mygo.WindowOptions{Title: "Mygorca", URL: h.page, Width: 1280, Height: 820, Hidden: startHidden(), Page: mygo.PageOptions{TrustedOrigins: []string{h.origin}}}
 		applyWindowMaterialOptions(&opts, material)
 		opts.Page.PreloadScript += "window.__MYGO_AWAKE__=true;"
+		if applyTitleBarOptions(&opts) {
+			opts.Page.PreloadScript += titleBarPreloadScript()
+		}
 		w := mygo.NewWindow(opts)
 		if material == windowMaterialBlur {
 			w.SetActiveAppearance(true)

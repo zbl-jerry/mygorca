@@ -4,7 +4,8 @@ import { Suspense, useState } from 'react'
 import { ignoreAnimationIterationEvents } from '@/app-shell/startup/ignore-animation-iteration-events'
 import { lazyWithRetry as lazy } from '@/app-shell/startup/lazy-with-retry'
 import ReactDOM from 'react-dom/client'
-import { hasMygo, isMygoLocalEndpoint } from './preload-api/mygo'
+import { applyMygoHiddenTitleBarToDocument, hasMygo, isMygoLocalEndpoint } from './preload-api/mygo'
+import { MygoTitleBarDragStrip } from './MygoTitleBarDragStrip'
 import { MIGRATED_DEVICE_TOKEN_PREFIX } from './runtime/security/web-runtime-credential-source'
 import WebConnect from './pairing/WebConnect'
 import { RecoverableRenderErrorBoundary } from '../components/error-boundaries/RecoverableRenderErrorBoundary'
@@ -44,6 +45,7 @@ const disposeOsFileDropGuard = installOsFileDropCancellationGuard()
 import.meta.hot?.dispose(disposeOsFileDropGuard)
 const disposeBodyOverlayAttributes = installBodyOverlayAttributes()
 import.meta.hot?.dispose(disposeBodyOverlayAttributes)
+applyMygoHiddenTitleBarToDocument()
 installAppKeyboardRouter()
 ignoreAnimationIterationEvents()
 if (selfHosted) {
@@ -144,7 +146,13 @@ function WebRoot({ keylessPairingRevision }: WebRootProps): React.JSX.Element {
   applyWindowMaterialToDocument()
   return (
     <>
-      <Suspense fallback={<div className="min-h-dvh bg-background" />}>
+      <Suspense
+        fallback={
+          <div className="min-h-dvh bg-background">
+            <MygoTitleBarDragStrip />
+          </div>
+        }
+      >
         <App />
         {hasMygo() && <HostProxyChangeNotice />}
         {hasMygo() && <MygoDeepLinkHandler />}
@@ -178,6 +186,7 @@ function MygoStartupError({ storage }: { storage: boolean }): React.JSX.Element 
       role="alert"
       className="flex min-h-dvh items-center justify-center bg-background p-6 text-sm text-foreground"
     >
+      <MygoTitleBarDragStrip />
       {storage
         ? t(
             'web.mygo.keyStorage',

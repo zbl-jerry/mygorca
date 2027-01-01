@@ -1,4 +1,5 @@
 import { hasMygo, isMygoLocalEndpoint } from '../preload-api/mygo'
+import { MygoTitleBarDragStrip } from '../MygoTitleBarDragStrip'
 import { pairedRuntimeConnectionFromOffer } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { cleanPastedPairingCode } from '#shared/remote-runtime/pairing/pasted-pairing-code'
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
@@ -68,6 +69,7 @@ export default function WebConnect(props: WebConnectProps): React.JSX.Element {
   }
   return (
     <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-background p-6 text-sm text-foreground">
+      <MygoTitleBarDragStrip />
       <p>
         {t(
           'web.mygo.confirmPairing',

@@ -133,7 +133,9 @@ export function renderTabBarSurface(
               variant="ghost"
               size="icon-xs"
               className="mx-0.5 my-auto h-pill w-5 @max-[260px]/tab-strip:hidden"
-              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+              style={
+                { WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties
+              }
               aria-label={t('auto.components.tab.bar.TabBar.7a9b4af2af', 'Scroll tabs left')}
               aria-disabled={!tabStripOverflowState.canScrollStart}
               disabled={
@@ -172,7 +174,7 @@ export function renderTabBarSurface(
               // Tab drags clip drop targets to this box (tab-drag-collision.ts).
               data-tab-strip-scroller=""
               // Why initial, not none (which computes to no-drag): scrolled tabs must emit no app-region box at all.
-              className={`terminal-tab-strip flex h-full min-w-0 max-w-full flex-1 items-center gap-tab-strip-gap overflow-x-auto overflow-y-hidden [-webkit-app-region:initial] ${
+              className={`terminal-tab-strip flex h-full min-w-0 max-w-full flex-1 items-center gap-tab-strip-gap overflow-x-auto overflow-y-hidden [-webkit-app-region:initial] [--app-region:initial] ${
                 strip.stripHasTabs ? 'px-tab-strip-inset' : ''
               }`}
             >
@@ -204,7 +206,9 @@ export function renderTabBarSurface(
               variant="ghost"
               size="icon-xs"
               className="mx-0.5 my-auto h-pill w-5 @max-[260px]/tab-strip:hidden"
-              style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+              style={
+                { WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties
+              }
               aria-label={t('auto.components.tab.bar.TabBar.232e075b07', 'Scroll tabs right')}
               aria-disabled={!tabStripOverflowState.canScrollEnd}
               disabled={!tabStripDragScroll.isTabDragActive && !tabStripOverflowState.canScrollEnd}
@@ -236,7 +240,7 @@ export function renderTabBarSurface(
                   ? 'ml-0.5'
                   : ''
             } ${newTabButtonHideClassName(strip)}`}
-            style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+            style={{ WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties}
             title={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
             aria-label={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
             data-contextual-tour-target="tab-create-menu"

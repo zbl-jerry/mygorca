@@ -116,7 +116,13 @@ function ContextMenuSubContent({
               className
             )}
             // Portal submenus outside the scrollable parent to prevent overflow clipping.
-            style={{ ...style, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+            style={
+              {
+                ...style,
+                WebkitAppRegion: 'no-drag',
+                '--app-region': 'no-drag'
+              } as React.CSSProperties
+            }
             {...props}
             {...pointerHighlight}
             ref={focusScopeRef}
@@ -154,7 +160,13 @@ function ContextMenuContent({
               className
             )}
             // Disable native dragging so overlapping titlebar regions cannot intercept menu clicks.
-            style={{ ...style, WebkitAppRegion: 'no-drag' } as React.CSSProperties}
+            style={
+              {
+                ...style,
+                WebkitAppRegion: 'no-drag',
+                '--app-region': 'no-drag'
+              } as React.CSSProperties
+            }
             {...props}
             onCloseAutoFocus={(event) => handleOverlayCloseAutoFocus(event, props.onCloseAutoFocus)}
             {...pointerHighlight}

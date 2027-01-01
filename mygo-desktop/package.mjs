@@ -106,6 +106,7 @@ try {
     'main.go',
     'recovery.go',
     'restart.go',
+    'titlebar.go',
     'menu.go',
     'tray.go',
     'tray_icon.png',
