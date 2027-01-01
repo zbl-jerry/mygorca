@@ -1,4 +1,4 @@
-import type { PublicKnownRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import type { PublicKnownRuntimeEnvironment } from '#shared/remote-runtime/host-catalog/runtime-environments'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { automationDesktopAlias } from './automation-host-catalog-source'
 import { callRememberedRuntimeWrite } from '@/runtime/rpc/calls/remembered-runtime-write'

@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type { AuthenticatedMobileSocket } from '../../runtime/rpc/mobile/mobile-socket-transport'
 import { watches, type Watch } from './forward-registry'
-import { FileWatch } from '../../../shared/rpc-contract/filesystem/files-target-params'
-import type { RemoteRuntimeSharedSubscription } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-types'
-import type { RuntimeRpcResponse } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
-import { REMOTE_RUNTIME_MAX_SUBSCRIPTIONS } from '../../../shared/remote-runtime/remote-runtime-memory-limits'
+import { FileWatch } from '#shared/rpc-contract/filesystem/files-target-params'
+import type { RemoteRuntimeSharedSubscription } from '#shared/remote-runtime/control/remote-runtime-shared-control-types'
+import type { RuntimeRpcResponse } from '#shared/remote-runtime/rpc/runtime-rpc-envelope'
+import { REMOTE_RUNTIME_MAX_SUBSCRIPTIONS } from '#shared/remote-runtime/remote-runtime-memory-limits'
 import { verifiedMygoDeviceId } from '../mygo-device'
 import { openRuntimeRelay, relayConnection } from './desktop-hosts'
 
@@ -28,7 +28,15 @@ export function unwatchRelayFiles(
   socket: AuthenticatedMobileSocket,
   params: unknown
 ) {
-  const { subscriptionId } = params as { subscriptionId: string }
+  if (
+    typeof params !== 'object' ||
+    params === null ||
+    !('subscriptionId' in params) ||
+    typeof params.subscriptionId !== 'string'
+  ) {
+    throw new Error('Unknown Relay file watch')
+  }
+  const { subscriptionId } = params
   const previous = ended.get(socket.ws)?.get(subscriptionId)
   if (previous?.target === target) {
     return previous.runtimeId

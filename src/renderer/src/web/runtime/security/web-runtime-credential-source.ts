@@ -1,5 +1,5 @@
 import { AwaitingLocalDeviceKey, createMygoDeviceCredential } from './mygo-device-credential'
-import { hasMygo } from '../../preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import {
   DEVICE_KEY_EPHEMERAL_RUNTIME_CAPABILITY,
   DEVICE_KEY_RUNTIME_CAPABILITY

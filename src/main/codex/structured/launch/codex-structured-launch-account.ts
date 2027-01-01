@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import type { StructuredAgentLaunchBasis } from '../../../runtime/agent-session/launch/structured-agent-launch-composition'
 import type { NamedPreparation } from '../../../codex-accounts/runtime-home/routing/named-codex-launch-home'
 import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'

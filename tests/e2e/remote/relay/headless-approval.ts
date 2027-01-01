@@ -45,6 +45,7 @@ async function main() {
       output += String(b)
     })
     host.stderr.resume()
+    // ast-grep-ignore: test-no-polling-loop -- waits for the child orcad process to print its readiness line
     for (let i = 0; i < 600; i++) {
       const line = output
         .split('\n')
@@ -59,6 +60,7 @@ async function main() {
       if (host.exitCode !== null || host.signalCode !== null) {
         break
       }
+      // ast-grep-ignore: test-no-real-time-wait -- polls the child process output until readiness
       await delay(100)
     }
     throw new Error(`No orcad readiness (exit ${host.exitCode}, signal ${host.signalCode})`)
@@ -150,9 +152,10 @@ async function main() {
       assert.equal(response.code, 0, args.join(' '))
       return response.stdout
     }
-    const { topics } = JSON.parse(await skills('list', '--json')) as {
-      topics: { name: string; description: string }[]
-    }
+    const listing: { topics: { name: string; description: string }[] } = JSON.parse(
+      await skills('list', '--json')
+    )
+    const { topics } = listing
     const names = new Set(topics.map(({ name }) => name))
     assert(!names.has('orca-computer-use'))
     const external = ['orca-cli', 'orca-emulator', 'orca-emulator-android']

@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 // Which installed agent can make an avatar right now: Codex, Grok, then Antigravity.
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'

@@ -1,4 +1,4 @@
-import { bundledSkillAvailable, isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { bundledSkillAvailable, isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { RuntimeClientError } from '../runtime/connection/types'
 
 export type BundledSkillGuideReference = {

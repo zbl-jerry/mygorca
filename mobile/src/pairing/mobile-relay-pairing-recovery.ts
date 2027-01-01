@@ -1,4 +1,4 @@
-import { requireRelayInstallStatus } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
+import { requireRelayInstallStatus } from '#shared/remote-runtime/relay/mobile-relay-credential-contract'
 import { matchesRelayIdentity, requireBoundRelayRoute } from '../transport/self-hosted-endpoint'
 import { Platform } from 'react-native'
 import { selfHosted } from '../distribution'
@@ -379,8 +379,4 @@ async function publishCommitted(
   } finally {
     release()
   }
-}
-
-export function resetMobileRelayPairingRecoveryForTests(): void {
-  recoveryPromise = null
 }

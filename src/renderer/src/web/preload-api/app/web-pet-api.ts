@@ -1,8 +1,8 @@
 import type { PetApi } from '../../../../../preload/api/pets/pet-api'
-import type { CustomPet } from '../../../../../shared/pets/pet-types'
-import type { PetImportFailure } from '../../../../../shared/pets/pet-import-failure-copy'
+import type { CustomPet } from '#shared/pets/pet-types'
+import type { PetImportFailure } from '#shared/pets/pet-import-failure-copy'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
-import { hasMygo, invokeMygo } from '../mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 
 function base64ToArrayBuffer(base64: string): ArrayBuffer {
   const binary = atob(base64)

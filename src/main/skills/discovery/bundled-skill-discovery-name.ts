@@ -1,4 +1,4 @@
-import { bundledSkillAvailable } from '../../../shared/self-hosted/feature-policy'
+import { bundledSkillAvailable } from '#shared/self-hosted/feature-policy'
 import { basename, dirname, join } from 'node:path'
 import type { DiscoveredSkill } from '#shared/skills/discovery/skills'
 import { BUNDLED_SKILL_SOURCES } from '../bundled-skill-install/bundled-skill-sources'

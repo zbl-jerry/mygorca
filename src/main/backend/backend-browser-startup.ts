@@ -1,5 +1,5 @@
 import { setAgentBrowserUseEnabledResolver } from '../browser/browser-team-policy'
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { collectSavedBrowserStartupState } from '../browser/sessions/saved-browser-tab-sessions'
 import { areActiveTeamCapabilitiesKnown } from '../orca-profiles/cloud-auth/active-team-capabilities'
 import type { Store } from '../persistence/loading-store/store'

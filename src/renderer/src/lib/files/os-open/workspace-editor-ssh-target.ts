@@ -1,5 +1,5 @@
-import { hasMygo } from '@/web/preload-api/mygo'
-import { isRuntimeOwnedSshTargetId } from '../../../../../shared/execution-host/execution-host'
+import { hasMygo } from '@/web/mygo'
+import { isRuntimeOwnedSshTargetId } from '#shared/execution-host/execution-host'
 import {
   getRuntimeSshAccess,
   type PublicKnownRuntimeEnvironment

@@ -2,8 +2,8 @@ import {
   isBoundRuntimeRelayDevice,
   RUNTIME_RELAY_CAPABILITY
 } from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
-import { readTerminalStreamFrameId } from '../../../../shared/terminal/stream/terminal-stream-protocol'
-import { RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY } from '../../../../shared/remote-runtime/relay/mobile-desktop-relay-contract'
+import { readTerminalStreamFrameId } from '#shared/terminal/stream/terminal-stream-protocol'
+import { RUNTIME_CLIENT_RELAY_RUNTIME_CAPABILITY } from '#shared/remote-runtime/relay/mobile-desktop-relay-contract'
 import type { MobileDesktopRelay } from '../../mobile-desktop-relay/mobile-desktop-relay'
 import type { RpcCallerScope } from '../callers/rpc-caller-scope'
 import type { RpcRequest, RpcResponse } from '../core'

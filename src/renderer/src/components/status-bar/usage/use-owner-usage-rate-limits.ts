@@ -1,5 +1,5 @@
 import { selfHosted } from '@/lib/self-hosted'
-import type { RpcResultByMethod } from '../../../../../shared/rpc-contract/rpc-result-by-method'
+import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 import { visibleAccountHostId } from '@/lib/workspace/ownership/visible-account-surface'
 import { selectExecutionHostDisplayLabel } from '@/runtime/hosts/display/execution-host-display-label'
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react'

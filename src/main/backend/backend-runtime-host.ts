@@ -25,7 +25,7 @@ import {
   DesktopMetricsSchema,
   type BackendRuntimeCoreIpcHostParams,
   type BackendCoreIpcHostSendChannel
-} from '../../shared/backend/backend-runtime-contract'
+} from '#shared/backend/backend-runtime-contract'
 import { setNetworkProxySettingsSource } from '../network/network-proxy-settings-source'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { setTeammateViewHost } from '../runtime/environments/teammate-view/teammate-view-channel'

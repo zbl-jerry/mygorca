@@ -20,8 +20,8 @@ import { detachedHeadLabel } from '@/components/source-control/detached-head-lab
 import { Button } from '@/components/ui/button'
 import { Collapse } from '@/components/ui/collapse'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { getWorktreeGitIdentityDisplay } from '../../../../../shared/worktree/row-display/git-identity-display'
-import { isFolderRepo, isGitRepoKind } from '../../../../../shared/repository/repo-kind'
+import { getWorktreeGitIdentityDisplay } from '#shared/worktree/row-display/git-identity-display'
+import { isFolderRepo, isGitRepoKind } from '#shared/repository/repo-kind'
 import { SourceControlPanel } from '../source-control/panel/panel'
 import {
   SourceControlScopeProvider,

@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { join } from 'node:path'
 import type {
   EnvironmentDoctorCheck,

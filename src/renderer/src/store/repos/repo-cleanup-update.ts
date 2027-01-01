@@ -1,5 +1,5 @@
-import { structuralValuesEqual } from '../../../../shared/collections/structural-value-equality'
-import type { Repo } from '../../../../shared/repository/repo-types'
+import { structuralValuesEqual } from '#shared/collections/structural-value-equality'
+import type { Repo } from '#shared/repository/repo-types'
 import type { RepoUpdate } from './repo-state'
 
 export function cleanupWriteAccepted(

@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { usageLimitedAgents } from '../../../agent-session/installation/manual-switch-limited-agents'
 import { defineMethod, type RpcContext, notShared } from '../../core'
 import { ACCOUNT_SUBSCRIPTION_METHOD } from './account-subscription-method'
@@ -149,6 +150,11 @@ const ACCOUNT_METHOD_DEFINITIONS = [
     ): Promise<RpcResultByMethod['accounts.beginClaudeSignIn']> => {
       if (clientKind !== undefined) {
         throw new Error('Sign in on the Orca execution host.')
+      }
+      if (isSelfHostedBuild()) {
+        throw new Error(
+          'Claude sign-in is disabled in Mygorca. Configure a Claude profile with its provider environment variables and API key instead.'
+        )
       }
       return runtime.parts.host.accounts.beginClaudeSignIn(params)
     }

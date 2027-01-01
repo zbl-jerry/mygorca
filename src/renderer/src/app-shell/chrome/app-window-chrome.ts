@@ -5,7 +5,7 @@ import {
   shouldRenderCustomWindowControls,
   shouldRenderDesktopWindowChrome
 } from '@/app-shell/chrome/desktop-window-chrome'
-import { hasMygoHiddenTitleBar } from '@/web/preload-api/mygo'
+import { hasMygoHiddenTitleBar } from '@/web/mygo'
 
 export const isMac = navigator.userAgent.includes('Mac')
 const isWindows = !isMac && navigator.userAgent.includes('Windows')

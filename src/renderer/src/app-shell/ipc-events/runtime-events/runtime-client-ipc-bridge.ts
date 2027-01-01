@@ -68,6 +68,11 @@ import {
 } from '@/lib/orchestration-session-workers'
 import { readPublishedSortOrders } from '@/store/slices/worktrees/listing/worktree-sort-order-patch'
 import {
+  notifyRuntimeSshCredentialRequest,
+  notifyRuntimeSshCredentialResolved,
+  notifyRuntimeSshStateChanged
+} from '@/runtime/hosts/ssh/runtime-ssh-events'
+import {
   catchUpHostAfterGap,
   createRelayedStreamFollower,
   refreshStreamHostStatus,
@@ -177,6 +182,22 @@ export function registerRuntimeClientIpcBridge(
     }
     if (event.type === 'sshStateChanged') {
       applyRuntimeEnvironmentSshStateChanged(environmentId, event.targetId, event.state, generation)
+      notifyRuntimeSshStateChanged(environmentId, event.targetId, event.state)
+      return
+    }
+    if (event.type === 'sshCredentialRequest') {
+      const { requestId, targetId, kind, detail, echo } = event
+      notifyRuntimeSshCredentialRequest(environmentId, {
+        requestId,
+        targetId,
+        kind,
+        detail,
+        ...(echo === undefined ? {} : { echo })
+      })
+      return
+    }
+    if (event.type === 'sshCredentialResolved') {
+      notifyRuntimeSshCredentialResolved(environmentId, event.requestId)
       return
     }
     const endpoint = { kind: 'environment' as const, environmentId }

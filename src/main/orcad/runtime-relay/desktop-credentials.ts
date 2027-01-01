@@ -3,21 +3,21 @@ import { cloudSessionServerKey } from '../../orca-profiles/cloud-session/profile
 import { readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { createHash, randomBytes, randomUUID } from 'node:crypto'
-import { STRUCTURED_AGENT_SESSION_RENDERER_CLIENT_CAPABILITIES } from '../../../shared/agent-session/capabilities/structured-agent-session-renderer-client-capabilities'
+import { STRUCTURED_AGENT_SESSION_RENDERER_CLIENT_CAPABILITIES } from '#shared/agent-session/capabilities/structured-agent-session-renderer-client-capabilities'
 import { isFileMissing } from '#shared/errors/errno-code'
-import { getSecretStore } from '../../../shared/secure-storage/secret-store'
-import { writeDurableSecureJsonFile } from '../../../shared/secure-storage/secure-file'
-import { RemoteRuntimeSharedControlConnection } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-connection'
+import { getSecretStore } from '#shared/secure-storage/secret-store'
+import { writeDurableSecureJsonFile } from '#shared/secure-storage/secure-file'
+import { RemoteRuntimeSharedControlConnection } from '#shared/remote-runtime/control/remote-runtime-shared-control-connection'
 import {
   relayRuntimeChannelOpener,
   runtimeRelayLinkEntry,
   type RuntimeRelayCredentialStore
-} from '../../../shared/remote-runtime/control/remote-runtime-relay-authenticated-channel'
-import { RelayRuntimeDialMemory } from '../../../shared/remote-runtime/control/remote-runtime-relay-dial-memory'
-import { parseRuntimeRelayEndpoint } from '../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
-import type { PairedRuntimeConnection } from '../../../shared/remote-runtime/pairing/paired-runtime-connection'
-import type { MobileRelayEndpoint } from '../../../shared/remote-runtime/relay/mobile-relay-credential-contract'
-import type { SharedHostLinkEntry } from '../../../shared/remote-runtime/relay/client/shared-host-relay-link'
+} from '#shared/remote-runtime/control/remote-runtime-relay-authenticated-channel'
+import { RelayRuntimeDialMemory } from '#shared/remote-runtime/control/remote-runtime-relay-dial-memory'
+import { parseRuntimeRelayEndpoint } from '#shared/remote-runtime/pairing/runtime-relay-endpoint'
+import type { PairedRuntimeConnection } from '#shared/remote-runtime/pairing/paired-runtime-connection'
+import type { MobileRelayEndpoint } from '#shared/remote-runtime/relay/mobile-relay-credential-contract'
+import type { SharedHostLinkEntry } from '#shared/remote-runtime/relay/client/shared-host-relay-link'
 import { desktopRelayPlatform, resolveDesktopRelay } from './desktop-platform'
 import { forwardIntent, type ForwardIntent } from './forward-registry'
 

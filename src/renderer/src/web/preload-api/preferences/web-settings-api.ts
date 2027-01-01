@@ -15,7 +15,7 @@ import {
 import {
   applyPRBotAuthorOverride,
   normalizePRBotAuthorOverrides
-} from '../../../../../shared/source-control/review-comments/pr-bot-author-overrides'
+} from '#shared/source-control/review-comments/pr-bot-author-overrides'
 import { createWebAgentAwakeApi } from './web-agent-awake-api'
 import { mergeSettings, stripRetiredWebChatSettings } from './web-preference-normalization'
 import { takeMygoHostUpdates } from './web-mygo-host-settings'
@@ -63,13 +63,13 @@ import {
 import type {
   TerminalConfigImportPreview,
   TerminalConfigImportSource
-} from '../../../../../shared/terminal/appearance/terminal-config-import-preview'
+} from '#shared/terminal/appearance/terminal-config-import-preview'
 import type {
   WarpThemeImportPreview,
   WarpThemeImportSource
-} from '../../../../../shared/terminal-themes/terminal-custom-themes'
+} from '#shared/terminal-themes/terminal-custom-themes'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
-import { hasMygo, invokeMygo, syncMygoWindowMaterial } from '../mygo'
+import { hasMygo, invokeMygo, syncMygoWindowMaterial } from '@/web/mygo'
 import {
   requireActiveEnvironmentOrNull,
   resolveEnvironment,

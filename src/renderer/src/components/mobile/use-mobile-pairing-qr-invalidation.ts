@@ -1,6 +1,6 @@
 import { canMintDesktopMobileOffer } from './use-mobile-pairing-connection-mode'
 import { useEffect, useRef } from 'react'
-import type { MobilePairingConnectionMode } from '../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
+import type { MobilePairingConnectionMode } from '#shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 
 type MutableRef<T> = { current: T }
 

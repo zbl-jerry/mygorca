@@ -13,7 +13,7 @@ import { matchesProxyBypassRules } from '#shared/network/proxy-bypass-rules'
 import {
   resolveEnvProxyForUrl,
   unbracketHost
-} from '../../shared/network/websocket/env-proxy-websocket-agent'
+} from '#shared/network/websocket/env-proxy-websocket-agent'
 import { readNetworkProxySettings } from '../network/network-proxy-settings-source'
 import { executionHostRequestProxy, ProxySettingsError } from '../network/execution-host-proxy'
 import { getMainHttpClient } from '../network/http-client'

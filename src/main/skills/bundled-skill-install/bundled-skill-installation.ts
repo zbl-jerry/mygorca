@@ -1,11 +1,8 @@
-import {
-  bundledSkillAvailable,
-  isSelfHostedBuild
-} from '../../../shared/self-hosted/feature-policy'
+import { bundledSkillAvailable, isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import type {
   BundledSkillInstallResult,
   BundledSkillPlan
-} from '../../../shared/skills/bundled/bundled-skill-plan'
+} from '#shared/skills/bundled/bundled-skill-plan'
 import { BUNDLED_SKILL_SOURCES, type BundledSkillSource } from './bundled-skill-sources'
 import {
   autoUpdateBundledSkills,

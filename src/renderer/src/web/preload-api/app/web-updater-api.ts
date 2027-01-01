@@ -1,8 +1,8 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
-import type { UpdateStatus } from '../../../../../shared/updater/update-status-types'
+import type { UpdateStatus } from '#shared/updater/update-status-types'
 import { translate } from '@/i18n/i18n'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo, invokeMygo } from '../mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 import { noopUnsubscribe } from '../web-storage'
 
 export type MygoDesktopUpdateState = {
@@ -59,6 +59,8 @@ export function mapMygoUpdateState(
         version: state.availableVersion || state.currentVersion,
         installing: true
       }
+    case 'idle':
+      return { state: 'idle' }
     case 'error':
       return {
         state: 'error',
@@ -67,8 +69,6 @@ export function mapMygoUpdateState(
         retryable: true,
         userInitiated
       }
-    default:
-      return { state: 'idle' }
   }
 }
 
@@ -118,7 +118,10 @@ export function createUpdaterApi(): NonNullable<Partial<PreloadApi>['updater']> 
   }
 
   const onWindowUpdateState = (event: Event): void => {
-    const detail = (event as CustomEvent<MygoDesktopUpdateState>).detail
+    if (!(event instanceof CustomEvent)) {
+      return
+    }
+    const detail: MygoDesktopUpdateState = event.detail
     if (!detail || typeof detail !== 'object') {
       return
     }

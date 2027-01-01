@@ -1,6 +1,7 @@
 import type { RuntimePortForwardsPreloadApi } from '../../../../../preload/api/runtime/runtime-port-forwards-api'
-import type { PortForwardEntry } from '../../../../../shared/remote-runtime/ssh/ssh-types'
-import { invokeMygo } from '../mygo'
+import type { PortForwardEntry } from '#shared/remote-runtime/ssh/ssh-types'
+import { isRecord } from '#shared/validation/record'
+import { invokeMygo } from '@/web/mygo'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import {
@@ -11,6 +12,10 @@ import {
 type Snapshot = {
   forwards: PortForwardEntry[]
   pending: { id: string; environmentId: string; remotePort: number; localPort: number }[]
+}
+
+function isSnapshot(value: unknown): value is Snapshot {
+  return isRecord(value) && Array.isArray(value.forwards) && Array.isArray(value.pending)
 }
 
 export function mygoForwards(): RuntimePortForwardsPreloadApi {
@@ -91,7 +96,10 @@ export function mygoForwards(): RuntimePortForwardsPreloadApi {
             if (!response.ok) {
               return reconnect()
             }
-            apply(response.result as Snapshot)
+            if (!isSnapshot(response.result)) {
+              return reconnect()
+            }
+            apply(response.result)
           },
           onClose: reconnect,
           onError: reconnect

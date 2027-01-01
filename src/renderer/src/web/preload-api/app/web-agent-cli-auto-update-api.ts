@@ -1,5 +1,5 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
-import type { AgentCliAutoUpdateState } from '../../../../../shared/updater/agent-cli-update-mode'
+import type { AgentCliAutoUpdateState } from '#shared/updater/agent-cli-update-mode'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import { requireActiveEnvironmentOrNull } from '../../runtime/client/web-runtime-session'
 import { noopUnsubscribe } from '../web-storage'

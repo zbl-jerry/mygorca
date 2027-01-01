@@ -1,6 +1,6 @@
-import { hasMygo } from '../mygo'
+import { hasMygo } from '@/web/mygo'
 import { mygoAccountApi } from './mygo-account'
-import { DEFAULT_CLOUD_SERVER } from '../../../../../shared/settings/custom-cloud-server'
+import { DEFAULT_CLOUD_SERVER } from '#shared/settings/custom-cloud-server'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import {
   DEFAULT_LOCAL_ORCA_PROFILE_ID,

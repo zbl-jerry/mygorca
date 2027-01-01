@@ -9,8 +9,8 @@ import { getAppEnvironment, hasAppEnvironment } from '#shared/app-lifecycle/app-
 import { skipsLinuxOrcaCliRename } from '#shared/cli/orca-cli-command-name'
 import type { PaneAgentsPart } from '../../../agent-session/status/pane-agents-part'
 import type { OrchestrationDb } from '../../db/orchestration-db'
-import type { TerminalAgent } from '../../../../../shared/agent-status/identity/terminal-agent'
-import { isSelfHostedBuild } from '../../../../../shared/self-hosted/feature-policy'
+import type { TerminalAgent } from '#shared/agent-status/identity/terminal-agent'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import {
   readStructuredAgentSessionRecord,
   resolveStructuredWorkerIdentity,

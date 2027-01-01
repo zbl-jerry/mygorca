@@ -1,5 +1,5 @@
 import { readWebDeviceKeySupport } from '../security/web-device-key-support'
-import { hasMygo } from '../../preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { createWebRuntimeUnauthorizedError } from './web-runtime-client-error'
 import {
   createIndexedDbWebDeviceKeyStore,

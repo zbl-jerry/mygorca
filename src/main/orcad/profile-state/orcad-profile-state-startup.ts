@@ -12,7 +12,7 @@ import { initSshHostKeyStoreFile } from '../../ssh/host-keys/ssh-host-key-store'
 import { initOrcadHeldFenceTokenFile } from '../../managed-server/activation/orcad-held-fence-tokens'
 import { emitOrcadProfileStateAuthoritySelected } from './orcad-profile-state-telemetry'
 import { isWslHostOrcadProcess } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
-import { recordOrcadServedProfile } from '../orcad-served-profile'
+import { recordOrcadServedProfile } from '../../claude/orcad-served-profile'
 import { loadOrchestrationDbClassIfPresent } from '../../runtime/orchestration/db/orchestration-db-class'
 
 /** WSL hosts are held to a per-distro memory budget; the idle writer thread costs ~13-15 MB. */

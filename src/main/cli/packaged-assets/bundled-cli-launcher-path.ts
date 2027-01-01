@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 
 // Why `orca-ide` on Linux: GNOME Orca ships /usr/bin/orca, so the CLI never claims that name.
 export const LINUX_CLI_COMMAND_NAME = 'orca-ide'

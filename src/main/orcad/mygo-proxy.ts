@@ -1,8 +1,8 @@
-import { getSecretStore } from '../../shared/secure-storage/secret-store'
-import { normalizeProxyUrl } from '../../shared/network/network-proxy'
+import { getSecretStore } from '#shared/secure-storage/secret-store'
+import { normalizeProxyUrl } from '#shared/network/network-proxy'
 import { describeHostProxy, validBypass } from '../network/host-proxy-status'
-import { isSelfHostedEndpoint } from '../../shared/network/cloud-service-url'
-import { resolveEnvProxyForUrl } from '../../shared/network/websocket/env-proxy-websocket-agent'
+import { isSelfHostedEndpoint } from '#shared/network/cloud-service-url'
+import { resolveEnvProxyForUrl } from '#shared/network/websocket/env-proxy-websocket-agent'
 import { fetchWithNodeEnvProxy } from '../network/node-env-proxy-fetch'
 import {
   executionHostProxy,
@@ -10,7 +10,7 @@ import {
   ProxySettingsError
 } from '../network/execution-host-proxy'
 import type { Store } from '../persistence/loading-store/store'
-import type { NetworkProxySettings } from '../../shared/network/network-proxy'
+import type { NetworkProxySettings } from '#shared/network/network-proxy'
 
 function manualProxy(input: string) {
   const [address, bypass = '', ...extra] = input.trim().split(/\r?\n/)

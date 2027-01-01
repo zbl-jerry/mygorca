@@ -5,8 +5,8 @@ import type {
   SelectOrcaProfileOrgResult,
   SignOutCurrentOrcaProfileResult,
   OrcaProfileAuthStatus
-} from '../../../shared/orca-profiles/orca-profiles'
-import { errorMessage } from '../../../shared/errors/error-message'
+} from '#shared/orca-profiles/orca-profiles'
+import { errorMessage } from '#shared/errors/error-message'
 import { ensureActiveOrcaProfile } from '../profile-index-store'
 import { getOrcaCloudAuthConfig, isOrcaCloudDevAuthEnabled } from './profile-cloud-auth-config'
 import { sessionBelongsToServer } from '../cloud-session/profile-cloud-session-server'

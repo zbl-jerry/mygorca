@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { hasMygo, isMygoLocalEndpoint, invokeMygo } from '@/web/preload-api/mygo'
+import { hasMygo, isMygoLocalEndpoint, invokeMygo } from '@/web/mygo'
 import { getActiveWebEnvironmentOrNull } from '@/web/runtime/client/web-active-environment-ref'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 
@@ -7,9 +7,10 @@ import {
   route as routeSchema,
   recordedRoute,
   edit as commandSchema
-} from '../../../../../shared/self-hosted/claude-profile'
+} from '#shared/self-hosted/claude-profile'
 
 export const ROUTE_FIELDS = routeSchema.keyof().options
+export const API_KEY_ENV_FIELDS = ['ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY'] as const
 
 const profileSchema = z.object({
   id: z.string(),
@@ -19,6 +20,7 @@ const profileSchema = z.object({
   configured: z.boolean(),
   routeRevision: z.number(),
   route: recordedRoute,
+  apiKeyEnv: z.string().optional(),
   references: z.array(z.string()),
   running: z.array(z.string())
 })

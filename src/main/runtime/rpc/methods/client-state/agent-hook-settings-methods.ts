@@ -1,7 +1,7 @@
 import {
   AgentHookEditParam,
   AgentHookRowsParam
-} from '../../../../../shared/rpc-contract/client-ui/client-settings-params'
+} from '#shared/rpc-contract/client-ui/client-settings-params'
 import {
   readAgentHookRows,
   setAgentHookRow

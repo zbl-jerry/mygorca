@@ -2,7 +2,7 @@ import { focusedWindow } from '../../window/app-window-registry'
 import { resolveSenderWindow } from '../../window/app-window-routing'
 import { translateMain } from '../../i18n/main-i18n'
 import { dialog } from 'electron'
-import type { CustomPet } from '../../../shared/pets/pet-types'
+import type { CustomPet } from '#shared/pets/pet-types'
 import { importPetBundleFromPath } from './pet-operations'
 
 export async function importPetBundle(

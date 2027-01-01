@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { isWindowsDesktopClient } from '@/lib/files/os-open/windows-path-access'
 import { createListenerSet } from '#shared/collections/listener-set'
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { MygoDesktopUpdateState as DesktopUpdateState } from '@/web/preload-api/app/web-updater-api'
-import { invokeMygo } from '@/web/preload-api/mygo'
-import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
+import { invokeMygo } from '@/web/mygo'
+import { withTimeout } from '#shared/concurrency/promise-timeout-fallback'
 
 export function isMygoUpdateBusy(state: DesktopUpdateState): boolean {
   return state.phase === 'checking' || state.phase === 'downloading' || state.phase === 'installing'
@@ -26,7 +26,10 @@ export function useMygoUpdateState(enabled: boolean) {
       }
     })
     const onUpdateState = (event: Event) => {
-      const detail = (event as CustomEvent<DesktopUpdateState>).detail
+      if (!(event instanceof CustomEvent)) {
+        return
+      }
+      const detail: DesktopUpdateState = event.detail
       if (detail && typeof detail === 'object') {
         acceptSnapshot = false
         setState(detail)

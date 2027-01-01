@@ -1,8 +1,5 @@
 import { cleanCloudServiceOrigin, cleanCloudServiceUrl } from '../network/cloud-service-url'
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
+import { isRecord } from '../validation/record'
 
 export type CustomCloudServerSettings = {
   enabled: boolean

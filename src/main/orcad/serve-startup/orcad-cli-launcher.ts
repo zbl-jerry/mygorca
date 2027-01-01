@@ -9,8 +9,8 @@ import {
 import { nodeFileContentsEqual } from '#shared/file-content/node-file-content-equality'
 import { buildUnixCliLauncher } from '../../cli/launchers/cli-dev-launcher'
 import { writeFileAtomically } from '../../filesystem/atomic-file-publication'
-import { isBunAotExecutable } from '../../../shared/runtime/bun-compiled-executable'
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isBunAotExecutable } from '#shared/runtime/bun-compiled-executable'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import {
   isBunCompiledExecutable,
   resolveOrcadInstallRoot,

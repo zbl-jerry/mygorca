@@ -10,7 +10,10 @@ type DeepLinkDetail = {
 export default function MygoDeepLinkHandler(): null {
   useEffect(() => {
     const onDeepLink = (event: Event) => {
-      const detail = (event as CustomEvent<DeepLinkDetail>).detail
+      if (!(event instanceof CustomEvent)) {
+        return
+      }
+      const detail: DeepLinkDetail = event.detail
       if (!detail || typeof detail !== 'object') {
         return
       }

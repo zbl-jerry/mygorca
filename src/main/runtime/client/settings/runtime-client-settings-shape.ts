@@ -1,14 +1,14 @@
 // What a paired client reads and may write of this host's settings.
 
 import type * as z from 'zod'
-import { isBotsEnabled } from '../../../../shared/bots-switch'
-import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
-import { normalizeGlobalWindowsRuntimeDefault } from '../../../../shared/execution-host/project-runtime-preference'
-import { hostNativeChatDefaults } from '../../../../shared/native-chat/settings/native-chat-providers'
-import { mergeWorkspaceCleanupRulesInput } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
+import { isBotsEnabled } from '#shared/bots-switch'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import { normalizeGlobalWindowsRuntimeDefault } from '#shared/execution-host/project-runtime-preference'
+import { hostNativeChatDefaults } from '#shared/native-chat/settings/native-chat-providers'
+import { mergeWorkspaceCleanupRulesInput } from '#shared/workspace-cleanup/workspace-cleanup-policy'
 import { clientLaunchTextUpdates } from './runtime-client-settings-launch'
-import { getDefaultNotificationSettings } from '../../../../shared/notifications/notification-settings-defaults'
-import type { NotificationSettings } from '../../../../shared/notifications/notification-settings-types'
+import { getDefaultNotificationSettings } from '#shared/notifications/notification-settings-defaults'
+import type { NotificationSettings } from '#shared/notifications/notification-settings-types'
 import {
   applyHostChatNamingUpdate,
   projectHostChatNamingSettings

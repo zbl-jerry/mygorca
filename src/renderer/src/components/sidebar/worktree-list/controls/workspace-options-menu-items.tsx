@@ -14,7 +14,7 @@ import { useUserManagedRepos } from '@/store/repos/user-managed-repos'
 import { useAppStore } from '@/store'
 import { appStoreActions } from '@/store/actions'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 import {
   DropdownMenuItem,
   DropdownMenuLabel,

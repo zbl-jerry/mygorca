@@ -1,16 +1,22 @@
 import * as activity from './claude-profile-activity'
 import { ClaudeTerminalRoutes } from './claude-terminal-route'
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
+import { mkdirSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
-import type { NetworkProxySettings } from '#shared/network/network-proxy'
-import { edit } from '#shared/self-hosted/claude-profile'
+import { dirname, join } from 'node:path'
+import { getSecretStore, type SecretStore } from '#shared/secure-storage/secret-store'
+import { writeSecureFile } from '#shared/secure-storage/secure-file'
+import { edit, route } from '#shared/self-hosted/claude-profile'
 import { withFileTransactionLock } from '../filesystem/file-transaction-lock'
-import { applyHostProxy } from '../network/execution-host-proxy'
 import { getOrcaProfileDirectory } from '../orca-profiles/profile-storage-paths'
-import { orcadServedProfileId } from '../orcad/orcad-served-profile'
+import { orcadServedProfileId } from './orcad-served-profile'
 
 import type { Catalog, Profile } from './claude-env-profile-schema'
+import {
+  applyClaudeCredential,
+  saveClaudeCredential,
+  type ClaudeProxyLaunch
+} from './claude-env-profile-credential'
 import {
   ClaudeProfileRouteError,
   bindChatRoute,
@@ -27,14 +33,16 @@ import {
   routeStamp
 } from './claude-env-profile-validation'
 
-type ClaudeProxyLaunch = {
-  settings?: NetworkProxySettings | null
-  overrides?: Readonly<Record<string, string | undefined>>
-}
+const SETTINGS_OVERLAY_ENV_KEYS = new Set([
+  ...Object.keys(route.shape),
+  'ANTHROPIC_AUTH_TOKEN',
+  'ANTHROPIC_API_KEY'
+])
 
 export class ClaudeEnvProfiles {
   constructor(
     private readonly file: string,
+    private readonly secrets: SecretStore,
     home = homedir()
   ) {
     this.terminals = new ClaudeTerminalRoutes(file, home)
@@ -111,6 +119,14 @@ export class ClaudeEnvProfiles {
           profile.name = command.name ?? profile.name
           profile.enabled = command.enabled ?? profile.enabled
           if (command.route && JSON.stringify(profile.route) !== JSON.stringify(command.route)) {
+            const gatewayChanged =
+              command.route.ANTHROPIC_BASE_URL !== profile.route.ANTHROPIC_BASE_URL
+            if (gatewayChanged && !command.apiKey) {
+              throw new Error('Specify a new API key for a different Claude gateway')
+            }
+            if (gatewayChanged) {
+              profile.sealed = null
+            }
             ;(state.previousRoutes ??= {})[`${profile.id}:${profile.routeRevision}`] = profile.route
             profile.route = command.route
             profile.routeRevision++
@@ -126,6 +142,12 @@ export class ClaudeEnvProfiles {
             route: command.op === 'copy' ? copyRoute(state, command.id) : command.route
           }
           state.profiles.push(profile)
+        }
+        if (command.op !== 'update' && !command.apiKey) {
+          throw new Error('Claude profile requires an API key')
+        }
+        if (command.apiKey || command.apiKeyEnv || command.op !== 'update') {
+          saveClaudeCredential(this.secrets, state, profile, command)
         }
       }
       if (command.op === 'update' && command.order !== undefined) {
@@ -288,12 +310,49 @@ export class ClaudeEnvProfiles {
     if (!env) {
       return
     }
-    // Never forward ambient credentials to a different gateway. Authentication belongs to the CLI.
+    // Never forward ambient credentials to another provider; only this profile's sealed key applies.
     clearClaudeRouteEnv(env)
-    if (launch) {
-      applyHostProxy(env, launch.settings, [launch.overrides ?? {}])
+    applyClaudeCredential(this.secrets, state, profile, env, launch)
+  }
+
+  overlayPath(key: string): string {
+    const name = createHash('sha256').update(key).digest('hex')
+    return join(dirname(this.file), 'claude-profile-overlays', `${name}.json`)
+  }
+
+  writeSettingsOverlay(
+    key: string,
+    env: Readonly<Record<string, string | undefined>>,
+    base: Record<string, unknown> = {}
+  ): string {
+    const path = this.overlayPath(key)
+    const overlayEnv: Record<string, string> = {}
+    for (const [name, value] of Object.entries(env)) {
+      if (value !== undefined && SETTINGS_OVERLAY_ENV_KEYS.has(name)) {
+        overlayEnv[name] = value
+      }
     }
-    Object.assign(env, profile.route)
+    if (!overlayEnv.ANTHROPIC_BASE_URL) {
+      throw new Error('Claude profile missing provider environment')
+    }
+    const priorEnv =
+      base.env && typeof base.env === 'object' && !Array.isArray(base.env)
+        ? (base.env as Record<string, unknown>)
+        : {}
+    mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+    if (
+      !writeSecureFile(path, JSON.stringify({ ...base, env: { ...priorEnv, ...overlayEnv } }), {
+        ownerOnly: true,
+        durable: true
+      })
+    ) {
+      throw new Error('Cannot secure Claude profile settings overlay')
+    }
+    return path
+  }
+
+  removeOverlay(key: string): void {
+    rmSync(this.overlayPath(key), { force: true })
   }
 }
 
@@ -302,7 +361,10 @@ export function hostClaudeProfiles(): ClaudeEnvProfiles | undefined {
   if (process.env.ORCA_SELF_HOSTED !== '1' || !profileId) {
     return undefined
   }
-  return new ClaudeEnvProfiles(join(getOrcaProfileDirectory(profileId), 'claude-env-routes.json'))
+  return new ClaudeEnvProfiles(
+    join(getOrcaProfileDirectory(profileId), 'claude-env-routes.json'),
+    getSecretStore()
+  )
 }
 
 export function clientClaudeProfileChoices() {

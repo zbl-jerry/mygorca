@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { encodeRuntimeRelayInvite } from './pairing/runtime-relay-invite'
 import { runtimeRelayAccount } from '../../mobile-cloud-relay/authentication/runtime-relay-policy'
-import type { PairingCreateOfferResult } from '../../../../shared/remote-runtime/pairing/pairing-create-offer-contract'
-import { withTimeout } from '../../../../shared/concurrency/promise-timeout-fallback'
+import type { PairingCreateOfferResult } from '#shared/remote-runtime/pairing/pairing-create-offer-contract'
+import { withTimeout } from '#shared/concurrency/promise-timeout-fallback'
 import { pairingUnavailable } from './runtime-rpc-pairing-types'
 import type { MobilePairingOffers } from './mobile-pairing-offers'
 

@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { resolveCompatibilityCliCommand } from '../orchestration/recovery/runtime-compatibility'
 import { BOT_NOTED_GUIDES, botGuideNote } from '#shared/bots/settings/bot-work-choice-texts'
 import { readCallerBot } from '../bots/caller-bot'

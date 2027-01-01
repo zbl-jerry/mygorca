@@ -1,6 +1,6 @@
 import type { HostSettingsReply } from '#shared/rpc-contract/client-ui/client-settings-rpc-results'
 import { useEffect, useRef, useState } from 'react'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'

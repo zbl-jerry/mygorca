@@ -15,7 +15,7 @@ import {
 } from './remote-browser-socks-client-owner'
 
 // Orca's own Electron processes: the main process and its browser network process.
-vi.mock('../../../../shared/app-lifecycle/app-environment', () => ({
+vi.mock('#shared/app-lifecycle/app-environment', () => ({
   getAppEnvironment: () => ({ getAppMetrics: () => [{ pid: 100 }, { pid: 101 }] })
 }))
 

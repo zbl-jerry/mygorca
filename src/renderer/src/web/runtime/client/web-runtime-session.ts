@@ -312,13 +312,16 @@ export function updateEnvironmentFromResponse(
       ? response.result
       : null
   const pairedDeviceId =
-    res && typeof (res as { pairedDeviceId?: unknown }).pairedDeviceId === 'string'
-      ? (res as { pairedDeviceId: string }).pairedDeviceId
+    res && 'pairedDeviceId' in res && typeof res.pairedDeviceId === 'string'
+      ? res.pairedDeviceId
       : undefined
+  const machineName =
+    res && 'machineName' in res && typeof res.machineName === 'string' ? res.machineName : undefined
   // Why the active record: the captured one may predate another reply's update of this pairing.
   webRuntimeState.activeEnvironment = updateStoredEnvironmentRuntimeId(
     active,
     runtimeId,
-    pairedDeviceId
+    pairedDeviceId,
+    machineName
   )
 }

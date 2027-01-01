@@ -39,6 +39,15 @@ export const route = lazyZodSchema(() =>
       Object.values(fields).every((v) => !v || !/[\r\n\0]/.test(v))
   )
 )
+export const apiKeyEnv = lazyZodSchema(() => z.enum(['ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_API_KEY']))
+export const apiKey = lazyZodSchema(() =>
+  z
+    .string()
+    .trim()
+    .min(1)
+    .max(8192)
+    .regex(/^[^\s\0]+$/)
+)
 export const edit = lazyZodSchema(() =>
   z.discriminatedUnion('op', [
     z
@@ -52,8 +61,24 @@ export const edit = lazyZodSchema(() =>
         confirm: z.literal(true)
       })
       .strict(),
-    z.object({ op: z.literal('create'), name, route }).strict(),
-    z.object({ op: z.literal('copy'), id, name }).strict(),
+    z
+      .object({
+        op: z.literal('create'),
+        name,
+        route,
+        apiKey: apiKey.optional(),
+        apiKeyEnv: apiKeyEnv.optional()
+      })
+      .strict(),
+    z
+      .object({
+        op: z.literal('copy'),
+        id,
+        name,
+        apiKey: apiKey.optional(),
+        apiKeyEnv: apiKeyEnv.optional()
+      })
+      .strict(),
     z
       .object({
         op: z.literal('update'),
@@ -61,7 +86,9 @@ export const edit = lazyZodSchema(() =>
         name: name.optional(),
         enabled: z.boolean().optional(),
         order: z.number().int().optional(),
-        route: route.optional()
+        route: route.optional(),
+        apiKey: apiKey.optional(),
+        apiKeyEnv: apiKeyEnv.optional()
       })
       .strict(),
     z

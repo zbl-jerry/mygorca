@@ -14,6 +14,31 @@ import {
   unregisterAgentCliConsent
 } from '../../runtime/host-runtime-capabilities'
 
+declare const Bun: { gc?: (sync?: boolean) => void } | undefined
+
+function scheduleBunMemoryTrim(registerCleanup: (cleanup: () => void) => unknown): void {
+  // Reclaim JSC/bmalloc pages after startup and initial client hydration bursts.
+  // oxlint-disable-next-line unicorn/no-typeof-undefined -- Bun is an optional runtime global; direct access avoids tainting globalThis for Bun AOT --trim.
+  if (typeof Bun === 'undefined' || typeof Bun.gc !== 'function') {
+    return
+  }
+  const trim = () => {
+    try {
+      Bun.gc?.(true)
+    } catch {
+      // Best-effort memory trim; a GC failure must not crash startup.
+    }
+  }
+  const startupTimer = setTimeout(trim, 12_000)
+  startupTimer.unref?.()
+  const settleTimer = setTimeout(trim, 35_000)
+  settleTimer.unref?.()
+  registerCleanup(() => {
+    clearTimeout(startupTimer)
+    clearTimeout(settleTimer)
+  })
+}
+
 /** Before the chat journal opens, so chats kept by the daemon across an orcad restart reattach. */
 export function installOrcadDaemonProviderRelayRoute(
   daemonStartup: Promise<unknown>,
@@ -94,22 +119,14 @@ export async function attachOrcadRuntimeServices(args: {
       })
     )
   } else {
-    // Reclaim JSC/bmalloc pages after startup and initial client hydration bursts.
-    const bunGlobal = globalThis as { Bun?: { gc?: (sync?: boolean) => void } }
-    if (typeof bunGlobal.Bun?.gc === 'function') {
-      const trim = () => {
-        try {
-          bunGlobal.Bun?.gc?.(true)
-        } catch {}
-      }
-      const startupTimer = setTimeout(trim, 12_000)
-      startupTimer.unref?.()
-      const settleTimer = setTimeout(trim, 35_000)
-      settleTimer.unref?.()
-      registerCleanup(() => {
-        clearTimeout(startupTimer)
-        clearTimeout(settleTimer)
-      })
+    scheduleBunMemoryTrim(registerCleanup)
+  }
+  if (!args.host.desktopProfile) {
+    try {
+      const { startOrcadSshApplication } = await import('./orcad-ssh-application')
+      registerCleanup(await startOrcadSshApplication(runtime, store))
+    } catch (error) {
+      console.warn('[orcad] SSH initialization failed:', error)
     }
   }
   // A headless host dials its own paired servers; one removed by `orca environment rm` must stop.

@@ -19,7 +19,7 @@ import { selfHosted } from '@/lib/self-hosted'
 import { RelaySettingsNotice } from '../host-scope/RelaySettingsNotice'
 import { BotToolLogo } from '@/components/bots/apps/BotToolLogo'
 import { botToolErrorMessage } from '@/components/bots/tools/bot-tools-client'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import {
   removeMcpServer,
   signOutMcpServer,

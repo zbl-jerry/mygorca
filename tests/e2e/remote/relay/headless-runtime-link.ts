@@ -2,18 +2,18 @@ import assert from 'node:assert/strict'
 import { randomBytes, randomUUID } from 'node:crypto'
 import WebSocket from 'ws'
 import { Agent } from 'undici'
-import { resolveRelayEndpoint } from '../../../../src/shared/remote-runtime/relay/client/relay-director-resolve'
-import { readSealedFrame } from '../../../../src/shared/remote-runtime/remote-runtime-sealed-frame'
-import { NODE_RELAY_CLIENT_PLATFORM } from '../../../../src/shared/remote-runtime/relay/client/node/node-relay-client-platform'
+import { resolveRelayEndpoint } from '#shared/remote-runtime/relay/client/relay-director-resolve'
+import { readSealedFrame } from '#shared/remote-runtime/remote-runtime-sealed-frame'
+import { NODE_RELAY_CLIENT_PLATFORM } from '#shared/remote-runtime/relay/client/node/node-relay-client-platform'
 import { parseRuntimeRelayInvite } from '../../../../src/main/runtime/rpc/server/pairing/runtime-relay-invite'
-import { pairedRuntimeConnectionFromOffer } from '../../../../src/shared/remote-runtime/pairing/paired-runtime-connection'
-import { runtimeRelayEndpoint } from '../../../../src/shared/remote-runtime/pairing/runtime-relay-endpoint'
-import { RemoteRuntimeSharedControlConnection } from '../../../../src/shared/remote-runtime/control/remote-runtime-shared-control-connection'
+import { pairedRuntimeConnectionFromOffer } from '#shared/remote-runtime/pairing/paired-runtime-connection'
+import { runtimeRelayEndpoint } from '#shared/remote-runtime/pairing/runtime-relay-endpoint'
+import { RemoteRuntimeSharedControlConnection } from '#shared/remote-runtime/control/remote-runtime-shared-control-connection'
 import {
   relayRuntimeChannelOpener,
   runtimeRelayLinkEntry
-} from '../../../../src/shared/remote-runtime/control/remote-runtime-relay-authenticated-channel'
-import type { RuntimeStatus } from '../../../../src/shared/remote-runtime/session-graph/runtime-session-contracts'
+} from '#shared/remote-runtime/control/remote-runtime-relay-authenticated-channel'
+import type { RuntimeStatus } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
 
 export async function checkRuntimeLink(code: string, director: string, cert: Buffer) {
   const offer = parseRuntimeRelayInvite(code, director)

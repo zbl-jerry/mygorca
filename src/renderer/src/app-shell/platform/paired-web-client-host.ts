@@ -2,8 +2,8 @@ import {
   parseExecutionHostId,
   toRuntimeExecutionHostId,
   type ExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+} from '#shared/execution-host/execution-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 import { isPairedWebClientWindow } from '../chrome/desktop-window-chrome'
 
 type HostRouteState = {

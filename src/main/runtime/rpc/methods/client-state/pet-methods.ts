@@ -1,7 +1,7 @@
 import {
   PetFileParam,
   PetImportPathParam
-} from '../../../../../shared/rpc-contract/client-ui/client-settings-params'
+} from '#shared/rpc-contract/client-ui/client-settings-params'
 // upward-import-ok: Electron-free pet file operations shared with IPC handlers.
 import { readPetFile } from '../../../../ipc/pets/pet-file-read'
 // upward-import-ok: Electron-free pet file operations shared with IPC handlers.

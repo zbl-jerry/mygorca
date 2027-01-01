@@ -1,5 +1,5 @@
 import { isLocalMachineHost } from '@/runtime/hosts/machine-host-registry'
-import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type { SidebarHostOption } from '../sidebar/worktree-list/controls/sidebar-host-options'
 import { translateHostDisplayLabel } from '../../runtime/hosts/display/execution-host-label'
 

@@ -24,7 +24,7 @@ import { getTerminalWindowsPowershellImplementationSearchEntry } from './platfor
 import { TerminalMacKeyboardSection } from './platform/TerminalMacKeyboardSection'
 import { TerminalShellHistorySetting } from './TerminalShellHistorySetting'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { useTranslate } from '@/i18n/use-translate'
 import { useResetUndo } from '@/lib/notifications/reset-undo'
 import { openAppHttpLinkFromAnchor } from '@/lib/browser/navigation/app-http-link-open'

@@ -24,8 +24,8 @@ import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId,
   type ExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+} from '#shared/execution-host/execution-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 import {
   relayedWslHostsSnapshot,
   subscribeRelayedWslHosts

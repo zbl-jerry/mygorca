@@ -1,4 +1,4 @@
-import { hasMygo, invokeMygo } from '../mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 import { clipboardHasImage } from './web-clipboard-api'
 import { getBrowserPlatform } from '../web-storage'
 import {

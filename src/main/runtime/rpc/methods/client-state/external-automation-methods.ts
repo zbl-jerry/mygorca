@@ -1,15 +1,15 @@
-import { ownerKey } from '../../../../../shared/automations/ownership/automation-owner-key'
-import type { AutomationOwnerRef } from '../../../../../shared/automations/ownership/automation-owner-ref'
+import { ownerKey } from '#shared/automations/ownership/automation-owner-key'
+import type { AutomationOwnerRef } from '#shared/automations/ownership/automation-owner-ref'
 import type {
   ScopedExternalManagerActionRequest,
   ScopedExternalManagerListRequest
-} from '../../../../../shared/automations/external/external-automation-scope'
-import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { hostWorktreeTarget } from '../../../../../shared/worktree/host-qualified-identity'
+} from '#shared/automations/external/external-automation-scope'
+import { parseExecutionHostId } from '#shared/execution-host/execution-host'
+import { hostWorktreeTarget } from '#shared/worktree/host-qualified-identity'
 import {
   AutomationSnapshotWorkspaceNameParam,
   ExternalAutomationRequestParam
-} from '../../../../../shared/rpc-contract/client-ui/client-settings-params'
+} from '#shared/rpc-contract/client-ui/client-settings-params'
 import { ExternalAutomationManagerCache } from '../../../../automations/external-managers/external-automation-manager-cache'
 import { ExternalAutomationProbeScheduler } from '../../../../automations/external-managers/external-automation-probe-scheduler'
 import { createScopedExternalAutomations } from '../../../../automations/external-managers/scoped-external-automations'

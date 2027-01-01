@@ -1,5 +1,6 @@
 import { selfHosted } from '@/lib/self-hosted'
-import { projectGroupHookOwner } from '../../../../../shared/workspace-setup/hooks/workspace-hook-owner'
+import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
+import { projectGroupHookOwner } from '#shared/workspace-setup/hooks/workspace-hook-owner'
 import { getRepositoryGitHooksSearchEntries } from '@/components/settings/repository/hooks/repository-git-hooks-search-entries'
 import { getAdvancedPaneSearchEntries } from '@/components/settings/advanced/advanced-search'
 import { getDeveloperPermissionsPaneSearchEntries } from '@/components/settings/developer-permissions/developer-permissions-search'
@@ -38,6 +39,7 @@ export function buildRemoteSettingsSections(
   {
     isMac,
     isWebClient,
+    mygoRelay,
     isDev,
     optInOnlyExperiments,
     accountSelfDeleteAvailable = false
@@ -46,8 +48,9 @@ export function buildRemoteSettingsSections(
   t: Translate = translate
 ): SettingsNavSection[] {
   const showDesktopOnlySettings = !isWebClient
+  const showLocalSshHosts = hasLocalDesktopHostCapabilities(isWebClient) && !mygoRelay
   return [
-    ...(showDesktopOnlySettings
+    ...(showLocalSshHosts
       ? [
           {
             id: 'ssh',

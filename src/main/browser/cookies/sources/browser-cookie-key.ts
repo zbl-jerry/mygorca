@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { hkdfSync, pbkdf2Sync } from 'node:crypto'
 import { join } from 'node:path'
 import { runProcess } from '@orca/process-host'

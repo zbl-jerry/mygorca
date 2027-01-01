@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { execFile } from 'node:child_process'
 
 const KEYCHAIN_COMMAND_TIMEOUT_MS = 3_000

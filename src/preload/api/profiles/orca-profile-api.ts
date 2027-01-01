@@ -7,7 +7,7 @@ import type {
   CustomCloudServerSettings,
   CloudServerSettingsState,
   CloudServerConnectionTest
-} from '../../../shared/settings/custom-cloud-server'
+} from '#shared/settings/custom-cloud-server'
 import type {
   OrcaCloudSignInProgress,
   ConnectCurrentOrcaProfileResult,

@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { parseEnv } from 'node:util'
 import { join } from 'node:path'
 import { parse as parseToml } from 'smol-toml'

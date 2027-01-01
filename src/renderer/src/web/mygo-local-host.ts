@@ -1,5 +1,5 @@
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo, isMygoLocalRuntimeEnvironment } from '@/web/preload-api/mygo'
+import { hasMygo, isMygoLocalRuntimeEnvironment } from '@/web/mygo'
 
 type HostCandidate = { id: string; endpoints?: readonly { endpoint: string }[] }
 

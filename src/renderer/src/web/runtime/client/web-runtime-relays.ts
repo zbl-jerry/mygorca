@@ -1,4 +1,4 @@
-import { hasMygo, invokeMygo } from '../../preload-api/mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 import type { StoredWebRuntimeEnvironment } from '../../pairing/web-runtime-environment'
 import type { WebRuntimeClient } from './web-runtime-client'
 export const manuallyDisconnectedEnvironmentIds = new Set<string>()

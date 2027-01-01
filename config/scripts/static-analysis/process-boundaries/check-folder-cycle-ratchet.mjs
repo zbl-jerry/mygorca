@@ -30,7 +30,10 @@ const TREES = [
 const IMPORT = /\b(?:from|import|require)\s*\(?\s*(['"])([^'"\n]+)\1/g
 const SHOWN_IMPORTS = 3
 /** Approved exceptions as 'src/main: bots <-> git', names in alphabetical order, each with a comment that says why. */
-const ALLOWED_PAIRS = new Set([])
+const ALLOWED_PAIRS = new Set([
+  // MyGo relay port forwards in orcad/runtime-relay wrap ports/paired-forwards; ports lock/ownership helpers read orcad/instance-lock.
+  'src/main: orcad <-> ports'
+])
 
 function isCheckedSource(file) {
   return (

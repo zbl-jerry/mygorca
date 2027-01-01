@@ -2,10 +2,10 @@ import { isMygoEditorOwner } from '@/lib/files/os-open/external-editor-open-capa
 import {
   BUILT_IN_EDITOR_COMMANDS,
   DEFAULT_OPEN_IN_APPLICATIONS
-} from '../../../../../shared/editor/launch/open-in-applications'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+} from '#shared/editor/launch/open-in-applications'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { readJson, SETTINGS_STORAGE_KEY } from '../web-storage'
-import { hasMygo, invokeMygo } from '../mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import { MAX_REPO_ICON_UPLOAD_BYTES } from '#shared/repository/appearance/repo-icon'
 import {

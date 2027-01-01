@@ -16,7 +16,17 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { it, expect } from 'vitest'
+import type { SecretStore } from '#shared/secure-storage/secret-store'
 import { ClaudeEnvProfiles } from './claude-env-profiles'
+
+const secrets: SecretStore = {
+  isEncryptionAvailable: () => true,
+  encryptString: (value) => Buffer.from(Array.from(Buffer.from(value)).toReversed()),
+  decryptString: (cipher) => Buffer.from(Array.from(cipher).toReversed()).toString(),
+  describeProtectionGap: () => null,
+  describeSealing: () => ({ kind: 'os-keychain' }),
+  mockKeychain: () => false
+}
 
 const direct = { settings: { hostProxyMode: 'disabled' as const } }
 
@@ -24,22 +34,29 @@ it('keeps CLI-only chat bindings through default changes and restart and fences 
   const home = mkdtempSync(join(tmpdir(), 'claude-profiles-'))
   try {
     const file = join(home, 'private', 'profiles.json')
-    const load = () => new ClaudeEnvProfiles(file, home)
+    const load = () => new ClaudeEnvProfiles(file, secrets, home)
     const profiles = load()
     const route = { ANTHROPIC_BASE_URL: 'https://a.invalid' }
     const [first] = await profiles.edit({
       op: 'create',
       name: 'A',
-      route
+      route,
+      apiKey: 'key-a'
     })
     await profiles.edit({ op: 'default', id: first.id })
     await profiles.bindNewChat('one')
-    const [, second] = await profiles.edit({ op: 'copy', id: first.id, name: 'B' })
+    const [, second] = await profiles.edit({
+      op: 'copy',
+      id: first.id,
+      name: 'B',
+      apiKey: 'key-b'
+    })
     expect(second.configured).toBe(true)
     await profiles.edit({
       op: 'update',
       id: second.id,
-      route: { ANTHROPIC_BASE_URL: 'https://b.invalid' }
+      route: { ANTHROPIC_BASE_URL: 'https://b.invalid' },
+      apiKey: 'key-b2'
     })
     await profiles.edit({ op: 'default', id: second.id })
     await profiles.bindNewChat('two')
@@ -58,7 +75,7 @@ it('keeps CLI-only chat bindings through default changes and restart and fences 
       CLAUDE_SECURESTORAGE_CONFIG_DIR: '/example'
     }
     const terminal = await profiles.startTerminal(first.id, terminalEnv, direct)
-    expect(terminalEnv).toEqual(route)
+    expect(terminalEnv).toEqual({ ...route, ANTHROPIC_AUTH_TOKEN: 'key-a' })
     expect(() => refuseManagedClaudeResume(terminal.toUpperCase(), home)).toThrow('profile-bound')
     expect(() => refuseManagedClaudeResume(`/history/${terminal}.jsonl`, home)).toThrow(
       'profile-bound'
@@ -102,8 +119,11 @@ it('keeps CLI-only chat bindings through default changes and restart and fences 
     await expect(restarted.inheritChat('one', 'two', initialStamp)).rejects.toThrow('route changed')
     await restarted.inheritChat('legacy', 'old-fork', undefined)
     expect(restarted.resolve('old-fork')).toBeUndefined()
-    expect(a).toEqual(route)
-    expect(b).toEqual({ ANTHROPIC_BASE_URL: 'https://b.invalid' })
+    expect(a).toEqual({ ...route, ANTHROPIC_AUTH_TOKEN: 'key-a' })
+    expect(b).toEqual({
+      ANTHROPIC_BASE_URL: 'https://b.invalid',
+      ANTHROPIC_AUTH_TOKEN: 'key-b2'
+    })
     expect(restarted.choices()).toEqual([
       { id: first.id, name: 'A', enabled: true, order: 0 },
       { id: second.id, name: 'B', enabled: true, order: 1 }
@@ -149,7 +169,11 @@ it('keeps CLI-only chat bindings through default changes and restart and fences 
       direct
     )
     expect(load().terminals.route(automated)).toEqual(newStamp)
-    expect(child).toEqual({ ...route, ANTHROPIC_MODEL: 'new' })
+    expect(child).toEqual({
+      ...route,
+      ANTHROPIC_MODEL: 'new',
+      ANTHROPIC_AUTH_TOKEN: 'key-a'
+    })
     await restarted.edit({ ...binding, target: 'automation', targetId: 'job', id: second.id })
     expect(() => restarted.checkTerminalRun('job', 'pty2')).toThrow('route changed')
     await expect(
@@ -180,7 +204,10 @@ it('keeps CLI-only chat bindings through default changes and restart and fences 
     mkdirSync(join(home, '.claude', 'settings.json'), { recursive: true })
     const cliEnv = { CLAUDE_CODE_OAUTH_TOKEN: 'ambient' }
     restarted.resolve('two', cliEnv)
-    expect(cliEnv).toEqual({ ANTHROPIC_BASE_URL: 'https://b.invalid' })
+    expect(cliEnv).toEqual({
+      ANTHROPIC_BASE_URL: 'https://b.invalid',
+      ANTHROPIC_AUTH_TOKEN: 'key-b2'
+    })
     const release = restarted.track('chat:two', second.id, process.pid)
     await restarted.edit({ op: 'update', id: second.id, enabled: false })
     expect((await load().list()).find((p) => p.id === second.id)?.running).toEqual(['chat:two'])
@@ -204,7 +231,7 @@ it('rejects secret-bearing profile commands and never reuses a legacy credential
   try {
     const file = join(home, 'claude-env-routes.json')
     const legacy = join(home, 'claude-env-profiles.json')
-    const profiles = new ClaudeEnvProfiles(file, home)
+    const profiles = new ClaudeEnvProfiles(file, secrets, home)
     const id = '00000000-0000-4000-8000-000000000001'
     const route = { ANTHROPIC_BASE_URL: 'https://gateway.invalid' }
     const old = JSON.stringify({
@@ -247,9 +274,17 @@ it('rejects secret-bearing profile commands and never reuses a legacy credential
     await profiles.edit({ op: 'default', id: null })
     await profiles.bindNewChat('unbound')
     expect(profiles.resolve('unbound')).toBeUndefined()
-    const [, copy] = await profiles.edit({ op: 'copy', id, name: 'trusted' })
+    const [, copy] = await profiles.edit({
+      op: 'copy',
+      id,
+      name: 'trusted',
+      apiKey: 'new-key'
+    })
     expect(readFileSync(legacy, 'utf8')).toBe(old)
-    expect(readFileSync(file, 'utf8')).not.toMatch(/sealed|credentialVersion|old-opaque-ciphertext/)
+    expect(readFileSync(file, 'utf8')).not.toContain('old-opaque-ciphertext')
+    const written = JSON.parse(readFileSync(file, 'utf8'))
+    expect(written.profiles.find((p: { id: string }) => p.id === id)).not.toHaveProperty('sealed')
+    expect(copy.configured).toBe(true)
     expect(() => profiles.resolve('old', {})).toThrow('Legacy Claude profile')
     await profiles.edit({
       op: 'bind',
@@ -261,7 +296,7 @@ it('rejects secret-bearing profile commands and never reuses a legacy credential
     })
     const env = { ANTHROPIC_AUTH_TOKEN: 'ambient', HTTP_PROXY: 'stale' }
     profiles.resolve('old', env, direct)
-    expect(env).toEqual(route)
+    expect(env).toEqual({ ...route, ANTHROPIC_AUTH_TOKEN: 'new-key' })
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
@@ -271,13 +306,14 @@ it('recovers only the confirmed adopted chat after its terminal profile is remov
   const home = mkdtempSync(join(tmpdir(), 'claude-adoption-'))
   try {
     const file = join(home, 'private', 'profiles.json')
-    const load = () => new ClaudeEnvProfiles(file, home)
+    const load = () => new ClaudeEnvProfiles(file, secrets, home)
     const profiles = load()
     const create = (name: string) =>
       profiles.edit({
         op: 'create',
         name,
-        route: { ANTHROPIC_BASE_URL: `https://${name}.invalid` }
+        route: { ANTHROPIC_BASE_URL: `https://${name}.invalid` },
+        apiKey: `key-${name}`
       })
     const [first] = await create('first')
     const [, second] = await create('second')
@@ -341,11 +377,12 @@ it('rejects a queued desktop rename after a gateway change', async () => {
   const home = mkdtempSync(join(tmpdir(), 'claude-approval-'))
   try {
     const file = join(home, 'private', 'profiles.json')
-    const profiles = new ClaudeEnvProfiles(file, home)
+    const profiles = new ClaudeEnvProfiles(file, secrets, home)
     const [{ id }] = await profiles.edit({
       op: 'create',
       name: 'A',
-      route: { ANTHROPIC_BASE_URL: 'https://a.invalid' }
+      route: { ANTHROPIC_BASE_URL: 'https://a.invalid' },
+      apiKey: 'key-a'
     })
     const rename = { op: 'update', id, name: 'approved-for-a' }
     const arg = JSON.stringify(rename)
@@ -370,7 +407,7 @@ it('pages a large profile without splitting Unicode or emitting oversized deskto
   const home = mkdtempSync(join(tmpdir(), 'claude-pages-'))
   try {
     const file = join(home, 'profiles.json')
-    const profiles = new ClaudeEnvProfiles(file, home)
+    const profiles = new ClaudeEnvProfiles(file, secrets, home)
     const id = '00000000-0000-4000-8000-000000000001'
     const binding = { executionHostId: id, claudeEnvProfileId: id, routeRevision: 1 }
     const bindings = Object.fromEntries(

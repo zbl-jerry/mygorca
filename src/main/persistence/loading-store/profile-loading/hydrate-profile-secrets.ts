@@ -1,8 +1,8 @@
-import type { PersistedState } from '../../../../shared/orca-profiles/persisted-state-types'
-import { normalizeKagiSessionLink } from '../../../../shared/browser/navigation/browser-url'
+import type { PersistedState } from '#shared/orca-profiles/persisted-state-types'
+import { normalizeKagiSessionLink } from '#shared/browser/navigation/browser-url'
 import { isLegacyOpenCodeSessionCookie } from '../../leasing-ssh-ptys/secret-validation'
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
-import { getSecretStore, hasSecretStore } from '../../../../shared/secure-storage/secret-store'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import { getSecretStore, hasSecretStore } from '#shared/secure-storage/secret-store'
 import {
   PROTECTED_SECRET_SLOT,
   sshPtyOwnerLeaseSecretSlot,

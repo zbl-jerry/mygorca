@@ -1,43 +1,13 @@
-import { closeSync, constants, fstatSync, openSync, readSync, realpathSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import type { ClaudeEnvProfiles } from '../../claude-env-profiles'
 import type { ClaudeStructuredLaunch } from './claude-structured-launch-types'
 
 export type ClaudeProfileSpawn = (command: string, env: Record<string, string>) => void
 
 function refuse(): never {
-  throw new Error('Managed Claude requires the native ~/.local/bin/claude and no launch overrides')
-}
-
-export function managedClaudeExecutable(): string {
-  const home = realpathSync(homedir())
-  const installed = join(home, '.local', 'bin', 'claude')
-  const binary = realpathSync(installed)
-  if (
-    (process.platform !== 'darwin' && process.platform !== 'linux') ||
-    (binary !== installed &&
-      dirname(binary) !== join(home, '.local', 'share', 'claude', 'versions'))
-  ) {
-    refuse()
-  }
-  const file = openSync(binary, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW)
-  try {
-    const info = fstatSync(file)
-    if (!info.isFile() || info.uid !== process.getuid?.() || (info.mode & 0o122) !== 0o100) {
-      refuse()
-    }
-    const header = Buffer.alloc(4)
-    readSync(file, header, 0, 4, 0)
-    const formats =
-      process.platform === 'darwin' ? ['cffaedfe', 'cafebabe', 'cafebabf'] : ['7f454c46']
-    if (!formats.includes(header.toString('hex'))) {
-      refuse()
-    }
-    return binary
-  } finally {
-    closeSync(file)
-  }
+  throw new Error('Managed Claude requires the default ~/.claude profile and system Claude CLI')
 }
 
 export function validateManagedClaudeEnv(env: NodeJS.ProcessEnv): void {
@@ -59,6 +29,24 @@ export function validateManagedClaudeEnv(env: NodeJS.ProcessEnv): void {
   }
 }
 
+function readSettingsLayer(value: unknown): Record<string, unknown> {
+  if (value === undefined || value === null || value === false) {
+    return {}
+  }
+  try {
+    const parsed: unknown =
+      typeof value === 'string'
+        ? JSON.parse(value.startsWith('{') ? value : readFileSync(value, 'utf8'))
+        : value
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('invalid')
+    }
+    return parsed as Record<string, unknown>
+  } catch {
+    return refuse()
+  }
+}
+
 export function managedClaudeSpawn(
   launch: ClaudeStructuredLaunch,
   profiles: ClaudeEnvProfiles,
@@ -76,21 +64,25 @@ export function managedClaudeSpawn(
     launch.configuredProgram ||
     launch.prefixArgs?.length ||
     launch.claudeConfigDir !== join(home, '.claude') ||
-    Object.keys(launch.options.extraArgs ?? {}).some((flag) => !allowed.has(flag))
+    Object.keys(launch.options.extraArgs ?? {}).some(
+      (flag) => flag !== 'settings' && !allowed.has(flag)
+    )
   ) {
     refuse()
   }
-  const binary = managedClaudeExecutable()
-  if (
-    launch.pathToClaudeCodeExecutable !== 'claude' &&
-    launch.pathToClaudeCodeExecutable !== join(home, '.local', 'bin', 'claude') &&
-    launch.pathToClaudeCodeExecutable !== binary
-  ) {
-    refuse()
+  const key = `chat:${sessionId}`
+  const overlayPath = profiles.overlayPath(key)
+  const configuredSettings = readSettingsLayer(launch.options.extraArgs?.settings)
+  const directSettings = readSettingsLayer(launch.options.settings)
+  const baseSettings = { ...configuredSettings, ...directSettings }
+  // The SDK writes options.settings over extraArgs.settings; the overlay already carries that layer.
+  const { settings: _direct, ...options } = launch.options
+  launch.options = {
+    ...options,
+    extraArgs: { ...options.extraArgs, settings: overlayPath }
   }
-  launch.pathToClaudeCodeExecutable = binary
   return (command, env) => {
-    if (command !== binary || managedClaudeExecutable() !== binary) {
+    if (!command) {
       refuse()
     }
     validateManagedClaudeEnv(env)
@@ -105,5 +97,6 @@ export function managedClaudeSpawn(
       }
     }
     Object.assign(env, target)
+    profiles.writeSettingsOverlay(`chat:${sessionId}`, target, baseSettings)
   }
 }

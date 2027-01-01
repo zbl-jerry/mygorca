@@ -1,4 +1,6 @@
 import { runProcessSync } from '@orca/process-host'
+import { errorMessage } from '#shared/errors/error-message'
+import { removeTreeKeepingLinkTargetsSync } from '#shared/file-write/windows-transient-lock-removal'
 import {
   copyFileSync,
   existsSync,
@@ -7,7 +9,6 @@ import {
   mkdtempSync,
   readFileSync,
   renameSync,
-  rmSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -195,18 +196,16 @@ async function runHostUpgrade(argv: string[]): Promise<void> {
       }
     } catch (error) {
       if (swappedIn && existsSync(installDir)) {
-        rmSync(installDir, { recursive: true, force: true })
+        removeTreeKeepingLinkTargetsSync(installDir)
       }
       if (movedExisting && existsSync(previousDir)) {
         renameSync(previousDir, installDir)
       }
       if (existsSync(stagedTarget)) {
-        rmSync(stagedTarget, { recursive: true, force: true })
+        removeTreeKeepingLinkTargetsSync(stagedTarget)
       }
       throw new Error(
-        `Upgrade smoke test failed and previous host was restored: ${
-          error instanceof Error ? error.message : String(error)
-        }`
+        `Upgrade smoke test failed and previous host was restored: ${errorMessage(error)}`
       )
     }
 
@@ -230,7 +229,7 @@ async function runHostUpgrade(argv: string[]): Promise<void> {
       }
     }
   } finally {
-    rmSync(stageParent, { recursive: true, force: true })
+    removeTreeKeepingLinkTargetsSync(stageParent)
   }
 }
 

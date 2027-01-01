@@ -1,16 +1,18 @@
-import { structuralValuesEqual } from '../../../../../shared/collections/structural-value-equality'
-import { normalizeSourceControlAiSettings } from '../../../../../shared/source-control/ai/settings/source-control-ai-settings'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { structuralValuesEqual } from '#shared/collections/structural-value-equality'
+import { normalizeSourceControlAiSettings } from '#shared/source-control/ai/settings/source-control-ai-settings'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import {
+  HostChatNamingUpdateSchema,
   applyHostChatNamingUpdate,
   hostChatNamingUpdateFromSourceControlAiPatch,
   projectHostChatNamingSettings,
   readHostChatNamingSettings,
   type HostChatNamingUpdate
-} from '../../../../../shared/settings/host-chat-naming-settings'
-import { hasMygo } from '../mygo'
+} from '#shared/settings/host-chat-naming-settings'
+import { hasMygo } from '@/web/mygo'
 import type { HostSettingsReply } from '#shared/rpc-contract/client-ui/client-settings-rpc-results'
 import { normalizeWorkspaceCleanupRules } from '#shared/workspace-cleanup/workspace-cleanup-policy'
+import { normalizeMachineName } from '#shared/remote-runtime/host-metadata/machine-name'
 
 const MYGO_HOST_SYNCED_SETTING_KEYS = [
   'nestedWorkerMaxDepth',
@@ -23,7 +25,8 @@ const MYGO_HOST_SYNCED_SETTING_KEYS = [
   'deleteAgentTranscriptsWithWorkspace',
   'nativeChatAutoName',
   'nativeChatInlineVisuals',
-  'agentDefaultSurface'
+  'agentDefaultSurface',
+  'machineName'
 ] as const
 
 function hostFields(
@@ -105,6 +108,9 @@ export function takeMygoHostUpdates(
   }
   if (localUpdates.workspaceCleanupPolicy !== undefined) {
     throw new Error('Use workspaceCleanup.applyRules with the confirmed cleanup rules.')
+  }
+  if (localUpdates.machineName !== undefined) {
+    localUpdates.machineName = normalizeMachineName(localUpdates.machineName)
   }
   const updates: Record<string, unknown> = hostFields(localUpdates)
   for (const key of MYGO_HOST_SYNCED_SETTING_KEYS) {
@@ -199,7 +205,11 @@ export function runtimeSettingsWriteReply(
   }
   if (sent.chatNaming) {
     const naming = readHostChatNamingSettings(reply)
-    const requested = sent.chatNaming as HostChatNamingUpdate
+    const parsedRequested = HostChatNamingUpdateSchema.safeParse(sent.chatNaming)
+    if (!parsedRequested.success) {
+      throw new Error('The host did not confirm chat naming settings.')
+    }
+    const requested = parsedRequested.data
     const expected = projectHostChatNamingSettings({
       sourceControlAi: applyHostChatNamingUpdate(latest(), requested)
     })

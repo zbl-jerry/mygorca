@@ -1,5 +1,5 @@
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo, isMygoLocalEndpoint } from '../preload-api/mygo'
+import { hasMygo, isMygoLocalEndpoint } from '@/web/mygo'
 import {
   pairedRuntimeConnectionFromOffer,
   type PairedRuntimeConnection
@@ -17,6 +17,8 @@ import { retireOtherLocalCredentials } from '../runtime/client/web-runtime-crede
 import { MIGRATED_DEVICE_TOKEN_PREFIX } from '../runtime/security/web-runtime-credential-source'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../shared/identifiers/non-secure-context-uuid'
 import { translate } from '@/i18n/i18n'
+import { isDefaultWebRuntimeEnvironmentName } from '#shared/remote-runtime/host-catalog/runtime-environment-default-name'
+import { normalizeMachineName } from '#shared/remote-runtime/host-metadata/machine-name'
 
 export type StoredWebRuntimeEnvironment = Omit<PublicKnownRuntimeEnvironment, 'endpoints'> & {
   /** Ids minted by re-pairs before re-pairing kept the id; read-only, never extended. */
@@ -268,11 +270,21 @@ export function getPreferredWebRuntimeConnection(
 export function updateStoredEnvironmentRuntimeId(
   environment: StoredWebRuntimeEnvironment,
   runtimeId: string | null,
-  pairedDeviceId?: string
+  pairedDeviceId?: string,
+  machineName?: string
 ): StoredWebRuntimeEnvironment {
   const now = Date.now()
+  const detectedName = normalizeMachineName(machineName)
+  const name =
+    hasMygo() &&
+    isDefaultWebRuntimeEnvironmentName(environment.name) &&
+    detectedName &&
+    environment.endpoints.some((entry) => isMygoLocalEndpoint(entry.endpoint))
+      ? detectedName
+      : environment.name
   if (
     runtimeId === environment.runtimeId &&
+    name === environment.name &&
     (!pairedDeviceId || pairedDeviceId === environment.pairedDeviceId) &&
     environment.lastUsedAt != null &&
     now >= environment.lastUsedAt &&
@@ -282,6 +294,7 @@ export function updateStoredEnvironmentRuntimeId(
   }
   const next = {
     ...environment,
+    name,
     runtimeId,
     ...(pairedDeviceId ? { pairedDeviceId } : {}),
     updatedAt: now,

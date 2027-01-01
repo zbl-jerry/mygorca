@@ -1,4 +1,4 @@
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useAppStore } from '../../../store/index'
@@ -19,8 +19,8 @@ import { WindowsFirewallNotice } from '../../mobile/WindowsFirewallNotice'
 import { WslHostsSignedOutMobileNotice } from '../../mobile/WslHostsSignedOutMobileNotice'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
-import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
-import type { MobileRelayMintFailure } from '../../../../../shared/remote-runtime/relay/mobile-relay-mint-failure'
+import type { MobilePairingConnectionMode } from '#shared/remote-runtime/pairing/mobile-pairing-connection-mode'
+import type { MobileRelayMintFailure } from '#shared/remote-runtime/relay/mobile-relay-mint-failure'
 import {
   canMintDesktopMobileOffer,
   useMobilePairingConnectionMode

@@ -2,7 +2,7 @@ import { isDeviceManaged } from '../../orca-profiles/managed-policy/managed-poli
 import { app, ipcMain } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaAccountService } from '../../orca-profiles/orca-account-service'
-import { DEFAULT_CLOUD_SERVER } from '../../../shared/settings/custom-cloud-server'
+import { DEFAULT_CLOUD_SERVER } from '#shared/settings/custom-cloud-server'
 import { hasCloudServerEnvironmentOverride } from '../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import {
   switchCloudServer,

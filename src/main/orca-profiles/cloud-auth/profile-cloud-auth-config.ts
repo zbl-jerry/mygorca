@@ -3,12 +3,12 @@ import {
   DEFAULT_CLOUD_SERVER,
   validateCustomCloudServer,
   type CustomCloudServerSettings
-} from '../../../shared/settings/custom-cloud-server'
+} from '#shared/settings/custom-cloud-server'
 import {
   cleanCloudServiceUrl as cleanUrl,
-  cleanCloudServiceOrigin as cleanOrigin
-} from '../../../shared/network/cloud-service-url'
-import { isSelfHostedEndpoint } from '../../../shared/network/cloud-service-url'
+  cleanCloudServiceOrigin as cleanOrigin,
+  isSelfHostedEndpoint
+} from '#shared/network/cloud-service-url'
 import { resolvePushGatewayOrigin } from '../../runtime/push/push-gateway-origin'
 import { getAppEnvironment, hasAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import { isDeviceManaged } from '../managed-policy/managed-policy-state'
@@ -60,19 +60,23 @@ const CLOUD_SERVER_ENV_KEYS = [
   'ORCA_CLOUD_CONNECTOR_TOKEN_URL'
 ] as const
 
-export function hasCloudServerEnvironmentOverride(env: NodeJS.ProcessEnv = process.env): boolean {
+type CloudAuthEnvironment = Record<string, string | undefined>
+
+export function hasCloudServerEnvironmentOverride(
+  env: CloudAuthEnvironment = process.env
+): boolean {
   return CLOUD_SERVER_ENV_KEYS.some((key) => Boolean(env[key]?.trim()))
 }
 
 export function getOrcaCloudAuthConfig(
-  env: NodeJS.ProcessEnv = process.env,
+  env: CloudAuthEnvironment = process.env,
   packaged: boolean = isPackagedOrcaBuild(),
   managed: boolean = isDeviceManaged(),
   saved: CustomCloudServerSettings | undefined = getSavedCloudServerSettings()
 ): { configured: true; config: OrcaCloudAuthConfig } | { configured: false; setupMessage: string } {
   // Packaged managed builds pin first-party endpoints so env vars or a saved server cannot spoof orca-cloud.
   const pinned = packaged && managed
-  const effectiveEnv: NodeJS.ProcessEnv = pinned ? {} : env
+  const effectiveEnv: CloudAuthEnvironment = pinned ? {} : env
   const savedServer = pinned ? undefined : saved
   // Plain HTTP token endpoints are development-only.
   const selfHosted = env.ORCA_SELF_HOSTED === '1'

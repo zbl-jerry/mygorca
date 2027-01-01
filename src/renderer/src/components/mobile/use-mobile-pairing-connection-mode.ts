@@ -1,4 +1,4 @@
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { useState } from 'react'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'

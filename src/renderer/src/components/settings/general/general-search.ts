@@ -1,5 +1,5 @@
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { getGeneralConfirmationSearchEntries } from './general-confirmations-search'
 import { getSettingsFileSearchEntry } from './settings-file-search'
 import { getGeneralSubPageTitle } from './general-sub-pages'

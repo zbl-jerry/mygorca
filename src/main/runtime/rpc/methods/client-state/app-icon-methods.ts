@@ -1,4 +1,4 @@
-import { AppIconImportParam } from '../../../../../shared/rpc-contract/client-ui/client-settings-params'
+import { AppIconImportParam } from '#shared/rpc-contract/client-ui/client-settings-params'
 import {
   importCustomAppIconHeadless,
   readCustomAppIconPreviewHeadless,

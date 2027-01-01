@@ -1,4 +1,4 @@
-import { hasMygoHiddenTitleBar } from './preload-api/mygo'
+import { hasMygoHiddenTitleBar } from '@/web/mygo'
 
 /** Full-page startup states have no app titlebar; keep the hidden window draggable from the top strip. */
 export function MygoTitleBarDragStrip(): React.JSX.Element | null {

@@ -12,6 +12,7 @@ import {
   type AiVaultSessionHandoffArgs
 } from '../../../../../shared/ai-vault/contracts/ai-vault-session-handoff'
 import type { AiVaultSessionTitlesArgs } from '../../../../../shared/ai-vault/contracts/ai-vault-session-title'
+import { isMethodUnknown } from '../../../../../shared/older-versions/hosts-before'
 import type {
   AiVaultListArgs,
   AiVaultListResult
@@ -35,7 +36,7 @@ import {
 import {
   isRecoverableRemoteRuntimeConnectionError,
   toRemoteRuntimeClientErrorLike
-} from '../../../../../shared/remote-runtime/remote-runtime-client-error-classification'
+} from '#shared/remote-runtime/remote-runtime-client-error-classification'
 import {
   RuntimeConnectionChangedBeforeSendError,
   RuntimeRpcCallError
@@ -44,7 +45,7 @@ import { relays } from '../../runtime/client/web-runtime-relays'
 import {
   requestedAiVaultSessionDepth,
   truncateAiVaultListResult
-} from '../../../../../shared/ai-vault/scanning/ai-vault-session-depth'
+} from '#shared/ai-vault/scanning/ai-vault-session-depth'
 import { noopUnsubscribe } from '../web-storage'
 import { translate } from '@/i18n/i18n'
 
@@ -247,12 +248,15 @@ function hostFailureDiagnostic(error: unknown): string {
   if (isRecoverableRemoteRuntimeConnectionError(failure)) {
     return failure.code || 'connection unavailable'
   }
-  switch (failure.code) {
-    case 'method_not_found':
-    case 'forbidden':
-    case 'unauthorized':
-    case 'runtime_manually_disconnected':
-      return failure.code
+  if (isMethodUnknown(failure)) {
+    return String(failure.code)
+  }
+  if (
+    failure.code === 'forbidden' ||
+    failure.code === 'unauthorized' ||
+    failure.code === 'runtime_manually_disconnected'
+  ) {
+    return failure.code
   }
   if (error instanceof RuntimeConnectionChangedBeforeSendError) {
     return 'pairing changed'

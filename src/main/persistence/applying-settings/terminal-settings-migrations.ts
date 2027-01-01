@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { homedir } from 'node:os'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import { getDefaultWorkspaceDir } from '../../../shared/orca-profiles/constants'

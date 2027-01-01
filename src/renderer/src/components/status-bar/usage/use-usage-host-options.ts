@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useShallow } from '@/store/shallow'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo } from '@/web/preload-api/mygo'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { hasMygo } from '@/web/mygo'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 import { visibleAccountHostId } from '@/lib/workspace/ownership/visible-account-surface'
 import {
   EXECUTION_HOST_LABEL_FIELDS,

@@ -2,7 +2,7 @@ import { z } from 'zod'
 import {
   createPairingRelaySchema,
   isCanonicalBase64Key
-} from '../../../../../shared/remote-runtime/pairing/mobile-relay-pairing-offer'
+} from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { deriveRelayHostId } from '../../../mobile-cloud-relay/director/relay-http-client'
 
 const version = 'mygorca-runtime-relay-v1'

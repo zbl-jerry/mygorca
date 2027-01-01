@@ -1,6 +1,6 @@
-import { runtimeRelayPairingTestSwitchOn } from '../../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
+import { runtimeRelayPairingTestSwitchOn } from '#shared/remote-runtime/pairing/runtime-relay-endpoint'
 import type { RelayDeviceBinding } from '../pairing/relay-revoke-outbox'
-import { getAppEnvironment } from '../../../../shared/app-lifecycle/app-environment'
+import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import { getOrcaCloudAuthConfig } from '../../../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import { isActiveCloudFlagOn } from '../../../orca-profiles/cloud-auth/active-team-capabilities'
 import { readProfileIndex } from '../../../orca-profiles/profile-index-store'

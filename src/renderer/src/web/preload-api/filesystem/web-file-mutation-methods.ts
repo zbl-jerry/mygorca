@@ -1,8 +1,5 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
-import {
-  parseExecutionHostId,
-  type ExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
+import { parseExecutionHostId, type ExecutionHostId } from '#shared/execution-host/execution-host'
 import type {
   SshConnectionState,
   SshMutationExpectation

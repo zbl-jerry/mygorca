@@ -1,7 +1,7 @@
 import { runProcess, runProcessSync } from '@orca/process-host'
 import type { ProcessResult, ProcessSpec } from '@orca/process-host/process-spec'
 import { isIP } from 'node:net'
-import { matchesProxyBypassRules } from '../../shared/network/proxy-bypass-rules'
+import { matchesProxyBypassRules } from '#shared/network/proxy-bypass-rules'
 import {
   buildConfiguredProxyEnv,
   firstNonEmptyEnv,
@@ -12,7 +12,7 @@ import {
   PROXY_URL_MAX_LENGTH,
   withDefaultHttpProxyScheme,
   type NetworkProxySettings
-} from '../../shared/network/network-proxy'
+} from '#shared/network/network-proxy'
 import { readNetworkProxySettings } from './network-proxy-settings-source'
 
 const socksFallback = Symbol('macOS SOCKS fallback')

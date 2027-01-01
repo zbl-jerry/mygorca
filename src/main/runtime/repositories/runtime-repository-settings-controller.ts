@@ -1,5 +1,5 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
-import type { RepoWorkspaceCleanupPolicyUpdate } from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import type { RepoWorkspaceCleanupPolicyUpdate } from '#shared/workspace-cleanup/workspace-cleanup-policy'
 import type { ProjectRemovalCaller } from '../../persistence/tracking-repos/project-removal-caller'
 import { isFolderRepo } from '../../../shared/repository/repo-kind'
 import { isRepoHidden } from '../../../shared/project/catalog/hidden-projects'

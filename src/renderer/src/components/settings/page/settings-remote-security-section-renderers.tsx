@@ -5,6 +5,8 @@ import { RuntimeServersPageProvider } from '../runtime-environments/runtime-serv
 import { SshPane } from '../ssh/SshPane'
 import { SshHostsHeaderSlot, SshHostsHeaderSlotProvider } from '../ssh/ssh-hosts-header-slot'
 import { SettingsSection } from '../section-layout/SettingsSection'
+import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
+import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-host-scope'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsRenderContext } from './settings-render-context'
@@ -15,6 +17,7 @@ export function renderServersSettingsSection(
 ): React.JSX.Element {
   const { model, navigation, view } = context
   const mounted = view.isSectionMounted('servers')
+  const localHostCapabilities = hasLocalDesktopHostCapabilities(model.isWebClient)
   return (
     <RuntimeServersPageProvider>
       <SettingsSection
@@ -35,8 +38,8 @@ export function renderServersSettingsSection(
           <RuntimeEnvironmentsPane
             settings={model.settings}
             setActiveRuntimeEnvironmentPreference={model.setActiveRuntimeEnvironmentPreference}
-            canGeneratePairingUrl={!model.isWebClient}
-            allowLocalRuntime={!model.isWebClient}
+            canGeneratePairingUrl={localHostCapabilities}
+            allowLocalRuntime={localHostCapabilities}
             addServerIntentSignal={model.remoteServerAddIntentSignal}
           />
         ) : null}
@@ -51,7 +54,8 @@ export function renderSshSettingsSection(
 ): React.JSX.Element | null {
   const { model, navigation, view } = context
   const mounted = view.isSectionMounted('ssh')
-  return model.showDesktopOnlySettings ? (
+  return hasLocalDesktopHostCapabilities(model.isWebClient) &&
+    !isMygoRelaySettingsTarget(model.settingsHostScope.target) ? (
     <SshHostsHeaderSlotProvider>
       <SettingsSection
         id="ssh"

@@ -293,10 +293,15 @@ export async function resolveClaudeAcquisitionLaunch(args: {
             }
           }
         : {}),
-      releaseProfile: () => release?.(),
+      releaseProfile: () => {
+        release?.()
+        if (prepare) {
+          profiles?.removeOverlay(`chat:${sessionId}`)
+        }
+      },
       checkProfile: () => profiles?.checkLive(sessionId, spawned ? profileStamp : undefined),
-      // User or workspace settings must not replace a confirmed gateway or inject their own keys.
-      options: prepare ? { ...sdkOptions, settingSources: [] } : sdkOptions,
+      // The profile's flag-settings env overlay overrides provider keys while default settings stay loaded.
+      options: sdkOptions,
       savedOptions: { ...savedOptions, cliFlag: launch.cliFlag, flagSettingsControl }
     }
   })

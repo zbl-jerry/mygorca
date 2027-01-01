@@ -1,4 +1,4 @@
-import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
+import { agentJournalItemKey } from '#shared/agent-session/journal/agent-session-journal-item-key'
 import {
   PULL_REQUEST_EVENT_PRESENTATION,
   pullRequestEventClientMessageId,

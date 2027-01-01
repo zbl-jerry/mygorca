@@ -1,5 +1,5 @@
 // Seal legacy integration credentials after key loading; gh/glab own their tokens separately.
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SecretStore } from '../../../shared/secure-storage/secret-store'

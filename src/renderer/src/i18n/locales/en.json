@@ -37699,14 +37699,14 @@
     "mygo": {
       "keyStorage": "Mygorca could not access the local device key. Automatic retries have stopped. Reopen Mygorca to try again.",
       "localPairing": "Mygorca could not verify the local pairing. Choose Host → Repair Local Pairing to replace the device key.",
-      "claudeProfilesDescription": "Configure Claude gateways and models for this host. Claude CLI handles authentication.",
+      "claudeProfilesDescription": "Configure Claude provider URLs, models, and API keys for this host through environment variables. Default ~/.claude settings and the system Claude CLI stay in use.",
       "claude": {
         "applyError": "Change cancelled or refused. Check the gateway and host connection.",
-        "authHint": "Claude CLI handles authentication. Use only trusted gateways. New profiles store no secrets.",
+        "authHint": "Profiles override provider URL, models, and API key via environment variables. Default ~/.claude settings and the system Claude CLI stay in use; Claude login is not used.",
         "unavailable": "Cannot launch. Copy the gateway and models into a new profile.",
         "invalidGateway": "Use HTTPS or local HTTP without credentials, a query or a fragment.",
-        "routeDesc": "Claude CLI handles authentication. This profile skips user, project and local settings to protect the chosen route. Enter only a trusted gateway URL and model names, never secrets.",
-        "rebindWarning": "Restarting chat {{sessionId}} may send its entire history and attachments to a different gateway. Claude CLI handles authentication. Only continue if you trust that destination.",
+        "routeDesc": "Each profile overrides the provider URL, model names, and API key through environment variables. The default ~/.claude profile, settings, and system Claude CLI stay in use, so no Claude login is needed.",
+        "rebindWarning": "Restarting chat {{sessionId}} may send its entire history and attachments to a different gateway. Only continue if you trust that destination.",
         "previousGatewayUnavailable": "Previous gateway unavailable",
         "confirmRouteChange": "Confirm Claude route change",
         "previousPrefix": "Previous",
@@ -37743,7 +37743,10 @@
         "disable": "Disable",
         "enable": "Enable",
         "moveUp": "Move up",
-        "moveDown": "Move down"
+        "moveDown": "Move down",
+        "apiKeyEnvLabel": "API key environment variable",
+        "apiKeyLabel": "API key",
+        "apiKeyKeepHint": "(leave blank to keep)"
       },
       "refreshed": "Refreshed",
       "unavailable": "Check unavailable",

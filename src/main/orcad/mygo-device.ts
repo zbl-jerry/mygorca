@@ -1,6 +1,6 @@
 import { checkRelayOwner } from './runtime-relay/session'
 import { existsSync, readFileSync, unlinkSync } from 'node:fs'
-import { writeDurableSecureJsonFile } from '../../shared/secure-storage/secure-file'
+import { writeDurableSecureJsonFile } from '#shared/secure-storage/secure-file'
 import { join } from 'node:path'
 import type { AuthenticatedMobileSocket } from '../runtime/rpc/mobile/mobile-socket-transport'
 import type { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'

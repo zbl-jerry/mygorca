@@ -33,7 +33,7 @@ let disconnect: () => void
 let saved = structuredClone(host)
 let pairedDeviceId = host.connection.pairedDeviceId
 vi.mock('../mygo-device', () => ({ verifiedMygoDeviceId: () => 'desktop' }))
-vi.mock('../orcad-served-profile', () => ({ orcadServedProfileId: () => 'profile' }))
+vi.mock('../../claude/orcad-served-profile', () => ({ orcadServedProfileId: () => 'profile' }))
 vi.mock('../../orca-profiles/profile-storage-paths', () => ({
   getOrcaProfileDirectory: () => 'test'
 }))

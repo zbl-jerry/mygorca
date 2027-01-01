@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { isPlainRecord } from '#shared/validation/plain-record'
 import { getSecretStore, type SecretStore } from '#shared/secure-storage/secret-store'
 import { inCredentialFileOrder } from '../../credentials/credential-file-io'

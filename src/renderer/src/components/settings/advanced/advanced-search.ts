@@ -5,7 +5,7 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { isMacUserAgent } from '@/app-shell/platform/user-agent-platform'
 import { translate } from '@/i18n/i18n'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { searchKeywords } from '../search/settings-search-keywords'
 
 export const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(() => ({
@@ -28,7 +28,7 @@ export const getSelfHostedAdvancedSearchEntriesByKey = createLocalizedCatalog(()
     title: translate('web.mygo.claudeProfilesTitle', 'Claude Code profiles'),
     description: translate(
       'web.mygo.claudeProfilesDescription',
-      'Configure Claude gateways and models for this host. Claude CLI handles authentication.'
+      'Configure Claude provider URLs, models, and API keys for this host through environment variables. Default ~/.claude settings and the system Claude CLI stay in use.'
     ),
     keywords: searchKeywords([
       [

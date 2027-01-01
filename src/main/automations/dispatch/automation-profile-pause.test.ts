@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import { closeTestStores, createStore, testState } from '../../persistence/persistence-test-harness'
 import * as profiles from '../../claude/claude-env-profiles'
+import type { SecretStore } from '#shared/secure-storage/secret-store'
 import { createAutomationRunWriter } from '../run-history/run-writer'
 import { resolveAutomationRunTarget } from '../ownership/run-target-resolution'
 import { launchAutomationTerminalAgent } from '../launch/automation-terminal-launch'
@@ -25,12 +26,21 @@ it.each(['chat', 'terminal'] as const)(
     const store = createStore()
     store.addRepo({ id: 'r1', path: '/repo', displayName: 'test', badgeColor: '#fff', addedAt: 1 })
     const file = join(testState.dir, 'private', 'profiles.json')
-    const catalog = new profiles.ClaudeEnvProfiles(file, testState.dir)
+    const secrets: SecretStore = {
+      isEncryptionAvailable: () => true,
+      encryptString: (value) => Buffer.from(Array.from(Buffer.from(value)).toReversed()),
+      decryptString: (cipher) => Buffer.from(Array.from(cipher).toReversed()).toString(),
+      describeProtectionGap: () => null,
+      describeSealing: () => ({ kind: 'os-keychain' }),
+      mockKeychain: () => false
+    }
+    const catalog = new profiles.ClaudeEnvProfiles(file, secrets, testState.dir)
     vi.spyOn(profiles, 'hostClaudeProfiles').mockReturnValue(catalog)
     const [profile] = await catalog.edit({
       op: 'create',
       name: 'A',
-      route: { ANTHROPIC_BASE_URL: 'https://fixture.invalid' }
+      route: { ANTHROPIC_BASE_URL: 'https://fixture.invalid' },
+      apiKey: 'fixture-key'
     })
     const runs = createAutomationRunWriter(store, null)
     const resolveTarget = (automation: Parameters<typeof resolveAutomationRunTarget>[1]) =>

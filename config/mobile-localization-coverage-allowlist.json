@@ -819,5 +819,61 @@
     "text": "title3",
     "dynamic": false,
     "count": 1
+  },
+  {
+    "filePath": "mobile/src/app-update/app-update-runtime.ts",
+    "kind": "user-visible-call",
+    "text": "Mygorca",
+    "dynamic": false,
+    "count": 2
+  },
+  {
+    "filePath": "mobile/src/onboarding/NotificationOnboardingPreview.tsx",
+    "kind": "jsx-expression",
+    "text": "Mygorca",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/onboarding/NotificationOnboardingPreview.tsx",
+    "kind": "jsx-expression",
+    "text": "Orca",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/onboarding/OnboardingBar.tsx",
+    "kind": "jsx-expression",
+    "text": "Mygorca",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/onboarding/OnboardingBar.tsx",
+    "kind": "jsx-expression",
+    "text": "Orca",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/settings/about-screen.tsx",
+    "kind": "jsx-expression",
+    "text": "Mygorca",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/settings/about-screen.tsx",
+    "kind": "jsx-expression",
+    "text": "Orca",
+    "dynamic": false,
+    "count": 1
+  },
+  {
+    "filePath": "mobile/src/session/tabs/MobileNewTabSheet.tsx",
+    "kind": "jsx-attribute:subtitle",
+    "text": "Claude ·",
+    "dynamic": true,
+    "count": 1
   }
 ]

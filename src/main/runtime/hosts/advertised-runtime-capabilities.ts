@@ -1,4 +1,4 @@
-import { selfHostedOperationDisabled } from '../../../shared/self-hosted/feature-policy'
+import { selfHostedOperationDisabled } from '#shared/self-hosted/feature-policy'
 import { isWindowsProcessStartTimeAvailable } from '../../windows/windows-process-table'
 import type { RuntimeKey } from '../construction/runtime-key'
 import * as host from '../host-runtime-capabilities'

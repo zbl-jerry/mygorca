@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { runProcess } from '@orca/process-host'
 
 // security -i caps each line at 4096 bytes. Keep the bytes on stdin and trust security for new items.

@@ -2,10 +2,10 @@ import type { PreloadApi } from '../../../../../preload/api-types'
 import {
   normalizeComputerAwakeMode,
   type ComputerAwakeStatus
-} from '../../../../../shared/app-lifecycle/computer-awake-mode'
-import { withTimeout } from '../../../../../shared/concurrency/promise-timeout-fallback'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { hasMygoAwake, invokeMygo } from '../mygo'
+} from '#shared/app-lifecycle/computer-awake-mode'
+import { withTimeout } from '#shared/concurrency/promise-timeout-fallback'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import { hasMygoAwake, invokeMygo } from '@/web/mygo'
 import { noopUnsubscribe, readJson, SETTINGS_STORAGE_KEY } from '../web-storage'
 
 async function getStatus(): Promise<ComputerAwakeStatus> {

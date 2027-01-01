@@ -30,7 +30,7 @@ import type { HelpMenuScope, SetupMilestones } from './help-menu-controller'
 import { appStoreActions } from '@/store/actions'
 import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { isMygoUpdateBusy, useMygoUpdateState } from '@/app-shell/updates/use-mygo-update-state'
 
 const DOCS_URL = 'https://orca.dev/docs'

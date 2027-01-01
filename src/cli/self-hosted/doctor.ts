@@ -1,7 +1,8 @@
 import { lstatSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
+import { errorMessage } from '#shared/errors/error-message'
 import { inspectExternalTools } from './external-tools-sync'
 
 type CheckStatus = 'pass' | 'warn' | 'fail'
@@ -182,7 +183,7 @@ export async function runDoctorCommand(argv: string[]): Promise<void> {
       checks.push({
         id: 'https-probe',
         status: 'fail',
-        summary: `Probe failed: ${error instanceof Error ? error.message : String(error)}`,
+        summary: `Probe failed: ${errorMessage(error)}`,
         detail: probeUrl
       })
     }

@@ -23,7 +23,7 @@ import { SkillInstallWorkspaceCombobox } from './SkillInstallWorkspaceCombobox'
 import type { SkillInstallWorkspaceChoice } from './skill-install-workspace-choices'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 import { HostCombobox, type HostComboboxOption } from '../../host-picker/HostCombobox'
 
 export function SkillInstallTargetFields(props: {

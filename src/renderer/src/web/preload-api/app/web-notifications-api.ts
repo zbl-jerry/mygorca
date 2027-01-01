@@ -1,24 +1,24 @@
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 import { getActiveWebEnvironmentOrNull } from '../../runtime/client/web-active-environment-ref'
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
-import { hasMygo, invokeMygo } from '../mygo'
+} from '#shared/execution-host/execution-host'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 import type { PreloadApi } from '../../../../../preload/api-types'
-import { structuredPromptWasSettled } from '../../../../../shared/agent-session/view/agent-session-attention'
+import { structuredPromptWasSettled } from '#shared/agent-session/view/agent-session-attention'
 import {
   notificationWasAcknowledged,
   NotificationAttentionReadFrontiers
-} from '../../../../../shared/notifications/notification-attention-acknowledgement'
+} from '#shared/notifications/notification-attention-acknowledgement'
 import {
   getEffectiveNotificationSoundId,
   type NotificationDispatchRequest,
   type NotificationDismissResult
-} from '../../../../../shared/notifications/notification-settings-types'
-import { createNonSecureContextUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
-import { getDefaultNotificationSettings } from '../../../../../shared/notifications/notification-settings-defaults'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+} from '#shared/notifications/notification-settings-types'
+import { createNonSecureContextUuid } from '#shared/identifiers/non-secure-context-uuid'
+import { getDefaultNotificationSettings } from '#shared/notifications/notification-settings-defaults'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { getBrowserPlatform, readJson, SETTINGS_STORAGE_KEY } from '../web-storage'
 
 function notificationSettings() {

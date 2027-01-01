@@ -3,7 +3,7 @@ import type { AgentSessionAttachParams } from '../../../native-chat/agent-sessio
 import type { AgentSessionRecordStore } from '../../agent-session/records/agent-session-record-store'
 import { chatCreationKey } from '../../../claude/claude-env-profile-validation'
 import { hostClaudeProfiles } from '../../../claude/claude-env-profiles'
-import { agentSessionRefusalError } from '../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { agentSessionRefusalError } from '#shared/agent-session/failures/agent-session-wire-refusals'
 import type { StructuredAgentSessionCreateIntentInput } from '../../agent-session/ownership/structured-agent-session-create-adoption'
 
 // An unsupported session permits a terminal fallback with the CLI's own credentials.

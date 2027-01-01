@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { realpath, stat } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import type { KernelFrame } from '../../../../../shared/editor/notebooks/notebook-kernel-types'
-import { notebookVenvParent } from '../../../../../shared/editor/notebooks/notebook-venv-location'
+import type { KernelFrame } from '#shared/editor/notebooks/notebook-kernel-types'
+import { notebookVenvParent } from '#shared/editor/notebooks/notebook-venv-location'
 import {
   NotebookCreateVenvParam,
   NotebookDescribePythonParam,
@@ -11,7 +11,7 @@ import {
   NotebookInstallIpykernelParam,
   NotebookListEnvsParam,
   NotebookStartKernelParam
-} from '../../../../../shared/rpc-contract/notebook/notebook-params'
+} from '#shared/rpc-contract/notebook/notebook-params'
 import {
   startNotebookKernelInline,
   type NotebookKernel

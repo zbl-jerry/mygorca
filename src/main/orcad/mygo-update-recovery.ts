@@ -2,10 +2,10 @@ import { createHash, randomUUID } from 'node:crypto'
 import { verifyInstalledSnapshot } from './mygo-update-snapshot'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { writeDurableSecureJsonFile } from '../../shared/secure-storage/secure-file'
+import { writeDurableSecureJsonFile } from '#shared/secure-storage/secure-file'
 import { spawnUnifiedPty } from '../pty/rust-pty-host/pty-backend'
 import { mygoAccount } from './orcad-orca-account'
-import { orcadServedProfileId } from './orcad-served-profile'
+import { orcadServedProfileId } from '../claude/orcad-served-profile'
 import { verifiedMygoDeviceId } from './mygo-device'
 import { listRuntimeRelays, openRuntimeRelay, relayConnection } from './runtime-relay/desktop-hosts'
 
@@ -77,7 +77,9 @@ async function verifyTerminalEcho(root: string) {
   } catch (error) {
     try {
       pty.kill()
-    } catch {}
+    } catch {
+      // Best-effort cleanup before rethrowing the self-test failure.
+    }
     throw error
   } finally {
     signal.removeEventListener('abort', abort)

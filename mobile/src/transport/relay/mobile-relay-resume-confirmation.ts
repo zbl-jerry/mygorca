@@ -3,7 +3,7 @@ import {
   PairingGetEndpointsResultSchema,
   type DeviceResumeConfirmed,
   type MobileRelayEndpoint
-} from '../../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
+} from '#shared/remote-runtime/relay/mobile-relay-credential-contract'
 import { settleMobileRuntimeCapabilities } from '../connection/mobile-runtime-capability-negotiation'
 import { requireBoundRelayRoute } from '../self-hosted-endpoint'
 import type { RpcResponse } from '../rpc/rpc-wire-types'

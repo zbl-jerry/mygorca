@@ -1,4 +1,4 @@
-import type { RepoWorkspaceCleanupPolicyUpdate } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
+import type { RepoWorkspaceCleanupPolicyUpdate } from '#shared/workspace-cleanup/workspace-cleanup-policy'
 import type {
   FolderWorkspaceCreateInput,
   FolderWorkspaceCreateResult

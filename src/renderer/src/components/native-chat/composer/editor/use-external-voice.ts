@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 
 type Voice = { enabled: boolean; mode: 'tap' | 'double-tap' | 'hold' | '' }
 

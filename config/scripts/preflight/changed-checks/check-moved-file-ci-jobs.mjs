@@ -59,7 +59,7 @@ export function pullRequestTrigger({ on }) {
 }
 
 /** A lookup of what CI starts when only `file` changes: `job -> the list that picks it`. */
-export async function loadJobSelector(root, routingRoot = root) {
+export async function loadJobSelector(root, routingRoot = root, availableWorkflows = null) {
   const load = (file) => import(pathToFileURL(path.join(routingRoot, ROUTING, file)).href)
   const { classifyPrJobs, PR_CHECK_JOBS } = await load('pr-code-change-scope.mjs')
   const { hasWslSourceChange, selectPrE2eSpecs } = await load('pr-e2e-source-routing.mjs')
@@ -69,21 +69,27 @@ export async function loadJobSelector(root, routingRoot = root) {
       const workflow = parse(readFileSync(path.join(root, file), 'utf8'))
       return { file, workflow, trigger: pullRequestTrigger(workflow) }
     })
-    .filter(({ trigger }) => trigger)
-  const read = readOutputs(workflows.find(({ file }) => file === PR_WORKFLOW).workflow)
-  const prJobs = PR_CHECK_JOBS.filter((job) => read.has(job))
+    .filter(({ file, trigger }) => trigger && (!availableWorkflows || availableWorkflows.has(file)))
+  const prWorkflow = workflows.find(({ file }) => file === PR_WORKFLOW)
+  const read = prWorkflow ? readOutputs(prWorkflow.workflow) : new Set()
+  const prJobs = prWorkflow ? PR_CHECK_JOBS.filter((job) => read.has(job)) : []
   return (file) => {
     const started = new Map()
-    const classified = classifyPrJobs([file])
-    for (const job of prJobs.filter((name) => classified[name])) {
-      const list = job.startsWith('package')
-        ? 'pr-package-test-paths.mjs'
-        : 'pr-code-change-scope.mjs'
-      started.set(`pr.yml ${job}`, `${ROUTING}/${list}`)
-    }
-    const e2e = [...selectPrE2eSpecs([file]), ...(hasWslSourceChange([file]) ? ['pr.yml wsl'] : [])]
-    for (const job of e2e) {
-      started.set(job, `${ROUTING}/pr-e2e-source-routing.mjs`)
+    if (prWorkflow) {
+      const classified = classifyPrJobs([file])
+      for (const job of prJobs.filter((name) => classified[name])) {
+        const list = job.startsWith('package')
+          ? 'pr-package-test-paths.mjs'
+          : 'pr-code-change-scope.mjs'
+        started.set(`pr.yml ${job}`, `${ROUTING}/${list}`)
+      }
+      const e2e = [
+        ...selectPrE2eSpecs([file]),
+        ...(hasWslSourceChange([file]) ? ['pr.yml wsl'] : [])
+      ]
+      for (const job of e2e) {
+        started.set(job, `${ROUTING}/pr-e2e-source-routing.mjs`)
+      }
     }
     for (const { file: workflow, trigger } of workflows) {
       if (!trigger.paths || matchesPathFilter(trigger.paths, file)) {
@@ -125,7 +131,7 @@ export async function dropSkippedServerTests(lost, collect) {
 }
 
 /** The base's CI rules, written to a folder of their own so its real classifiers can run. */
-async function loadBaseJobSelector(root, comparisonBase) {
+async function loadBaseJobSelector(root, comparisonBase, availableWorkflows) {
   const folder = mkdtempSync(path.join(tmpdir(), 'orca-base-ci-rules-'))
   try {
     const files = runGit(root, [
@@ -154,7 +160,11 @@ async function loadBaseJobSelector(root, comparisonBase) {
       writeFileSync(target, source)
     }
     // A base without the classifiers (this change moves them) is judged by today's.
-    return await loadJobSelector(folder, existsSync(path.join(folder, ROUTING)) ? folder : root)
+    return await loadJobSelector(
+      folder,
+      existsSync(path.join(folder, ROUTING)) ? folder : root,
+      availableWorkflows
+    )
   } finally {
     rmSync(folder, { recursive: true, force: true })
   }
@@ -172,11 +182,17 @@ export async function main(
     return 0
   }
   let serverInputs
+  // Workflows the fork removed cannot lose jobs; only judge files that still exist today.
+  const availableWorkflows = new Set(
+    globSync('*.{yml,yaml}', { cwd: path.join(root, '.github/workflows') }).map(
+      (name) => `.github/workflows/${name}`
+    )
+  )
   const lost = await dropSkippedServerTests(
     findLostJobs(
       renames,
-      await loadBaseJobSelector(root, comparisonBase),
-      await loadJobSelector(root)
+      await loadBaseJobSelector(root, comparisonBase, availableWorkflows),
+      await loadJobSelector(root, root, availableWorkflows)
     ),
     () => (serverInputs ??= collectNodeServerInputs({ root }))
   )

@@ -55,6 +55,7 @@ import { registerLazyEmulatorHandlers } from '../emulator/lazy-emulator-handlers
 import { registerDictationScreenAwakeHandler } from '../dictation-screen-awake'
 import { registerLazySpeechHandlers } from '../lazy-speech-handlers'
 import { scheduleProfileRelaunch } from '../profiles/orca-profile-relaunch'
+import { registerCloudServerHandlers } from '../profiles/cloud-server-handlers'
 import { registerDesktopOrcaProfileHandlers } from '../profiles/orca-profiles'
 import { registerLazyCodexAccountHandlers } from '../accounts/lazy-codex-accounts-handlers'
 import { registerAgentHookHandlers } from '../agent-hooks/agent-hooks'
@@ -243,6 +244,7 @@ export async function registerCoreHandlers({
       onBeforeRelaunch: lifecycleOptions.onBeforeRelaunch,
       onRelaunchCommitted: lifecycleOptions.onRelaunchCommitted
     })
+    registerCloudServerHandlers(store, orcaAccount)
     registerLazyBrowserHubHandlers((hub, registrar) => {
       hub.setAgentBrowserBridgeRef(runtime.parts.browser.getAgentBrowserBridge())
       hub.registerBrowserHandlers(store, registrar)

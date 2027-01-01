@@ -1,13 +1,13 @@
 import { nativeClaudeMenu, applyDesktopClaudeChange, listDesktopClaude } from './mygo-claude'
 import { readMygoActivity, shouldKeepAwake, type MygoWork } from './mygo-work'
-import { createMygoApproval } from './mygo-approval'
+import { createMygoApproval, parseRuntimePairingShareOptions } from './mygo-approval'
 import { hostProxySnapshot } from '../network/host-proxy-status'
 import { manageMygoProxy } from './mygo-proxy'
 import { verifyUpdateRecovery } from './mygo-update-recovery'
 import { stopForMygoUpdate } from './mygo-update'
 import { setRelayReconciler } from './runtime-relay/session'
 import { manageForward } from './runtime-relay/port-forward'
-import { isSelfHostedEndpoint } from '../../shared/network/cloud-service-url'
+import { isSelfHostedEndpoint } from '#shared/network/cloud-service-url'
 import type { Socket } from 'node:net'
 import { installMygoRecovery, readMygoHandshake } from './mygo-recovery'
 import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -16,6 +16,12 @@ import type { ServeReadiness } from '../server/serve-readiness'
 import type { Store } from '../persistence/loading-store/store'
 import type { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import { getOrcaProfileListState } from '../orca-profiles/profile-index-store'
+import {
+  listPairingNetworkInterfaces,
+  listRuntimeAccessGrants,
+  requestRuntimePairingUrl,
+  revokeRuntimeAccessGrant
+} from '../runtime/rpc/server/pairing/runtime-access-sharing'
 import {
   getOrcaCloudAuthConfig,
   hasCloudServerEnvironmentOverride
@@ -29,9 +35,9 @@ import { resolveOrcaServerSignIn } from '../orca-profiles/orca-server-sign-in-sl
 import {
   isOrcaAccountApprovalPrompt,
   isOnOrcaCloudOrigin
-} from '../../shared/orca-account-server-sign-in'
+} from '#shared/orca-account-server-sign-in'
 import { mygoAccount } from './orcad-orca-account'
-import { orcadServedProfileId } from './orcad-served-profile'
+import { orcadServedProfileId } from '../claude/orcad-served-profile'
 import {
   bindMygoProfile,
   mygoPairingFailed,
@@ -159,9 +165,16 @@ export async function openMygoControl(
         return nativeClaudeMenu(op, arg, checkController)
       }
       const account = mygoAccount()
-      const server = await resolveOrcaServerSignIn()
-      if (!server) {
+      const pairingOp = op.startsWith('pairing.')
+      const server = pairingOp ? null : await resolveOrcaServerSignIn()
+      if (!pairingOp && !server) {
         throw new Error('Sign in unavailable')
+      }
+      const requireServer = () => {
+        if (!server) {
+          throw new Error('Sign in unavailable')
+        }
+        return server
       }
       checkController()
       if (op === 'host.preview') {
@@ -181,6 +194,14 @@ export async function openMygoControl(
         throw new Error('Native confirmation required')
       }
       switch (op) {
+        case 'pairing.interfaces':
+          return listPairingNetworkInterfaces(rpc)
+        case 'pairing.grants':
+          return listRuntimeAccessGrants(rpc)
+        case 'pairing.runtimeUrl':
+          return requestRuntimePairingUrl(rpc, parseRuntimePairingShareOptions(arg))
+        case 'pairing.revokeAccess':
+          return revokeRuntimeAccessGrant(rpc, arg)
         case 'relay.forward':
         case 'relay.stopForward':
         case 'relay.forwards':
@@ -254,7 +275,7 @@ export async function openMygoControl(
           return account.refreshAuth()
         case 'account.out':
           closeRuntimeRelays(true)
-          await server.signOut()
+          await requireServer().signOut()
           return {
             status: 'signed-out',
             auth: account.getAuthStatus(),
@@ -262,7 +283,7 @@ export async function openMygoControl(
           }
         case 'account.cancel':
           if (flowId) {
-            await server.cancelSignIn(owner, flowId)
+            await requireServer().cancelSignIn(owner, flowId)
           }
           return null
         case 'account.start':
@@ -273,8 +294,8 @@ export async function openMygoControl(
           }
           const state =
             op === 'account.start'
-              ? server.startSignIn(owner, 'sign-in', { approveInBrowser: true })
-              : await server.waitSignIn(
+              ? requireServer().startSignIn(owner, 'sign-in', { approveInBrowser: true })
+              : await requireServer().waitSignIn(
                   owner,
                   flowId,
                   Number(arg),

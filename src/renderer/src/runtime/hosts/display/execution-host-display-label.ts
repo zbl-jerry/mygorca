@@ -21,6 +21,7 @@ import { sharedBotHostFor } from '@/runtime/hosts/shared-bot-hosts/shared-bot-ho
 import { runtimeHostStatusEntry } from '@/store/slices/runtime-status/views/runtime-host-status-entry'
 import { runtimeEnvironmentById } from '@/runtime/hosts/runtime-environment-catalog-index'
 import type { SharedBotHostView } from '../../../../../shared/bots/shared-with-me/shared-bot-hosts'
+import { isDefaultWebRuntimeEnvironmentName } from '#shared/remote-runtime/host-catalog/runtime-environment-default-name'
 
 /** Every store field the label reads, for a component that follows only these. */
 export const EXECUTION_HOST_LABEL_FIELDS = [
@@ -50,10 +51,18 @@ export function selectExecutionHostDisplayLabel(
   }
   const parsed = parseExecutionHostId(hostId)
   if (parsed?.kind === 'runtime') {
-    const name = runtimeEnvironmentById(
+    const runtimeName = runtimeEnvironmentById(
       state.runtimeEnvironments,
       parsed.environmentId
     )?.name.trim()
+    const machineName = runtimeHostStatusEntry(
+      state.runtimeStatusByEnvironmentId,
+      parsed.environmentId
+    )?.status?.machineName?.trim()
+    const name =
+      runtimeName && !(isDefaultWebRuntimeEnvironmentName(runtimeName) && machineName)
+        ? runtimeName
+        : machineName || runtimeName
     if (name) {
       return name
     }
@@ -88,13 +97,6 @@ export function selectExecutionHostDisplayLabel(
       return (options.t ?? translate)('bots.share.ownersComputer', '{{name}}’s computer', {
         name: shared.ownerName
       })
-    }
-    const machineName = runtimeHostStatusEntry(
-      state.runtimeStatusByEnvironmentId,
-      parsed.environmentId
-    )?.status?.machineName?.trim()
-    if (machineName) {
-      return machineName
     }
   }
   if (parsed?.kind === 'ssh') {

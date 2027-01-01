@@ -1,9 +1,9 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
-import { getDefaultSettings } from '../../../../../shared/orca-profiles/constants'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
+import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import {
   TerminalConfigImportPreviewParam,
   WarpThemeImportPreviewParam
-} from '../../../../../shared/rpc-contract/client-ui/client-settings-params'
+} from '#shared/rpc-contract/client-ui/client-settings-params'
 import { previewGhosttyImport } from '../../../../ghostty/index'
 import { previewKittyImport } from '../../../../kitty/index'
 import { previewWarpThemeImport } from '../../../../warp-themes/index'

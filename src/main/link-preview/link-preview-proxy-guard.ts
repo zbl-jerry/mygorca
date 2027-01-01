@@ -1,9 +1,6 @@
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
-import {
-  PROXY_ENVIRONMENT_KEYS,
-  type NetworkProxySettings
-} from '../../shared/network/network-proxy'
+import { PROXY_ENVIRONMENT_KEYS, type NetworkProxySettings } from '#shared/network/network-proxy'
 import { readNetworkProxySettings } from '../network/network-proxy-settings-source'
 import { readSystemProxy } from '../network/execution-host-proxy'
 

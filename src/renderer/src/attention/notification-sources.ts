@@ -1,7 +1,7 @@
-import { notificationSourceForOwner } from '../../../shared/notifications/notification-source'
+import { notificationSourceForOwner } from '#shared/notifications/notification-source'
 import { buildMachineHostRegistry } from '@/runtime/hosts/machine-host-registry'
-import type { ExecutionHostRegistryEntry } from '../../../shared/execution-host/execution-host-registry-entry'
-import { getHostDisplayLabelOverrides } from '../../../shared/execution-host/host-setting-overrides'
+import type { ExecutionHostRegistryEntry } from '#shared/execution-host/execution-host-registry-entry'
+import { getHostDisplayLabelOverrides } from '#shared/execution-host/host-setting-overrides'
 import type { AppState } from '@/store/types'
 import type { RuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 

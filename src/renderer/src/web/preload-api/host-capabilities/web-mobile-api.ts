@@ -9,6 +9,7 @@ import {
 } from '#shared/remote-runtime/pairing/paired-desktop-mobile-offer-contract'
 import { isRefusedByHost } from '#shared/older-versions/hosts-before'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 import { noopUnsubscribe } from '../web-storage'
 
 type MobileApi = PreloadApi['mobile']
@@ -76,18 +77,37 @@ const revokeDevice: MobileApi['revokeDevice'] = async ({ deviceId }) => {
 }
 
 export function createWebMobileApi(): Partial<PreloadApi> {
+  const localShare = hasMygo()
   return {
     mobile: {
-      listNetworkInterfaces: () => Promise.resolve({ interfaces: [] }),
+      listNetworkInterfaces: () =>
+        localShare
+          ? invokeMygo<{ interfaces: { name: string; address: string }[] }>('pairing.interfaces')
+          : Promise.resolve({ interfaces: [] }),
       getPairingQR,
       getWindowsFirewallStatus: () => Promise.resolve({ supported: false }),
       repairWindowsFirewall: () => Promise.resolve({ ok: false, reason: 'unsupported' }),
       openWindowsNetworkSettings: () => Promise.resolve(false),
-      getRuntimePairingUrl: () => Promise.resolve({ available: false }),
+      getRuntimePairingUrl: (args) =>
+        localShare
+          ? invokeMygo<Awaited<ReturnType<MobileApi['getRuntimePairingUrl']>>>(
+              'pairing.runtimeUrl',
+              JSON.stringify(args ?? {})
+            )
+          : Promise.resolve({ available: false }),
       listDevices,
       revokeDevice,
-      listRuntimeAccessGrants: () => Promise.resolve({ grants: [] }),
-      revokeRuntimeAccess: () => Promise.resolve({ revoked: false }),
+      listRuntimeAccessGrants: () =>
+        localShare
+          ? invokeMygo<Awaited<ReturnType<MobileApi['listRuntimeAccessGrants']>>>('pairing.grants')
+          : Promise.resolve({ grants: [] }),
+      revokeRuntimeAccess: (args) =>
+        localShare
+          ? invokeMygo<Awaited<ReturnType<MobileApi['revokeRuntimeAccess']>>>(
+              'pairing.revokeAccess',
+              args.deviceId
+            )
+          : Promise.resolve({ revoked: false }),
       getRelayStatus: () => Promise.resolve({ status: 'offline' as const }),
       onRelayStatusChanged: () => noopUnsubscribe,
       onDevicesChanged: () => noopUnsubscribe,

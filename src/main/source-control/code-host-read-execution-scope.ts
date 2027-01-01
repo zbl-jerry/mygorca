@@ -1,5 +1,5 @@
-import { snapshotGhEnv } from '../../shared/self-hosted/github-environment'
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { snapshotGhEnv } from '#shared/self-hosted/github-environment'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { createHash } from 'node:crypto'
 
 export function codeHostReadExecutionScope<T extends object>(

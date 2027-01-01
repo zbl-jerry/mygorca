@@ -1,12 +1,12 @@
-import { structuralValuesEqualIgnoringUndefined } from '../../../../../shared/collections/structural-value-equality'
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import { structuralValuesEqualIgnoringUndefined } from '#shared/collections/structural-value-equality'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import {
   MAX_TERMINAL_CUSTOM_THEMES,
   normalizeTerminalCustomThemes,
   type TerminalCustomTheme
-} from '../../../../../shared/terminal-themes/terminal-custom-themes'
-import { withImportedTerminalColorOverrides } from '../../../../../shared/terminal-themes/terminal-theme-selection'
-import type { TerminalConfigImportPreview } from '../../../../../shared/terminal/appearance/terminal-config-import-preview'
+} from '#shared/terminal-themes/terminal-custom-themes'
+import { withImportedTerminalColorOverrides } from '#shared/terminal-themes/terminal-theme-selection'
+import type { TerminalConfigImportPreview } from '#shared/terminal/appearance/terminal-config-import-preview'
 
 function emptyLike(value: unknown): unknown {
   return typeof value === 'object' && value !== null && !Array.isArray(value) ? {} : undefined

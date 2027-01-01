@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { runWithFinally } from '@/lib/run-with-finally'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 import type { MygoDesktopUpdateState as DesktopUpdateState } from '@/web/preload-api/app/web-updater-api'
 import { isMygoUpdateBusy, useMygoUpdateState } from '@/app-shell/updates/use-mygo-update-state'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
@@ -31,6 +31,7 @@ function formatProgress(downloaded?: number, total?: number): string {
 
 export function DesktopUpdateSection() {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const useDesktopUpdater = selfHosted && hasMygo()
   const [state, setState, retryStatus] = useMygoUpdateState(useDesktopUpdater)
   const [busy, setBusy] = useState<UpdateAction | null>(null)
@@ -142,7 +143,7 @@ export function DesktopUpdateSection() {
             {state.checkedAt && (
               <p>
                 {t('web.mygo.lastChecked', 'Last checked: {{time}}', {
-                  time: new Date(state.checkedAt).toLocaleString()
+                  time: new Date(state.checkedAt).toLocaleString(intlLocale)
                 })}
               </p>
             )}

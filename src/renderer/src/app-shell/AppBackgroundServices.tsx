@@ -6,7 +6,7 @@ import { TerminalSessionNameSyncGate } from '../lib/agent-session/history/sessio
 import { SavedHostScopeWidenGate } from '../components/sidebar/worktree-list/listing/SavedHostScopeWidenGate'
 import { RemoteHostBrowserControlNoticeHost } from '../components/browser-pane/remote-host-control/RemoteHostBrowserControlNoticeHost'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { hasMygoAwake } from '@/web/preload-api/mygo'
+import { hasMygoAwake } from '@/web/mygo'
 import { MygoAwakeSync } from './MygoAwakeSync'
 import { ActiveWorkspaceSyncGate } from './ActiveWorkspaceSyncGate'
 import { usePairedMobileDevices } from '../components/mobile/paired-mobile-devices'

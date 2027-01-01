@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { getClaudeAgentViewService } from '../../claude/agent-view/agent-view-service'
 import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import { startCodexHooks } from '../../codex/hooks/reconciliation/codex-hook-reconcile'

@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { ghExecFileWithScopeAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'
 
 // Use ambient gh auth to avoid the shared per-IP quota; missing login falls back to unauthenticated.

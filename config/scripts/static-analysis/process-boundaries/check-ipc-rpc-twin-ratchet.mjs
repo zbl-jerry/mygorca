@@ -18,6 +18,43 @@ const SENDER = /^(?:invoke|send)/
 const CHANNEL = /^[\w-]+:[\w:-]+$/
 const METHOD_KEY = /^ {2}'([\w-]+\.[\w.-]+)':/gm
 
+// Mygorca's web client reaches these desktop features over runtime RPC; upstream Electron preload keeps its IPC channel.
+const APPROVED_TWINS = new Set([
+  'appIcon.importCustom',
+  'appIcon.readCustomPreview',
+  'appIcon.removeCustom',
+  'automations.listExternalManagerForOwner',
+  'automations.retainExternalScopes',
+  'automations.runExternalActionForOwner',
+  'automations.snapshotWorkspaceName',
+  'notebook.createVenv',
+  'notebook.describePython',
+  'notebook.execute',
+  'notebook.installIpykernel',
+  'notebook.interrupt',
+  'notebook.listPythonEnvironments',
+  'notebook.shutdownKernel',
+  'notebook.startKernel',
+  'pet.delete',
+  'pet.import',
+  'pet.read',
+  'settings.getAgentHookRows',
+  'settings.listFonts',
+  'settings.previewGhosttyImport',
+  'settings.previewKittyImport',
+  'settings.previewWarpThemeImport',
+  'settings.setAgentHookEnabled',
+  'ssh.checkRemoveTarget',
+  'ssh.disconnect',
+  'ssh.importConfig',
+  'ssh.listConfigHosts',
+  'ssh.needsPassphrasePrompt',
+  'ssh.removeTargetWithProjects',
+  'ssh.resolveConfigHost',
+  'ssh.submitCredential',
+  'ssh.testConnection'
+])
+
 const isNamingSource = (file) =>
   file === METHODS || (file.startsWith(PRELOAD) && isProductTypeScriptPath(file))
 
@@ -70,7 +107,9 @@ function findTwins(sources) {
     .flatMap(([file, text]) => channelsCalled(file, text))
   return [...new Set(channels)]
     .filter((channel) => methods.has(twinKey(channel)))
-    .map((channel) => `${channel} = ${methods.get(twinKey(channel))}`)
+    .map((channel) => [channel, methods.get(twinKey(channel))])
+    .filter(([, method]) => !APPROVED_TWINS.has(method))
+    .map(([channel, method]) => `${channel} = ${method}`)
     .sort()
 }
 

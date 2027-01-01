@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto'
+import { z } from 'zod'
 import { writeSecureFile } from '#shared/secure-storage/secure-file'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { isPrivateSetting } from '../claude-accounts/profiles/setup/claude-profile-private-settings'
-import { route } from '#shared/self-hosted/claude-profile'
+import { apiKey, apiKeyEnv, route } from '#shared/self-hosted/claude-profile'
+import type { SecretStore } from '#shared/secure-storage/secret-store'
 import { catalog, legacyCatalog, type Catalog, type Profile } from './claude-env-profile-schema'
 
 const legacyFile = 'claude-env-profiles.json'
@@ -81,7 +83,41 @@ export function requireEnabledProfile(state: Catalog, id: string): Profile {
   if (!profile.enabled) {
     throw new ClaudeProfileRouteError('Claude profile disabled')
   }
+  if (!profile.sealed) {
+    throw new ClaudeProfileRouteError('Claude profile missing credentials')
+  }
   return profile
+}
+
+export function readCredential(
+  secrets: SecretStore,
+  executionHostId: string,
+  profile: Profile,
+  sealed: string
+) {
+  try {
+    const credential = z
+      .object({
+        id: z.string(),
+        host: z.string(),
+        version: z.number().int().positive(),
+        base: z.string(),
+        apiKeyEnv,
+        apiKey
+      })
+      .parse(JSON.parse(secrets.decryptString(Buffer.from(sealed, 'base64'))))
+    if (
+      credential.id !== profile.id ||
+      credential.host !== executionHostId ||
+      credential.version !== profile.credentialVersion ||
+      credential.base !== profile.route.ANTHROPIC_BASE_URL
+    ) {
+      throw new Error('mismatch')
+    }
+    return credential
+  } catch {
+    throw new Error('Claude profile credential unavailable')
+  }
 }
 
 export function routeStamp(state: Catalog, id: string, revision: number) {

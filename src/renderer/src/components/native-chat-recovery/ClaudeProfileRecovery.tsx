@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useState } from 'react'
+import { errorMessage } from '#shared/errors/error-message'
 import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { Button } from '@/components/ui/button'
@@ -20,7 +21,7 @@ import {
   readProfiles,
   type ClaudeProfile
 } from '@/runtime/native-chat/host-capabilities/claude-profile-management'
-import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 type BrokenRoute = Pick<ClaudeProfile, 'id' | 'routeRevision'> & {
   sessionId: string
@@ -66,7 +67,7 @@ function RecoveryDialog({
             {previous.reason}{' '}
             {t(
               'web.mygo.claude.rebindWarning',
-              'Restarting chat {{sessionId}} may send its entire history and attachments to a different gateway. Claude CLI handles authentication. Only continue if you trust that destination.',
+              'Restarting chat {{sessionId}} may send its entire history and attachments to a different gateway. Only continue if you trust that destination.',
               { sessionId: previous.sessionId }
             )}
           </DialogDescription>
@@ -198,7 +199,7 @@ export async function recoverClaudeRoutes(
   } catch (error) {
     if (current()) {
       toast.error(translate('web.mygo.claude.recoveryFailed', 'Claude route recovery failed'), {
-        description: error instanceof Error ? error.message : String(error)
+        description: errorMessage(error)
       })
     }
     throw error

@@ -5,13 +5,13 @@ import {
   validateCustomCloudServer,
   type CloudServerConnectionTest,
   type CustomCloudServerSettings
-} from '../../../shared/settings/custom-cloud-server'
+} from '#shared/settings/custom-cloud-server'
 import type { Store } from '../../persistence/loading-store/store'
 import type { OrcaAccountService } from '../orca-account-service'
 import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { getOrcaCloudAuthConfig, getOrcaPushGatewayUrl } from './profile-cloud-auth-config'
 import { cancelUnreadResponseBody } from '../../lib/unread-response-body'
-import { readFetchResponseJsonWithinLimit } from '../../../shared/network/fetch-response-body'
+import { readFetchResponseJsonWithinLimit } from '#shared/network/fetch-response-body'
 
 export function requireCustomCloudServer(
   value: unknown,

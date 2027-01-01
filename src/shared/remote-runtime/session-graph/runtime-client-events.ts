@@ -68,6 +68,16 @@ export type RuntimeClientEvent =
   | SidebarInputsChangedEvent
   // Paired clients lack ssh:state-changed IPC; publish host SSH transitions so their reconnect overlays update (STA-1468).
   | { type: 'sshStateChanged'; targetId: string; state: SshConnectionState }
+  /** Headless hosts have no Electron dialog; paired web clients answer the SSH credential prompt over RPC. */
+  | {
+      type: 'sshCredentialRequest'
+      requestId: string
+      targetId: string
+      kind: 'passphrase' | 'password' | 'keyboard-interactive'
+      detail: string
+      echo?: boolean
+    }
+  | { type: 'sshCredentialResolved'; requestId: string }
   | {
       type: 'worktreeTerminalSleepState'
       worktreeId: string

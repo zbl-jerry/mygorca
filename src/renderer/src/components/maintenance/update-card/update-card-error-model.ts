@@ -5,8 +5,8 @@ import type { UpdateErrorCardModel } from './UpdateErrorCardContent'
 import {
   isWindowsSignatureCheckUnavailableFailure,
   isWindowsSignatureMismatchFailure
-} from '../../../../../shared/updater/updater-windows-signature-check'
-import { getReleaseNotesUrlForVersion } from '../../../../../shared/updater/release-channel'
+} from '#shared/updater/updater-windows-signature-check'
+import { getReleaseNotesUrlForVersion } from '#shared/updater/release-channel'
 import { selfHosted } from '@/lib/self-hosted'
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'

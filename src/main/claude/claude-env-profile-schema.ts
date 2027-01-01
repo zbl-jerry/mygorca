@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
-import { recordedRoute, route } from '#shared/self-hosted/claude-profile'
+import { apiKeyEnv, recordedRoute, route } from '#shared/self-hosted/claude-profile'
 
 const createProfileSchema = () => {
   const id = z.uuid()
@@ -10,7 +10,10 @@ const createProfileSchema = () => {
     enabled: z.boolean(),
     order: z.number().int(),
     route: recordedRoute,
-    routeRevision: z.number().int().positive()
+    routeRevision: z.number().int().positive(),
+    apiKeyEnv: apiKeyEnv.optional(),
+    credentialVersion: z.number().int().positive().optional(),
+    sealed: z.string().nullable().optional()
   })
 }
 
@@ -43,7 +46,7 @@ const createCatalogSchema = () => {
 }
 
 export const catalog = lazyZodSchema(createCatalogSchema)
-// Read only the old routing metadata. Sealed credentials never enter the new registry.
+// Read only the old routing metadata; legacy sealed envelopes are never migrated.
 export const legacyCatalog = lazyZodSchema(() =>
   createCatalogSchema()
     .extend({
@@ -53,7 +56,10 @@ export const legacyCatalog = lazyZodSchema(() =>
     .transform((state) => ({
       ...state,
       version: 2 as const,
-      profiles: state.profiles.map((profile) => ({ ...profile, auth: 'legacy' as const }))
+      profiles: state.profiles.map((profile) => {
+        const { sealed: _sealed, credentialVersion: _version, apiKeyEnv: _env, ...rest } = profile
+        return { ...rest, auth: 'legacy' as const }
+      })
     }))
 )
 export type Catalog = z.infer<typeof catalog>

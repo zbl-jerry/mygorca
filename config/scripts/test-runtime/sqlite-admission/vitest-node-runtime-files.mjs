@@ -39,6 +39,7 @@ const NODE_RUNTIME_INCLUDE = [
   // Bun's macOS SQLite cannot reopen the closed catalog WAL read-only.
   'src/main/native-chat/agent-model-catalog/agent-model-catalog-persistence.test.ts',
   'src/main/orca-profiles/**/*.test.ts',
+  'src/main/orcad/profile-state/**/*.test.ts',
   'src/main/managed-data-accounts/**/*.test.ts',
   'src/**/*.node-pty.test.ts',
   'src/**/node-pty-*.test.ts',

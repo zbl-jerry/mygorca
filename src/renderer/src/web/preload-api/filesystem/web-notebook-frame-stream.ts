@@ -1,4 +1,4 @@
-import type { KernelFrameEvent } from '../../../../../shared/editor/notebooks/notebook-kernel-types'
+import type { KernelFrameEvent } from '#shared/editor/notebooks/notebook-kernel-types'
 import { unwrapRuntimeRpcResult } from '../../../runtime/rpc/calls/runtime-rpc-result'
 import { callEnvironmentEnvelope } from '../../runtime/client/web-runtime-calls'
 import {

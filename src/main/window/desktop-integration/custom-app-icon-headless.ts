@@ -5,8 +5,8 @@ import {
   CUSTOM_APP_ICON_MAX_SIDE,
   CUSTOM_APP_ICON_MIN_SIDE,
   type CustomAppIconImportResult
-} from '../../../shared/app-lifecycle/identity/app-icon'
-import { readRasterImageDimensions } from '../../../shared/file-preview/raster-image-dimensions'
+} from '#shared/app-lifecycle/identity/app-icon'
+import { readRasterImageDimensions } from '#shared/file-preview/raster-image-dimensions'
 import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-data-path'
 
 function getCustomAppIconPath(): string {

@@ -5,6 +5,7 @@ import { getIndexedReposById } from '@/store/repos/repository-catalog-index'
 import { getRepoIdFromWorktreeId } from '../../../../../shared/worktree/id'
 import { FLOATING_TERMINAL_WORKTREE_ID } from '../../../../../shared/workspace/identity/floating-workspace-id'
 import { cn } from '@/lib/class-names'
+import { appRegionStyle } from '@/lib/app-region-style'
 import { TabBarQuickCommandsButton } from '../../tab-bar/quick-commands/TabBarQuickCommandsButton'
 import { TabGroupPaneActionsMenu } from './TabGroupPaneActionsMenu'
 
@@ -52,7 +53,7 @@ export function TabGroupStripActions({
           !isFocused &&
           'opacity-(--strip-unfocused-actions-opacity) hover:opacity-100 focus-within:opacity-100'
       )}
-      style={{ WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties}
+      style={appRegionStyle('no-drag')}
     >
       {/* Why: drop an action whole once it cannot fit beside the tab floor. */}
       {repoCandidate !== null ? (

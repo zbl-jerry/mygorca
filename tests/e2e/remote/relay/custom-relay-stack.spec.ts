@@ -6,15 +6,15 @@ import WebSocket from 'ws'
 import { expect, type Page } from '@stablyai/playwright-test'
 import { test as base } from '../../desktop/electron-fixtures/orca-app'
 import { startCustomRelayStack } from './custom-relay-stack'
-import { decodePairingOffer } from '../../../../src/shared/remote-runtime/pairing/pairing'
-import { readSealedFrame } from '../../../../src/shared/remote-runtime/remote-runtime-sealed-frame'
-import { NODE_RELAY_CLIENT_PLATFORM } from '../../../../src/shared/remote-runtime/relay/client/node/node-relay-client-platform'
-import { connectRelayRpcClient } from '../../../../src/shared/remote-runtime/relay/client/relay-rpc-client'
+import { decodePairingOffer } from '#shared/remote-runtime/pairing/pairing'
+import { readSealedFrame } from '#shared/remote-runtime/remote-runtime-sealed-frame'
+import { NODE_RELAY_CLIENT_PLATFORM } from '#shared/remote-runtime/relay/client/node/node-relay-client-platform'
+import { connectRelayRpcClient } from '#shared/remote-runtime/relay/client/relay-rpc-client'
 import {
   confirmRelayResume,
   installRelayResumeCredential
-} from '../../../../src/shared/remote-runtime/relay/client/relay-resume-credential'
-import { mintRelayCredential } from '../../../../src/shared/remote-runtime/relay/relay-credential-hash'
+} from '#shared/remote-runtime/relay/client/relay-resume-credential'
+import { mintRelayCredential } from '#shared/remote-runtime/relay/relay-credential-hash'
 
 type Stack = Awaited<ReturnType<typeof startCustomRelayStack>>
 const test = base.extend<{ stack: Stack; envOverride: boolean }>({

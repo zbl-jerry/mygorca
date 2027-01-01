@@ -2,7 +2,7 @@ import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { HostCombobox } from '@/components/host-picker/HostCombobox'
 import { useSettingsHost } from './use-settings-host'
 import { useEffect, useState } from 'react'
-import { withTimeout } from '../../../../../shared/concurrency/promise-timeout-fallback'
+import { withTimeout } from '#shared/concurrency/promise-timeout-fallback'
 import { useManualRefreshFeedback } from './use-manual-refresh-feedback'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -136,7 +136,7 @@ function HostProfiles({ host }: { host: string }) {
       <p className="text-muted-foreground">
         {t(
           'web.mygo.claude.authHint',
-          'Claude CLI handles authentication. Use only trusted gateways. New profiles store no secrets.'
+          'Profiles override provider URL, models, and API key via environment variables. Default ~/.claude settings and the system Claude CLI stay in use; Claude login is not used.'
         )}
       </p>
       {!writable && (
@@ -174,6 +174,9 @@ function HostProfiles({ host }: { host: string }) {
                 {key}: {value}
               </div>
             ))}
+            {p.apiKeyEnv && (
+              <div className="text-xs text-muted-foreground">{p.apiKeyEnv}: ••••••••</div>
+            )}
             <p>
               {t(
                 'web.mygo.claude.usageCounts',

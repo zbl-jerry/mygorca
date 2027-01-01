@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { MAX_HASHED_CONFIG_BYTES } from '../native-chat/agent-model-catalog/agent-model-catalog-input-stamp'

@@ -1,4 +1,4 @@
-import { hasMygo, hasMygoAwake } from '@/web/preload-api/mygo'
+import { hasMygo, hasMygoAwake } from '@/web/mygo'
 
 export function isWebClientLocation(): boolean {
   if (typeof window === 'undefined') {

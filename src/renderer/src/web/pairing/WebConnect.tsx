@@ -1,4 +1,4 @@
-import { hasMygo, isMygoLocalEndpoint } from '../preload-api/mygo'
+import { hasMygo, isMygoLocalEndpoint } from '@/web/mygo'
 import { MygoTitleBarDragStrip } from '../MygoTitleBarDragStrip'
 import { pairedRuntimeConnectionFromOffer } from '../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { cleanPastedPairingCode } from '#shared/remote-runtime/pairing/pasted-pairing-code'

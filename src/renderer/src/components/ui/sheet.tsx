@@ -9,6 +9,7 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { usePortalContainer } from './portal-container-context'
 import { useInsidePopover } from './popover-layer-context'
 import { cn } from '@/lib/class-names'
+import { withAppRegion } from '@/lib/app-region-style'
 import { handleOverlayCloseAutoFocus } from '@/lib/overlay-interaction/overlay-focus-ownership'
 import { OverlayFocusScope, useOverlayFocusScope } from './use-overlay-focus-scope'
 import { useSuppressInitialFocusRing } from './use-suppress-initial-focus-ring'
@@ -44,9 +45,7 @@ function SheetOverlay({
         className
       )}
       // Disable native dragging: the titlebar hit-test ignores z-index and would drag the window instead of activating sheet controls.
-      style={
-        { ...style, WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties
-      }
+      style={withAppRegion(style, 'no-drag')}
       {...props}
     />
   )
@@ -104,13 +103,7 @@ function SheetContent({
           data-slot="sheet-content"
           className={cn(sheetContentVariants({ side }), insidePopover && 'z-[65]', className)}
           // Disable native dragging where portaled sheet headers overlap the titlebar.
-          style={
-            {
-              ...style,
-              WebkitAppRegion: 'no-drag',
-              '--app-region': 'no-drag'
-            } as React.CSSProperties
-          }
+          style={withAppRegion(style, 'no-drag')}
           {...props}
           {...initialFocusRingHandlers}
           ref={contentRef}

@@ -1,11 +1,11 @@
 import {
   LOCAL_EXECUTION_HOST_ID,
   toRuntimeExecutionHostId
-} from '../../../../shared/execution-host/execution-host'
-import { buildExecutionHostRegistry } from '../../../../shared/execution-host/execution-host-registry'
-import type { ExecutionHostRegistryEntry } from '../../../../shared/execution-host/execution-host-registry-entry'
-import type { MergedExecutionHost } from '../../../../shared/execution-host/managed-orcad-execution-host'
-import { getMygoLocalEnvironmentId } from './mygo-local-host'
+} from '#shared/execution-host/execution-host'
+import { buildExecutionHostRegistry } from '#shared/execution-host/execution-host-registry'
+import type { ExecutionHostRegistryEntry } from '#shared/execution-host/execution-host-registry-entry'
+import type { MergedExecutionHost } from '#shared/execution-host/managed-orcad-execution-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 
 export function isLocalMachineHost(host: MergedExecutionHost): boolean {
   return (

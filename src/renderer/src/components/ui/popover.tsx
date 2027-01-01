@@ -7,6 +7,7 @@ import { useComposedRefs } from 'radix-ui/internal'
 import { cva } from 'class-variance-authority'
 
 import { cn } from '@/lib/class-names'
+import { withAppRegion } from '@/lib/app-region-style'
 import { handleOverlayCloseAutoFocus } from '@/lib/overlay-interaction/overlay-focus-ownership'
 import { getWheelScrollDeltaY } from '@/lib/wheel-scroll-delta'
 import { ignoreAgentInputFocusOutside } from './agent-input-overlay-dismissal'
@@ -260,13 +261,7 @@ function PopoverContent({
               )}
               ref={contentRef}
               // Disable native dragging: titlebar drag regions intercept overlapping popover clicks regardless of z-index.
-              style={
-                {
-                  ...style,
-                  WebkitAppRegion: 'no-drag',
-                  '--app-region': 'no-drag'
-                } as React.CSSProperties
-              }
+              style={withAppRegion(style, 'no-drag')}
               onWheel={handleConsumerWheel}
               onWheelCapture={handleConsumerWheelCapture}
               {...props}

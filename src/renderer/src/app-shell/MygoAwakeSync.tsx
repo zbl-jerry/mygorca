@@ -3,9 +3,9 @@ import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import { useOrcaTeamFeatureBlocked } from '@/lib/orca-team-policy'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { invokeMygo } from '@/web/preload-api/mygo'
-import { normalizeComputerAwakeMode } from '../../../shared/app-lifecycle/computer-awake-mode'
-import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '../../../shared/orca-profiles/orca-cloud-team-policy'
+import { invokeMygo } from '@/web/mygo'
+import { normalizeComputerAwakeMode } from '#shared/app-lifecycle/computer-awake-mode'
+import { ORCA_CLOUD_TEAM_POLICY_FLAGS } from '#shared/orca-profiles/orca-cloud-team-policy'
 
 function showAwakeError(): void {
   toast.error(

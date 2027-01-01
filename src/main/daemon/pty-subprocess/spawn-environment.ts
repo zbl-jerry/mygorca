@@ -1,4 +1,4 @@
-import { PROXY_ENVIRONMENT_KEYS } from '../../../shared/network/network-proxy'
+import { PROXY_ENVIRONMENT_KEYS } from '#shared/network/network-proxy'
 import { isBunAotExecutable } from '../../../shared/runtime/bun-compiled-executable'
 import { getLegacyOpenCodeEnvKeysToDelete } from '../../opencode/status-hooks/legacy-shared-config-dir'
 import { restoreManagedDataAccountEnvironment } from '../../../shared/agent-launch/environment/managed-data-account-environment'

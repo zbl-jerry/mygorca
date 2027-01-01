@@ -22,7 +22,7 @@ import {
   translateHostDisplayLabel
 } from '@/runtime/hosts/display/execution-host-label'
 import { readUiLanguageMemoInput } from '@/i18n/ui-language-memo-input'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 
 export type TerminalQuickCommandHostInfo = {
   canAdd: boolean

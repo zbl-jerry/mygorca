@@ -11,7 +11,7 @@ import type { WorktreeRuntimeOwnerState } from '@/lib/workspace/ownership/worktr
 import { buildExecutionHostRegistry } from '#shared/execution-host/execution-host-registry'
 import { runtimeRpcTargetForAuthorityKey } from '@/runtime/rpc/targets/runtime-client-target'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { isRemovedRuntimeHostId } from '@/store/host-catalog/removed-runtime-host-rows'
 import type { AppState } from '@/store/types'
 import { getCachedHasAnyWorktrees } from '@/store/slices/worktrees/listing/worktree-catalog-index'

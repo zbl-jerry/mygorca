@@ -27,11 +27,19 @@ import type {
 } from '#shared/remote-runtime/ssh/ssh-target-management'
 import {
   SshBrowseDir,
+  SshConfigHostList,
+  SshConfigImport,
   SshConnect,
+  SshResolveConfigHost,
+  SshSubmitCredential,
   SshTarget,
   SshTargetAdd,
+  SshTargetRemoveWithProjects,
   SshTargetUpdate
 } from '#shared/rpc-contract/ssh/ssh-params'
+import { callSshApplicationRequest } from '../../../../ssh/application/ssh-application-requests'
+// upward-import-ok: the credential prompt registry lives in the SSH IPC adapter; RPC submits the same pending request.
+import { submitCredential } from '../../../../ipc/ssh/ssh-passphrase'
 import type { RpcResultByMethod } from '#shared/rpc-contract/rpc-result-by-method'
 
 // Keep generation optional so older server rows still key by target id.
@@ -83,7 +91,8 @@ function pickSshEditableFields(source: SshEditableTargetInput): SshEditableTarge
     systemSshConnectionReuse: source.systemSshConnectionReuse,
     systemSshProxyConnectionReuse: source.systemSshProxyConnectionReuse,
     remoteRuntime: source.remoteRuntime,
-    allowRemoteCliControl: source.allowRemoteCliControl
+    allowRemoteCliControl: source.allowRemoteCliControl,
+    reconnectOnLaunch: source.reconnectOnLaunch
   } satisfies Record<SshEditableTargetField, unknown>
 }
 
@@ -210,7 +219,7 @@ export const SSH_METHODS = [
     share: 'not-shared',
     callers: { phone: 'refused', teammate: 'refused' },
     params: SshTarget,
-    handler: async (params) => {
+    handler: async (params): Promise<RpcResultByMethod['ssh.removeTarget']> => {
       await getRegisteredSshTargetMutations().remove(params.targetId)
       return { removed: true }
     }
@@ -227,6 +236,108 @@ export const SSH_METHODS = [
         throw new SshTargetManagementUnservedError()
       }
       return browseSshDirectory(manager, params.targetId, params.dirPath)
+    }
+  }),
+  defineMethod({
+    name: 'ssh.disconnect',
+    permission: 'host-admin',
+    share: 'not-shared',
+    callers: { phone: 'execution-host', teammate: 'refused' },
+    params: SshTarget,
+    handler: async (params): Promise<RpcResultByMethod['ssh.disconnect']> => {
+      await callSshApplicationRequest('ssh:disconnect', params)
+      return { disconnected: true }
+    }
+  }),
+  defineMethod({
+    name: 'ssh.needsPassphrasePrompt',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: SshTarget,
+    handler: async (params): Promise<RpcResultByMethod['ssh.needsPassphrasePrompt']> => ({
+      needed: await callSshApplicationRequest<boolean>('ssh:needsPassphrasePrompt', params)
+    })
+  }),
+  defineMethod({
+    name: 'ssh.testConnection',
+    permission: 'host-admin',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: SshTarget,
+    handler: (params): Promise<RpcResultByMethod['ssh.testConnection']> =>
+      callSshApplicationRequest('ssh:testConnection', params)
+  }),
+  defineMethod({
+    name: 'ssh.importConfig',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: SshConfigImport,
+    handler: async (params): Promise<RpcResultByMethod['ssh.importConfig']> => {
+      const result = await callSshApplicationRequest<{
+        targets: SshTargetRecord[]
+        repoReadoptions: RpcResultByMethod['ssh.importConfig']['repoReadoptions']
+      }>('ssh:importConfig', params)
+      return {
+        targets: result.targets.map(toSshEditableTarget),
+        repoReadoptions: result.repoReadoptions
+      }
+    }
+  }),
+  defineMethod({
+    name: 'ssh.listConfigHosts',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: SshConfigHostList,
+    handler: (params): Promise<RpcResultByMethod['ssh.listConfigHosts']> =>
+      callSshApplicationRequest('ssh:listConfigHosts', params)
+  }),
+  defineMethod({
+    name: 'ssh.resolveConfigHost',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: SshResolveConfigHost,
+    handler: async (params): Promise<RpcResultByMethod['ssh.resolveConfigHost']> => ({
+      host: await callSshApplicationRequest('ssh:resolveConfigHost', params)
+    })
+  }),
+  defineMethod({
+    name: 'ssh.checkRemoveTarget',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: SshTarget,
+    handler: async (params): Promise<RpcResultByMethod['ssh.checkRemoveTarget']> => {
+      await callSshApplicationRequest('ssh:checkRemoveTarget', { id: params.targetId })
+      return { ok: true }
+    }
+  }),
+  defineMethod({
+    name: 'ssh.submitCredential',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: SshSubmitCredential,
+    handler: (params): RpcResultByMethod['ssh.submitCredential'] => {
+      submitCredential(params)
+      return { submitted: true }
+    }
+  }),
+  defineMethod({
+    name: 'ssh.removeTargetWithProjects',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: SshTargetRemoveWithProjects,
+    handler: (params): Promise<RpcResultByMethod['ssh.removeTargetWithProjects']> => {
+      const { targetId, ...selection } = params
+      return callSshApplicationRequest('ssh:removeTargetWithProjects', {
+        id: targetId,
+        ...selection
+      })
     }
   })
 ]

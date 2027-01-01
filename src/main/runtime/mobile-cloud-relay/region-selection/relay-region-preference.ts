@@ -60,7 +60,9 @@ export function clearRelayRegionPreferenceCache(userDataPath: string): void {
   // A leftover latency cache must not fail sign-out.
   try {
     rmSync(join(userDataPath, RELAY_REGION_CACHE_FILENAME), { force: true })
-  } catch {}
+  } catch {
+    // Best-effort cache removal; a leftover cache must not fail sign-out.
+  }
 }
 
 type RelayRegionPreferenceOptions = {

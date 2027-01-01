@@ -6,7 +6,7 @@ import {
   getSecretStore,
   setSecretStore,
   type SecretSealing
-} from '../../../shared/secure-storage/secret-store'
+} from '#shared/secure-storage/secret-store'
 import { getOrcaCloudAuthConfig } from '../cloud-auth/profile-cloud-auth-config'
 import type { OrcaCloudSessionExchangeResponse } from './profile-cloud-session-exchange'
 import type { ActiveOrcaProfileState } from '../profile-index-store'
@@ -187,6 +187,7 @@ describe('commitExchangedCloudSession', () => {
   it('revokes both sessions when signing out during a replacement save', async () => {
     vi.stubEnv('ORCA_CLOUD_API_URL', 'https://auth.example.test')
     vi.stubEnv('ORCA_CLOUD_CLIENT_ID', 'client-sample')
+    vi.stubEnv('ORCA_RELAY_URL', 'https://relay.example.test')
     const seal = Promise.withResolvers<Buffer>()
     const sealing = Promise.withResolvers<void>()
     setSecretStore({
@@ -209,6 +210,7 @@ describe('commitExchangedCloudSession', () => {
   it('allows only the linked account to reconnect while a legacy sealed session remains', async () => {
     vi.stubEnv('ORCA_CLOUD_API_URL', 'https://auth.example.test')
     vi.stubEnv('ORCA_CLOUD_CLIENT_ID', 'client-sample')
+    vi.stubEnv('ORCA_RELAY_URL', 'https://relay.example.test')
     const legacy = sessionFromExchange(exchangeFor('user-a', 'legacy-a'), config)
     delete legacy.identity
     saveOrcaCloudSession(profileId, userDataPath, legacy)
@@ -253,8 +255,9 @@ describe('commitExchangedCloudSession', () => {
   })
 
   it('retries a failed session load before revoking the saved account on sign-out', async () => {
-    vi.stubEnv('ORCA_CLOUD_API_URL', 'https://example.invalid')
+    vi.stubEnv('ORCA_CLOUD_API_URL', 'https://auth.example.test')
     vi.stubEnv('ORCA_CLOUD_CLIENT_ID', 'client-sample')
+    vi.stubEnv('ORCA_RELAY_URL', 'https://relay.example.test')
     const path = getOrcaCloudSessionPath(profileId, userDataPath)
     const saved = readFileSync(path)
     clearOrcaCloudSession(profileId, userDataPath)

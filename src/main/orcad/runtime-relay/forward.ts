@@ -1,16 +1,16 @@
-import { selfHostedOperationDisabled } from '../../../shared/self-hosted/feature-policy'
+import { selfHostedOperationDisabled } from '#shared/self-hosted/feature-policy'
 import { unwatchRelayFiles, watchRelayFiles } from './file-watch'
-import { isEndResult } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-protocol'
+import { isEndResult } from '#shared/remote-runtime/control/remote-runtime-shared-control-protocol'
 import { relayInput } from './session'
 import { verifiedRuntimeRelay } from './desktop-hosts'
-import { CLI_AGENT_CALLER_CLIENT_CAPABILITY } from '../../../shared/remote-runtime/cli-agent-caller-capability'
+import { CLI_AGENT_CALLER_CLIENT_CAPABILITY } from '#shared/remote-runtime/cli-agent-caller-capability'
 import { isVerifiedMygoSocket } from '../mygo-device'
 import type { AuthenticatedMobileSocket } from '../../runtime/rpc/mobile/mobile-socket-transport'
 import type { RpcRequest, RpcMethod, RpcStreamingMethod } from '../../runtime/rpc/core'
 import { isStreamingMethod } from '../../runtime/rpc/core'
 import type { RpcBinarySender } from '../../runtime/rpc/transports/rpc-binary-sender'
-import type { RemoteRuntimeSharedSubscription } from '../../../shared/remote-runtime/control/remote-runtime-shared-control-types'
-import type { RuntimeRpcResponse } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
+import type { RemoteRuntimeSharedSubscription } from '#shared/remote-runtime/control/remote-runtime-shared-control-types'
+import type { RuntimeRpcResponse } from '#shared/remote-runtime/rpc/runtime-rpc-envelope'
 
 const relayReadMethods = new Set([
   'status.get',

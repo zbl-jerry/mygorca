@@ -9,6 +9,7 @@ import { spawnProcess } from '@orca/process-host'
 import { chromium, type Browser } from '@playwright/test'
 import { stopHost } from './headless-desktop'
 import type { ServeReadiness } from '../../../../src/main/server/serve-readiness'
+// oxlint-disable-next-line import/no-empty-named-blocks -- brings in preload/api-types global Window.api augmentations
 import type {} from '../../../../src/preload/api-types'
 
 async function main() {

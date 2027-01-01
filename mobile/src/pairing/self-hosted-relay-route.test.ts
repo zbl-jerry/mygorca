@@ -12,7 +12,7 @@ const relay = {
   assignmentEpoch: 1,
   relayHostId: 'AbCdEf0123_-xyZ9',
   inviteToken: 'abcdefghijklmnopqrstuvwxyzABCDEFGH012345678',
-  inviteExpiresAt: Date.now() + 300_000,
+  inviteExpiresAt: 4_102_444_800_000,
   e2eeFraming: 2 as const
 }
 
@@ -28,11 +28,14 @@ it('rejects cached routes and responses that replace the pinned director origin'
 it.each(['https://other.example', 'https://private.example'])(
   'rejects a newer director move to %s',
   async (cellUrl) => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: minimal WebSocket stub for the route test; no socket is opened
     const socket = { close() {} } as WebSocket
     const result = resolvePairingInviteThroughDirector({ relay, createSocket: () => socket })
-    socket.onmessage?.({
-      data: JSON.stringify({ type: 'relay-moved', v: 1, cellUrl, assignmentEpoch: 2 })
-    } as MessageEvent)
+    socket.onmessage?.(
+      new MessageEvent('message', {
+        data: JSON.stringify({ type: 'relay-moved', v: 1, cellUrl, assignmentEpoch: 2 })
+      })
+    )
     await expect(result).rejects.toThrow(/invalid relay director move/)
   }
 )

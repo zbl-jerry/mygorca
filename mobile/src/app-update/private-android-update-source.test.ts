@@ -69,8 +69,9 @@ it('resolves newer self-hosted GitHub Releases APKs and rejects upstream or off-
     }
   ]
 
-  const fetchImpl = vi.fn<typeof fetch>(
-    async () => new Response(JSON.stringify(releases), { status: 200 })
+  const fetchImpl = vi.fn(
+    async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Response(JSON.stringify(releases), { status: 200 })
   )
   const source = githubReleaseAndroidUpdateSource('zbl-jerry/mygorca', false, fetchImpl)
   expect(source).not.toBeNull()

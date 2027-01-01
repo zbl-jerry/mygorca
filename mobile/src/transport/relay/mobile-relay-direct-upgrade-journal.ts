@@ -1,7 +1,7 @@
 import { Platform } from 'react-native'
 import * as z from 'zod'
 import { RelayIdentitySchema } from '../self-hosted-endpoint'
-import { hashRelayCredential } from '../../../../src/shared/remote-runtime/relay/relay-credential-hash'
+import { hashRelayCredential } from '#shared/remote-runtime/relay/relay-credential-hash'
 import {
   deletePairingKeychainItem,
   readPairingKeychainItem,

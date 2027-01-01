@@ -1,8 +1,8 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
-import { withTimeout } from '../../../../../shared/concurrency/promise-timeout-fallback'
+import { withTimeout } from '#shared/concurrency/promise-timeout-fallback'
 import { translate } from '@/i18n/i18n'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo, invokeMygo } from '../mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 import { getBrowserPlatform } from '../web-storage'
 
 export type MygoCliRegistration = 'installed' | 'not_installed' | 'conflict' | 'unavailable'
@@ -64,5 +64,5 @@ export function createCliApi(): NonNullable<Partial<PreloadApi>['cli']> {
     getWslInstallStatus: (_args?: { distro?: string | null }) => Promise.resolve(getStatus()),
     installWsl: (_args?: { distro?: string | null }) => Promise.resolve(getStatus()),
     removeWsl: (_args?: { distro?: string | null }) => Promise.resolve(getStatus())
-  } as NonNullable<Partial<PreloadApi>['cli']>
+  }
 }

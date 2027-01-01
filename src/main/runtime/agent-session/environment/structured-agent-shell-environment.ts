@@ -1,4 +1,4 @@
-import { PROXY_ENVIRONMENT_KEYS } from '../../../../shared/network/network-proxy'
+import { PROXY_ENVIRONMENT_KEYS } from '#shared/network/network-proxy'
 import { SHELL_BOOKKEEPING_VARIABLES } from '../../../shell-environment/shell-bookkeeping-variables'
 import { resolveProfileLoadingShell } from '../../../shell-environment/hydrate-shell-path'
 import {

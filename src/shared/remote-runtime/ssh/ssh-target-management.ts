@@ -20,7 +20,8 @@ export const SSH_EDITABLE_TARGET_FIELDS = [
   'systemSshConnectionReuse',
   'systemSshProxyConnectionReuse',
   'remoteRuntime',
-  'allowRemoteCliControl'
+  'allowRemoteCliControl',
+  'reconnectOnLaunch'
 ] as const satisfies readonly (keyof SshTarget)[]
 
 export type SshEditableTargetField = (typeof SSH_EDITABLE_TARGET_FIELDS)[number]

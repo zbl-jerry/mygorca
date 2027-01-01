@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { readFile, stat } from 'node:fs/promises'
 import { z } from 'zod'
 import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'

@@ -1,4 +1,4 @@
-import { hasMygo } from '../mygo'
+import { hasMygo } from '@/web/mygo'
 import type { PreloadApi } from '../../../../../preload/api-types'
 import { noopUnsubscribe } from '../web-storage'
 

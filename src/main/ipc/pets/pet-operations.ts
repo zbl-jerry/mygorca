@@ -6,9 +6,9 @@ import {
   PET_BUNDLE_DEFAULT_LABEL,
   PetImportError,
   type PetImportFailure
-} from '../../../shared/pets/pet-import-failure-copy'
-import type { CustomPet } from '../../../shared/pets/pet-types'
-import { parseJsonWithoutByteOrderMark } from '../../../shared/text/byte-order-mark'
+} from '#shared/pets/pet-import-failure-copy'
+import type { CustomPet } from '#shared/pets/pet-types'
+import { parseJsonWithoutByteOrderMark } from '#shared/text/byte-order-mark'
 import { applyCodexPetDefaults, type ResolvedPetManifest } from './pet-bundle'
 import { PetManifestSchema, type PetManifest } from './pet-bundle-manifest-schema'
 import { buildBundleSprite } from './pet-bundle-sprite-metadata'

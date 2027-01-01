@@ -5,6 +5,7 @@ import * as ContextMenuPrimitive from 'radix-ui/context-menu'
 
 import { usePortalContainer } from './portal-container-context'
 import { cn } from '@/lib/class-names'
+import { withAppRegion } from '@/lib/app-region-style'
 import { Tooltip, TooltipContent, TooltipTrigger } from './tooltip'
 import { handleOverlayCloseAutoFocus } from '@/lib/overlay-interaction/overlay-focus-ownership'
 import { OverlayFocusScope, useOverlayFocusScope } from './use-overlay-focus-scope'
@@ -116,13 +117,7 @@ function ContextMenuSubContent({
               className
             )}
             // Portal submenus outside the scrollable parent to prevent overflow clipping.
-            style={
-              {
-                ...style,
-                WebkitAppRegion: 'no-drag',
-                '--app-region': 'no-drag'
-              } as React.CSSProperties
-            }
+            style={withAppRegion(style, 'no-drag')}
             {...props}
             {...pointerHighlight}
             ref={focusScopeRef}
@@ -160,13 +155,7 @@ function ContextMenuContent({
               className
             )}
             // Disable native dragging so overlapping titlebar regions cannot intercept menu clicks.
-            style={
-              {
-                ...style,
-                WebkitAppRegion: 'no-drag',
-                '--app-region': 'no-drag'
-              } as React.CSSProperties
-            }
+            style={withAppRegion(style, 'no-drag')}
             {...props}
             onCloseAutoFocus={(event) => handleOverlayCloseAutoFocus(event, props.onCloseAutoFocus)}
             {...pointerHighlight}

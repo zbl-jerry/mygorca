@@ -1,5 +1,5 @@
 // Persist gateway token deletion across unpairing, disabled notifications and outages; follow relay-revoke-outbox durability.
-import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
+import { runKeyedSerializedOperation } from '#shared/concurrency/keyed-serialized-operations'
 import type { DeviceRegistry } from '../rpc/server/pairing/device-registry'
 import type { PushGatewayClient } from './push-gateway-client'
 import { randomUUID } from 'node:crypto'

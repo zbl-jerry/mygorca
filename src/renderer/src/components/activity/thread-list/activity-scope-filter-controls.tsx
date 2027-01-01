@@ -12,7 +12,7 @@ import { useSidebarHostScopeOptions } from '@/components/sidebar/worktree-list/c
 import { useProjectFilterEntries } from '@/components/sidebar/worktree-list/controls/use-project-filter-entries'
 import { useUserManagedRepos } from '@/store/repos/user-managed-repos'
 import { appStoreActions } from '@/store/actions'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 
 /** Persisted Agents scope is separate from workspace navigation filters; the parent owns the Filters label/separator. */
 export function ActivityScopeFilterMenuItems(): React.JSX.Element {

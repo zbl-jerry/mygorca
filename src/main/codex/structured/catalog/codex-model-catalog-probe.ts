@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { catalogOverlay } from '../../../native-chat/agent-model-catalog/agent-model-catalog-input-policy'
 import {
   assertStructuredAgentResolutionCurrent,

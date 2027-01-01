@@ -1,6 +1,6 @@
 // Whether agy is signed in, for a picture. It may start keychain helpers, so only an open picker or a
 // generation loads and runs it.
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { ANTIGRAVITY_SIGN_IN_LIMIT_MS } from '../../shared/avatar-generation/avatar-generation-contract'
 import { withTimeout } from '../../shared/concurrency/promise-timeout-fallback'
 import { agyCredentialPresence } from '../antigravity/login/agy-credential-presence'

@@ -1,6 +1,6 @@
 import type { OrcaProfileApi } from '../../../../../preload/api/profiles/orca-profile-api'
 import { translate } from '@/i18n/i18n'
-import { invokeMygo } from '../mygo'
+import { invokeMygo } from '@/web/mygo'
 
 type SignIn = { phase: string; revision: number }
 

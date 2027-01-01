@@ -1,5 +1,5 @@
 import { sweepOrphanedAgentBrowserSessionsIfPresent } from '../browser/agent-browser/helper-process/sweep-orphaned-sessions'
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { registerAgentCliConsent } from '../runtime/host-runtime-capabilities'
 import { agentCliAutoUpdate } from '../runtime/construction/runtime-agent-cli-auto-update'
 import { randomUUID } from 'node:crypto'

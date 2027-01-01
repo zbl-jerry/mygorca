@@ -21,7 +21,7 @@ import {
 } from './desktop-credentials'
 import { join } from 'node:path'
 import { boundMygoDeviceId, verifiedMygoDeviceId } from '../mygo-device'
-import { orcadServedProfileId } from '../orcad-served-profile'
+import { orcadServedProfileId } from '../../claude/orcad-served-profile'
 import {
   runtimeRelayAccount,
   RUNTIME_RELAY_CAPABILITY
@@ -30,9 +30,9 @@ import { parseRuntimeRelayInvite } from '../../runtime/rpc/server/pairing/runtim
 import { getOrcaProfileDirectory } from '../../orca-profiles/profile-storage-paths'
 import { cloudSessionServerKey } from '../../orca-profiles/cloud-session/profile-cloud-session-server'
 import { sealedStorageRefusal } from '../../orca-profiles/cloud-session/profile-cloud-session-sealing'
-import { runtimeRelayLinkEntry } from '../../../shared/remote-runtime/control/remote-runtime-relay-authenticated-channel'
-import { runtimeRelayEndpoint } from '../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
-import { pairedRuntimeConnectionFromOffer } from '../../../shared/remote-runtime/pairing/paired-runtime-connection'
+import { runtimeRelayLinkEntry } from '#shared/remote-runtime/control/remote-runtime-relay-authenticated-channel'
+import { runtimeRelayEndpoint } from '#shared/remote-runtime/pairing/runtime-relay-endpoint'
+import { pairedRuntimeConnectionFromOffer } from '#shared/remote-runtime/pairing/paired-runtime-connection'
 
 let active: Directory | undefined
 let scheduleRetirementRetry: (() => void) | undefined

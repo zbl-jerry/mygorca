@@ -104,6 +104,8 @@ export const TEAMMATE_CLIENT_EVENT_DECISIONS: { [T in RuntimeClientEvent['type']
   // browser profiles, Codex history size, cleanup runs, peer mail, sidebar feed, notifications and chat drafts.
   activateWorktree: 'drop',
   sshStateChanged: 'drop',
+  sshCredentialRequest: 'drop',
+  sshCredentialResolved: 'drop',
   relayHostsChanged: 'drop',
   relayHostRowsChanged: 'drop',
   settingsChanged: 'drop',

@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { appRegionStyle } from '@/lib/app-region-style'
 import { computeTabStripThumbLayout } from './tab-strip-scroll-metrics'
 import { motionSafeScrollBehavior } from '@/hooks/theme/usePrefersReducedMotion'
 
@@ -221,7 +222,7 @@ export function TabStripScrollIndicator({
       data-testid="tab-strip-scroll-indicator"
       data-floating-terminal-no-drag=""
       data-orca-history-swipe-ignore={disabled ? undefined : ''}
-      style={{ WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties}
+      style={appRegionStyle('no-drag')}
       className={`absolute inset-x-0 bottom-0 z-[12] select-none transition-[height,background-color,opacity] duration-150 ease-out ${
         isExpanded ? 'h-[4px] bg-muted-foreground/15 cursor-pointer' : 'h-[3px] bg-transparent'
       } ${

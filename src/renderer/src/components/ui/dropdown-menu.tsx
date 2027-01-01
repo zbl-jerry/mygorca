@@ -6,6 +6,7 @@ import * as DropdownMenuPrimitive from 'radix-ui/dropdown-menu'
 import { useControllableState } from 'radix-ui/internal'
 
 import { cn } from '@/lib/class-names'
+import { withAppRegion } from '@/lib/app-region-style'
 import { handleOverlayCloseAutoFocus } from '@/lib/overlay-interaction/overlay-focus-ownership'
 import { ignoreAgentInputWindowBlur } from './agent-input-overlay-dismissal'
 import { OverlayFocusScope, useOverlayFocusScope } from './use-overlay-focus-scope'
@@ -123,13 +124,7 @@ function DropdownMenuContent({
                 className
               )}
               // Disable native dragging: titlebar drag regions intercept menu clicks regardless of z-index.
-              style={
-                {
-                  ...style,
-                  WebkitAppRegion: 'no-drag',
-                  '--app-region': 'no-drag'
-                } as React.CSSProperties
-              }
+              style={withAppRegion(style, 'no-drag')}
               {...props}
               onCloseAutoFocus={(event) =>
                 handleOverlayCloseAutoFocus(event, props.onCloseAutoFocus)
@@ -426,13 +421,7 @@ function DropdownMenuSubContent({
                 className
               )}
               // Disable native dragging where submenu content overlaps the titlebar.
-              style={
-                {
-                  ...style,
-                  WebkitAppRegion: 'no-drag',
-                  '--app-region': 'no-drag'
-                } as React.CSSProperties
-              }
+              style={withAppRegion(style, 'no-drag')}
               {...props}
               {...pointerHighlight}
               ref={focusScopeRef}

@@ -2,9 +2,9 @@
 
 import { getPairedWebClientEnvironmentId } from '@/app-shell/platform/paired-web-client-host'
 import { selfHosted } from '@/lib/self-hosted'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
-import { hasMygo } from '@/web/preload-api/mygo'
-import type { PublicKnownRuntimeEnvironment } from '../../../../../shared/remote-runtime/host-catalog/runtime-environments'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
+import { hasMygo } from '@/web/mygo'
+import type { PublicKnownRuntimeEnvironment } from '#shared/remote-runtime/host-catalog/runtime-environments'
 import { translateLocalExecutionHostLabel } from '@/runtime/hosts/display/execution-host-label'
 import { AUTOMATION_LIST_HOST_SCOPE_RUNTIME_CAPABILITY } from '#shared/automations/automation-runtime-capabilities'
 import type { RuntimeStatus } from '#shared/remote-runtime/session-graph/runtime-session-contracts'

@@ -2,6 +2,7 @@ import { OnboardingLanguageSwitcher } from './OnboardingLanguageSwitcher'
 import { useOnboardingLanguageOffer } from './use-onboarding-language-offer'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/lib/class-names'
+import { appRegionStyle } from '@/lib/app-region-style'
 import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
 import {
   getScreenSubmitModifierLabel,
@@ -141,10 +142,7 @@ export default function OnboardingFlow({
           requestSkipConfirmation('button')
         }}
       >
-        <div
-          className="absolute inset-x-0 top-0 h-8"
-          style={{ WebkitAppRegion: 'drag', '--app-region': 'drag' } as React.CSSProperties}
-        />
+        <div className="absolute inset-x-0 top-0 h-8" style={appRegionStyle('drag')} />
 
         <section
           ref={flow.setLifecycleRootRef}

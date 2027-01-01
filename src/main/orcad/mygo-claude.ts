@@ -2,7 +2,7 @@ import { getStructuredAgentSessionHost } from '../native-chat/agent-session-wire
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 import { hostClaudeProfiles } from '../claude/claude-env-profiles'
-import { edit } from '../../shared/self-hosted/claude-profile'
+import { edit } from '#shared/self-hosted/claude-profile'
 
 export function desktopClaudeProfiles() {
   const profiles = hostClaudeProfiles()
@@ -82,13 +82,17 @@ export function previewDesktopClaude(arg: string, profiles = desktopClaudeProfil
   if (cmd.op === 'bind' && !previous) {
     throw new Error('Chat does not require recovery')
   }
+  const redacted =
+    'apiKey' in cmd && cmd.apiKey !== undefined ? { ...cmd, apiKey: '••••••••' } : cmd
   const detail = [
     `Claude Code: ${cmd.op}`,
-    JSON.stringify(cmd),
+    JSON.stringify(redacted),
     current &&
       `Profile: ${JSON.stringify(current.name)} v${current.routeRevision}\n${JSON.stringify(current.route)}`,
-    ('route' in cmd || cmd.op === 'copy') &&
-      'Claude CLI handles authentication. Only use a trusted gateway. User, project and local settings are not loaded.',
+    cmd.op !== 'bind' &&
+      cmd.op !== 'default' &&
+      cmd.op !== 'delete' &&
+      'Profile provider settings apply through environment variables. Default ~/.claude settings and system Claude CLI stay in use.',
     previous && `Previous binding: ${JSON.stringify(previous)}`,
     cmd.op === 'bind' && 'Restart this chat and send its history to the selected gateway?',
     cmd.op === 'delete' &&

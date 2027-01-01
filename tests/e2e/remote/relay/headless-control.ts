@@ -1,5 +1,5 @@
 import { RuntimeClient } from '../../../../src/cli/runtime/client'
-import type { RemoteServerUpdaterSnapshot } from '../../../../src/shared/remote-runtime/host-catalog/remote-server-update'
+import type { RemoteServerUpdaterSnapshot } from '#shared/remote-runtime/host-catalog/remote-server-update'
 import type { Page } from '@playwright/test'
 import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
@@ -48,8 +48,10 @@ export async function openControl(control: Socket, secret: string, generation: s
       ) {
         const preview = await send('host.preview', JSON.stringify({ op, arg }))
         assert.ok(preview.ticket && preview.detail)
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: control replies are untyped JSON; the generic caller declares the expected shape
         return (await send('host.accept', preview.ticket)) as T
       }
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: control replies are untyped JSON; the generic caller declares the expected shape
       return (await send(op, arg)) as T
     })
     queue = reply.then(

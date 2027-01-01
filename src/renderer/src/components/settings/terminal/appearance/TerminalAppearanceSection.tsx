@@ -48,7 +48,7 @@ import type { UseTerminalConfigImportReturn } from '../configuration/useTerminal
 import { WarpThemeImportModal } from '../themes/WarpThemeImportModal'
 import type { UseWarpThemeImportReturn } from '../themes/useWarpThemeImport'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import ghosttyIcon from '../../../../../../../resources/ghostty.svg'
 import { useTranslate } from '@/i18n/use-translate'
 

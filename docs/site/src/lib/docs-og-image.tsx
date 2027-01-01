@@ -91,6 +91,7 @@ export async function createDocsOgImage({ title, url }: { title: string; url: st
             background: '#000000'
           }}
         >
+          {/* oxlint-disable-next-line next/no-img-element -- Satori OG renderer renders img elements, not next/image */}
           <img src={logoSrc} width={32} height={32} alt="" />
         </div>
 

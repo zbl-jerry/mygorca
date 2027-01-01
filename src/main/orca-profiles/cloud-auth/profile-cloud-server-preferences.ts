@@ -1,7 +1,7 @@
 import {
   DEFAULT_CLOUD_SERVER,
   type CustomCloudServerSettings
-} from '../../../shared/settings/custom-cloud-server'
+} from '#shared/settings/custom-cloud-server'
 
 let readCustomServer: () => CustomCloudServerSettings | undefined = () => undefined
 

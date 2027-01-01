@@ -5,7 +5,7 @@ import type {
   KernelStartResult,
   PythonEnvironment,
   PythonEnvironments
-} from '../../../../../shared/editor/notebooks/notebook-kernel-types'
+} from '#shared/editor/notebooks/notebook-kernel-types'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
 import { RUNTIME_CONNECTION_CHANGED_MESSAGE } from '../../runtime/client/web-runtime-request-registry'
 import {

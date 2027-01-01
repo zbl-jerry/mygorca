@@ -1,5 +1,5 @@
 import type { PreloadApi } from '../../../../../preload/api-types'
-import type { RuntimeSyncWindowGraph } from '../../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
+import type { RuntimeSyncWindowGraph } from '#shared/remote-runtime/session-graph/runtime-session-contracts'
 import {
   resolveWebExecutionHost,
   callRuntimeEnvelope,

@@ -1,5 +1,5 @@
 import { mygoForwards } from './mygo-port-forwards'
-import { hasMygo, invokeMygo } from '../mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 import { createWebRuntimeEnvironmentSubscriber } from './web-runtime-subscription'
 import { pairedRuntimeConnectionFromOffer } from '../../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import {

@@ -11,8 +11,8 @@ import {
 import {
   relayedWslHostsSnapshot,
   subscribeRelayedWslHosts
-} from '../../../../shared/remote-runtime/relay/relayed-wsl-hosts'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+} from '#shared/remote-runtime/relay/relayed-wsl-hosts'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 import { useSharedBotHosts } from '@/runtime/hosts/shared-bot-hosts/shared-bot-host-catalog'
 import { getExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { workspaceOwnerKeys } from '@/lib/workspace/ownership/worktree-runtime-owner-state'

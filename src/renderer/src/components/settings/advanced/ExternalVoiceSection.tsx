@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { withTimeout } from '../../../../../shared/concurrency/promise-timeout-fallback'
+import { withTimeout } from '#shared/concurrency/promise-timeout-fallback'
 import { useManualRefreshFeedback } from './use-manual-refresh-feedback'
 import { useExternalVoice } from '@/components/native-chat/composer/editor/use-external-voice'
 import { Button } from '@/components/ui/button'
@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/select'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useTranslate } from '@/i18n/use-translate'
-import { invokeMygo } from '@/web/preload-api/mygo'
+import { invokeMygo } from '@/web/mygo'
 import {
   SettingsRow,
   SettingsSwitchRow,

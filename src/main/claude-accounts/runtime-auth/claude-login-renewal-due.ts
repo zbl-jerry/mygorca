@@ -76,7 +76,8 @@ export async function claudeLoginRenewalDue(
   cwd?: string
 ): Promise<boolean> {
   if (isSelfHostedBuild()) {
-    return !NON_RENEWING_PROVIDER_ENV.some((name) => enabled(envValue(env, name)))
+    // Self-hosted sessions use environment credentials; never inspect or renew a CLI login.
+    return false
   }
   return claudeRenewsStoredLogin(env) && (await checkClaudeLogin(env, now, signal, cwd)).due
 }
@@ -123,7 +124,7 @@ export async function checkClaudeLogin(
 ): Promise<ClaudeLoginCheck> {
   throwIfSignalAborted(signal)
   if (isSelfHostedBuild()) {
-    return { due: true }
+    return { due: false }
   }
   const { configDir, keychainConfigDir, home } = claudeLoginPaths(env, cwd)
   const key = `${configDir ?? ''}\0${home}\0${keychainConfigDir ?? ''}`

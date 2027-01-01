@@ -1,4 +1,5 @@
 import { TUI_AGENT_DISPLAY_NAMES } from '../../../agent-launch/catalog/tui-agent-display-names'
+import { isSelfHostedBuild } from '../../../self-hosted/feature-policy'
 import type { AgentSessionAccountKind } from '../../failures/agent-session-availability'
 import {
   quoteStartupArg,
@@ -217,6 +218,9 @@ export function agentSessionSignInCommand(
   if (!entry || (options.account === 'managed' && entry.agent !== 'claude')) {
     return null
   }
+  if (entry.agent === 'claude' && isSelfHostedBuild()) {
+    return null
+  }
   const head = resolveSignInOverrideHead(options)
   if (entry.agent === 'claude' && options.account === 'system') {
     return options.shell === null ? null : claudeSystemSignInCommand(options.shell ?? 'posix', head)
@@ -277,6 +281,9 @@ export function agentSessionSignInDisplayCommand(
 ): string | null {
   const entry = agentSessionSetupFor(agent)
   if (!entry || (options.account === 'managed' && entry.agent !== 'claude')) {
+    return null
+  }
+  if (entry.agent === 'claude' && isSelfHostedBuild()) {
     return null
   }
   const argv = signInStockArgv(entry, options)

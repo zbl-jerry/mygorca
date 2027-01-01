@@ -1,6 +1,6 @@
 import { toast } from 'sonner'
-import { errorMessage } from '../../../../../shared/errors/error-message'
-import { getLocalExecutionHostLabel } from '../../../../../shared/execution-host/execution-host'
+import { errorMessage } from '#shared/errors/error-message'
+import { getLocalExecutionHostLabel } from '#shared/execution-host/execution-host'
 import { getHostSettingUpdateFailedMessage } from '../host-scope/use-host-setting'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useTranslate } from '@/i18n/use-translate'

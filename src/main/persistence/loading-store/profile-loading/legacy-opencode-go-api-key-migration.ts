@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { createHash } from 'node:crypto'
 import type { ProtectedSecretPersistence } from '../../../credentials/protected-secret-persistence'
 import { isPlainRecord } from '#shared/validation/plain-record'

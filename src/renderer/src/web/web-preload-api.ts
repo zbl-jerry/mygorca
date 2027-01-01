@@ -1,8 +1,8 @@
 import type { PreloadApi } from '../../../preload/api-types'
-import { MAIN_WINDOW_KEY } from '../../../shared/window-ownership/window-claims'
+import { MAIN_WINDOW_KEY } from '#shared/window-ownership/window-claims'
 import { parseRuntimeHostSnapshot } from '@/components/status-bar/host-connections/runtime-host-resources'
 import { selfHosted } from '@/lib/self-hosted'
-import { hasMygo } from './preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { createWebE2EApi } from './preload-api/app/web-e2e-api'
 import {
   createClaudeAccountsApi,

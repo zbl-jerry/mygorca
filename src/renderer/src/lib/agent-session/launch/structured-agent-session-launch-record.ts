@@ -1,10 +1,10 @@
 import { z } from 'zod'
 import { isStructuredAgentId } from '#shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
-import { isAgentSessionOptions } from '../../../../../shared/agent-session/lifecycle/agent-session-record'
-import { SendBodyStructure } from '../../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-message-params'
-import { parseExecutionHostId } from '../../../../../shared/execution-host/execution-host'
-import { isAgentSessionSurfaceTabId } from '../../../../../shared/agent-session/view/agent-session-surface-tab-id'
-import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { isAgentSessionOptions } from '#shared/agent-session/lifecycle/agent-session-record'
+import { SendBodyStructure } from '#shared/rpc-contract/structured-agent-session/structured-agent-session-message-params'
+import { parseExecutionHostId } from '#shared/execution-host/execution-host'
+import { isAgentSessionSurfaceTabId } from '#shared/agent-session/view/agent-session-surface-tab-id'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type {
   StructuredAgentSessionFirstMessage,
   StructuredAgentSessionForkSource,

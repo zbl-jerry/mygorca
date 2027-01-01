@@ -1,5 +1,5 @@
 import { ORCA_UNINSTALL_IPC_CHANNELS } from '#shared/uninstall/orca-uninstall-types'
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { app, ipcMain } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
 import { registerLazyIpcHandleGroup } from '../lazy-ipc-handle-group'

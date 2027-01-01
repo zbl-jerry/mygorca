@@ -1,4 +1,5 @@
 import React from 'react'
+import { appRegionStyle } from '@/lib/app-region-style'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import { useLatchedOpen } from '@/hooks/use-latched-open'
 import { translate } from '@/i18n/i18n'
@@ -134,9 +135,7 @@ export function renderTabBarSurface(
               variant="ghost"
               size="icon-xs"
               className="mx-0.5 my-auto h-pill w-5 @max-[260px]/tab-strip:hidden"
-              style={
-                { WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties
-              }
+              style={appRegionStyle('no-drag')}
               aria-label={t('auto.components.tab.bar.TabBar.7a9b4af2af', 'Scroll tabs left')}
               aria-disabled={!tabStripOverflowState.canScrollStart}
               disabled={
@@ -214,9 +213,7 @@ export function renderTabBarSurface(
               variant="ghost"
               size="icon-xs"
               className="mx-0.5 my-auto h-pill w-5 @max-[260px]/tab-strip:hidden"
-              style={
-                { WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties
-              }
+              style={appRegionStyle('no-drag')}
               aria-label={t('auto.components.tab.bar.TabBar.232e075b07', 'Scroll tabs right')}
               aria-disabled={!tabStripOverflowState.canScrollEnd}
               disabled={!tabStripDragScroll.isTabDragActive && !tabStripOverflowState.canScrollEnd}
@@ -248,7 +245,7 @@ export function renderTabBarSurface(
                   ? 'ml-0.5'
                   : ''
             } ${newTabButtonHideClassName(strip)}`}
-            style={{ WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties}
+            style={appRegionStyle('no-drag')}
             title={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
             aria-label={t('auto.components.tab.bar.TabBar.b1a132357f', 'New tab')}
             data-contextual-tour-target="tab-create-menu"

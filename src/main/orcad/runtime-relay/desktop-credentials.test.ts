@@ -2,11 +2,8 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import { runtimeRelayEndpoint } from '../../../shared/remote-runtime/pairing/runtime-relay-endpoint'
-import {
-  _resetSecretStoreForTests,
-  setSecretStore
-} from '../../../shared/secure-storage/secret-store'
+import { runtimeRelayEndpoint } from '#shared/remote-runtime/pairing/runtime-relay-endpoint'
+import { _resetSecretStoreForTests, setSecretStore } from '#shared/secure-storage/secret-store'
 import { createOrcadSecretStore } from '../credentials/orcad-secret-store'
 import { readCredentials, saveCredentials, type RecordEntry } from './desktop-credentials'
 

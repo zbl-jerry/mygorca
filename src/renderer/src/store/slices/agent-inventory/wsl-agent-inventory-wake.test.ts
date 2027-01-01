@@ -59,7 +59,11 @@ it('starts the distro for a click that meets a running background check', async 
   expect(await click).toEqual(['claude'])
   expect(await secondClick).toEqual(['claude'])
   expect(await background).toEqual([])
-  expect(slice.readLocalAgentInventory()).toEqual({ ids: ['claude'], state: 'successful' })
+  expect(slice.readLocalAgentInventory()).toEqual({
+    contextKey: 'local-project:wsl:Ubuntu',
+    ids: ['claude'],
+    state: 'successful'
+  })
 })
 
 it('starts the distro for a click after a refused check, and never for a background check', async () => {

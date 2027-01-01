@@ -1,6 +1,6 @@
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useTranslate } from '@/i18n/use-translate'
-import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { hasLocalDesktopHostCapabilities } from '@/app-shell/platform/web-client-location'
 import { cn } from '@/lib/class-names'
 import { MACHINE_NAME_MAX_LENGTH } from '#shared/remote-runtime/host-metadata/machine-name'
 import { DebouncedSettingsTextInput } from '../settings/form-controls/DebouncedSettingsTextInput'
@@ -25,8 +25,8 @@ export function MachineNameField({
   const publishedMachineName = usePublishedMachineName(machineName)
   const descriptionId = `${id}-description`
 
-  // Web mirrors cannot persist machine names; edit the name on its owning host.
-  if (isWebClientLocation()) {
+  // Browser mirrors cannot persist machine names; MyGo's local shell edits its own host.
+  if (!hasLocalDesktopHostCapabilities()) {
     return null
   }
 

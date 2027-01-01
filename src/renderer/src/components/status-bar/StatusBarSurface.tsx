@@ -1,6 +1,6 @@
 import { supportsComputerAwake } from '@/app-shell/platform/web-client-location'
 import { selfHosted } from '@/lib/self-hosted'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 import { useAppStoreFields } from '@/store/use-app-store-keys'
 import { withShortcutHint } from '@/lib/keyboard/with-shortcut-hint'
 import { PanelsTopLeft } from 'lucide-react'

@@ -2,7 +2,7 @@ import type { CloudSessionServerReply } from '../cloud-session/profile-cloud-ses
 import { cloudSessionFetch } from '../../network/main-session-fetch'
 import { cleanCloudServiceOrigin } from '../../../shared/network/cloud-service-url'
 import { parseRetryAfterHeaderMs } from '../../../shared/network/retry-after-header'
-import { normalizeOrcaProfileAvatarUrl } from '../../../shared/orca-profiles/orca-profile-avatar-url'
+import { normalizeOrcaProfileAvatarUrl } from '#shared/orca-profiles/orca-profile-avatar-url'
 import { collectAuthorizedDesktopReport } from './desktop-client-report'
 import type {
   OrcaCloudCapabilities,

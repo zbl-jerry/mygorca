@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 // Whether this computer is signed in to the tools a bot works as its owner with: gh, and a Linear key.
 import { createHash } from 'node:crypto'
 import type { LocalSignIns } from '#shared/bots/connectors/bot-connectors-view'

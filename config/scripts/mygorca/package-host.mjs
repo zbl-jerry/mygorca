@@ -46,7 +46,7 @@ for (const name of readdirSync(host, { recursive: true })) {
     throw new Error('Unexpected file in Mygorca host directory')
   }
   if ((isOrcadNativeBinaryArtifact(name) || name === 'orca-socket-owner') && !(stat.mode & 0o111)) {
-    throw new Error(`Not executable ${name}`)
+    throw new Error(`Not executable ${String(name)}`)
   }
 }
 if (pending.size) {

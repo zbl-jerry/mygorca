@@ -543,7 +543,13 @@
       "codeExpired": "This code expired or was already used. Show a new one on your computer.",
       "noAnswer": "Your computer didn’t answer. Make sure it’s awake with Orca open, then try again.",
       "looking": "Looking for your computer…",
-      "stillTrying": "Still trying. Keep Orca open on your computer."
+      "stillTrying": "Still trying. Keep Orca open on your computer.",
+      "unfinished": "Unfinished pairing",
+      "forgetWarning": "Reconnect to the previous computer and retry to finish pairing. Forgetting removes the local recovery key. It does not revoke access on that computer. You may need a new code.",
+      "keep": "Keep pairing",
+      "forget": "Forget unfinished pairing",
+      "retry": "Retry pairing with a valid code.",
+      "forgetFailed": "Could not forget pairing. Try again."
     }
   },
   "appMove": {
@@ -11062,5 +11068,9 @@
       "snoozeBody": "It comes back at the time you pick, or sooner if it needs you.",
       "open": "Open Threads"
     }
+  },
+  "appUpdate": {
+    "apkSaved": "Open the saved APK in your file manager to install the update.",
+    "apkFailed": "Could not save the APK."
   }
 }

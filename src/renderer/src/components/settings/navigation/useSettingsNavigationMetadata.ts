@@ -1,5 +1,5 @@
 import { isMygoRelaySettingsTarget } from '@/runtime/hosts/selection/settings-host-scope'
-import { isSettingsFileActive } from '../../../../../shared/settings/settings-file/settings-file-types'
+import { isSettingsFileActive } from '#shared/settings/settings-file/settings-file-types'
 import { shallow } from '@/store/shallow'
 import {
   LOCAL_EXECUTION_HOST_ID,

@@ -95,10 +95,12 @@ jobs:
           git fetch --no-tags --depth=1 https://github.com/stablyai/orca.git \
             refs/tags/v1.4.199:refs/tags/v1.4.199 \
             refs/tags/v1.4.304:refs/tags/v1.4.304 \
-            refs/tags/v1.4.323:refs/tags/v1.4.323
+            refs/tags/v1.4.323:refs/tags/v1.4.323 \
+            refs/tags/v1.4.327:refs/tags/v1.4.327
           test "$(git rev-parse 'v1.4.199^{commit}')" = 28957d6004dd191b6f0baff493a9fd3d37405d9d
           test "$(git rev-parse 'v1.4.304^{commit}')" = 4bc25c26e6925c18d440acee96522eb1917e4468
           test "$(git rev-parse 'v1.4.323^{commit}')" = d0ea8932dcc60124d16507afa9c7b3b31a541d27
+          test "$(git rev-parse 'v1.4.327^{commit}')" = 34283ef696c52425cdcc9b72a966585890ca8aef
           pnpm test tests/e2e/cross-version-wire/ --maxWorkers=2
       - name: Run vendored terminal unit tests
         run: pnpm --dir src/packages/xterm/ run test

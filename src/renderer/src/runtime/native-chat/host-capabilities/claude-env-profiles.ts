@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { isPairedWebClientWindow } from '@/app-shell/chrome/desktop-window-chrome'
 import { selfHosted } from '@/lib/self-hosted'
 import { callRuntimeRpcResponse } from '@/runtime/rpc/calls/runtime-rpc-call'
-import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 
 const profileSettings = z.object({
   settings: z.object({

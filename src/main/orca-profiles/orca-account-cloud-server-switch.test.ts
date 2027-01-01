@@ -7,7 +7,7 @@ import type {
   OrcaCloudCapabilities,
   OrcaCloudOrgSummary,
   OrcaProfileCloudSummary
-} from '../../shared/orca-profiles/orca-profiles'
+} from '#shared/orca-profiles/orca-profiles'
 
 const {
   createOrcaCloudProfileMock,
@@ -50,7 +50,7 @@ import { OrcaAccountService } from './orca-account-service'
 import { loadOrCreateProfileIndex } from './profile-index-store'
 
 import { requireCustomCloudServer } from './cloud-auth/profile-cloud-server-settings'
-import { DEFAULT_CLOUD_SERVER } from '../../shared/settings/custom-cloud-server'
+import { DEFAULT_CLOUD_SERVER } from '#shared/settings/custom-cloud-server'
 import {
   resetManagedPolicyStateForTests,
   setManagedPolicyStateForTests

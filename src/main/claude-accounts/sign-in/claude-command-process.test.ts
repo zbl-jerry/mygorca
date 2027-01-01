@@ -341,6 +341,11 @@ describe('Claude host sign-in network', () => {
     async (entry) => {
       noteLaunchReleasesRecorded()
       const home = mkdtempSync(join(tmpdir(), 'relative-claude-'))
+      // Keep CLI discovery inside the fake home; inherited NVM_DIR would find the real Claude and start a login.
+      vi.stubEnv('NVM_DIR', join(home, '.nvm'))
+      vi.stubEnv('XDG_CONFIG_HOME', join(home, '.config'))
+      vi.stubEnv('XDG_DATA_HOME', join(home, '.local', 'share'))
+      vi.stubEnv('FNM_DIR', join(home, '.fnm'))
       mkdirSync(join(home, 'elsewhere', 'deep'), { recursive: true })
       mkdirSync(join(home, 'elsewhere', 'bin'))
       symlinkSync(join(home, 'elsewhere', 'deep'), join(home, 'alias'))

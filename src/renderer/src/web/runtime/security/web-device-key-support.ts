@@ -1,4 +1,4 @@
-import { hasMygo } from '../../preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { detectWebDeviceKeySupport, type WebDeviceKeySupport } from './web-device-key'
 
 let detected: WebDeviceKeySupport | null = null

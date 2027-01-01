@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { structuralValuesEqual } from '../../../../../../shared/collections/structural-value-equality'
+import { structuralValuesEqual } from '#shared/collections/structural-value-equality'
 import type { Repo } from '../../../../../../shared/repository/repo-types'
 import {
   hasEnabledWorkspaceCleanupRule,
@@ -36,7 +36,7 @@ import {
   resolveRepoWorkspaceCleanupOwner
 } from './repository-workspace-cleanup-search'
 import { isFolderRepo } from '../../../../../../shared/repository/repo-kind'
-import { hasMygo } from '@/web/preload-api/mygo'
+import { hasMygo } from '@/web/mygo'
 import { toast } from 'sonner'
 import { matchesSettingsSearch } from '../../search/settings-search'
 import {

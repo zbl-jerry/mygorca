@@ -37,7 +37,12 @@ import { retainUnretainedOrcadMigrationSources } from '../../persistence/migrati
 import { reconcileManagedOrcadSshTargets } from '../../persistence/migrating-orcad-catalog/retained-source/orcad-retained-source'
 import { installOrcadMigrationScrollbackRetention } from '../../persistence/migrating-orcad-catalog/terminal-history/orcad-migration-scrollback-retention-wiring'
 import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
-import type { RegisterSshRequest } from './ssh-application-requests'
+import {
+  setSshApplicationRequestHandler,
+  type RegisterSshRequest,
+  type SshApplicationRequest,
+  type SshOperation
+} from './ssh-application-requests'
 
 /**
  * The single SSH target/connection/forward/relay owner. Native effects come from the installed
@@ -71,11 +76,22 @@ export async function startSshApplication({
     await reconcileManagedOrcadSshTargets(getAppEnvironment().getPath('userData'), store)
   })()
   setSshStartupReady(ready)
-  const handle: RegisterSshRequest = (channel, operation) =>
-    register(channel, async (args) => {
+  const handlers = new Map<SshApplicationRequest, SshOperation>()
+  const handle: RegisterSshRequest = (channel, operation) => {
+    handlers.set(channel, operation)
+    return register(channel, async (args) => {
       await ready
       return operation(args)
     })
+  }
+  setSshApplicationRequestHandler(async (channel, args) => {
+    const operation = handlers.get(channel)
+    if (!operation) {
+      throw new Error(`SSH operation unavailable: ${channel}`)
+    }
+    await ready
+    return operation(args)
+  })
 
   const callbacks = createSshConnectionCallbacks()
   if (connectionManager) {

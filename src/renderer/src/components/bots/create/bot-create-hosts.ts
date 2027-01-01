@@ -1,6 +1,6 @@
 // The computers New bot can make a bot on, why the others can't yet, and whose Orca account each runs under.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { translateHostDisplayLabel } from '@/runtime/hosts/display/execution-host-label'

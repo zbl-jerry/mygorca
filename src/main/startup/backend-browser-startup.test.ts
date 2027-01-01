@@ -36,6 +36,8 @@ import {
   observeActiveTeamSession
 } from '../orca-profiles/cloud-auth/active-team-capabilities'
 import { initializeTeamCapabilities } from '../orca-profiles/cloud-auth/initialize-team-capabilities'
+import { getOrcaCloudAuthConfig } from '../orca-profiles/cloud-auth/profile-cloud-auth-config'
+import { cloudSessionServerKey } from '../orca-profiles/cloud-session/profile-cloud-session-server'
 import { getOrcaCloudSessionPath } from '../orca-profiles/cloud-session/profile-cloud-session-store'
 import {
   applyBackendTeamRules,
@@ -80,6 +82,17 @@ vi.mock('../orca-profiles/profile-storage-paths', () => ({
   getOrcaProfileDirectory: (id: string, dir: string) => join(dir, 'profiles', id),
   getOrcaProfileBrowserSessionMetaFile: (id: string) => `/tmp/orca-test/profiles/${id}/meta.json`
 }))
+
+const CLOUD_ENV = {
+  ORCA_CLOUD_API_URL: 'https://auth.example.test',
+  ORCA_CLOUD_CLIENT_ID: 'client-sample',
+  ORCA_RELAY_URL: 'https://relay.example.test'
+}
+const cloudAuth = getOrcaCloudAuthConfig(CLOUD_ENV)
+if (!cloudAuth.configured) {
+  throw new Error(cloudAuth.setupMessage)
+}
+const CLOUD_SERVER_KEY = cloudSessionServerKey(cloudAuth.config)
 
 const AGENT = { kind: 'local-cli' as const }
 const HUMAN = { kind: 'desktop' as const }
@@ -128,6 +141,7 @@ async function writeSession(
     accessToken: 'at',
     refreshToken: 'rt',
     expiresAt: NOW + 60_000,
+    serverKey: CLOUD_SERVER_KEY,
     identity: { userId: profile.cloud!.userId, cloudProfileId: profile.cloud!.cloudProfileId },
     capabilities: { flags, refreshedAt: NOW, ...(orgIds ? { teamPolicy: { orgIds } } : {}) }
   })
@@ -161,6 +175,7 @@ function setupMain(callRuntimeControl = vi.fn().mockRejectedValue(new Error('dis
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs()
   _resetSecretStoreForTests()
   setResolver(null)
   resetBackendTeamCapabilities()
@@ -281,6 +296,9 @@ describe('backend browser startup safety', () => {
   it('reads sealed team sessions over the backend secret store', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'orca-team-rules-'))
     try {
+      for (const [key, value] of Object.entries(CLOUD_ENV)) {
+        vi.stubEnv(key, value)
+      }
       const formats: (string | undefined)[] = []
       const status = {
         encryptionAvailable: false,

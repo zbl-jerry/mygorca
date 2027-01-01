@@ -1,4 +1,4 @@
-import { getAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
+import { getAppEnvironment } from '#shared/app-lifecycle/app-environment'
 import { basename, join, normalize, sep } from 'node:path'
 
 // Preserve uploaded pets across the sidekicks-to-pets rename.

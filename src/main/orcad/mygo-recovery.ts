@@ -5,10 +5,11 @@ import { access, chmod } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import type { ServeReadiness } from '../server/serve-readiness'
+import { errorMessage } from '#shared/errors/error-message'
 import { collectTerminalDaemonHealth } from './diagnostics/orcad-health'
 import { readOrcadProcessStartedAtMs } from './instance-lock/orcad-process-start-time'
 import { boundMygoDeviceId } from './mygo-device'
-import { orcadServedProfileId } from './orcad-served-profile'
+import { orcadServedProfileId } from '../claude/orcad-served-profile'
 
 export async function readMygoHandshake() {
   let input = ''
@@ -206,7 +207,7 @@ async function serveMygoRequests(
       }
     } catch (error) {
       flush?.resolve()
-      const message = error instanceof Error ? error.message : String(error)
+      const message = errorMessage(error)
       console.error(`[mygorca-control] ${op} failed:`, message)
       if (!connection.destroyed) {
         connection.write(`${JSON.stringify({ id, ok: false, error: message.slice(0, 512) })}\n`)

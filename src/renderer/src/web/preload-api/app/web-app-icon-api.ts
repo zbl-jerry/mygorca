@@ -1,7 +1,7 @@
 import type { AppIconApi } from '../../../../../preload/api/window-ui/app-icon-api'
-import type { CustomAppIconImportResult } from '../../../../../shared/app-lifecycle/identity/app-icon'
+import type { CustomAppIconImportResult } from '#shared/app-lifecycle/identity/app-icon'
 import { callRuntimeResult } from '../../runtime/client/web-runtime-calls'
-import { hasMygo, invokeMygo } from '../mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 
 export function createWebAppIconApi(): AppIconApi {
   return {

@@ -22,8 +22,8 @@ export function verifyHostArchiveSignature(
   rawSigJson: string,
   pin: string
 ): void {
-  const parsed = JSON.parse(rawSigJson) as { publicKey?: string; signature?: string }
-  if (!parsed.publicKey || !parsed.signature) {
+  const parsed: { publicKey?: unknown; signature?: unknown } = JSON.parse(rawSigJson)
+  if (typeof parsed.publicKey !== 'string' || typeof parsed.signature !== 'string') {
     throw new Error('Malformed host signature sidecar')
   }
   const key = createPublicKey({
@@ -110,8 +110,9 @@ export async function verifyArchiveBundleContents(
       pipeline([archiveData], tar.stdin),
       pipeline(tar.stdout, async (chunks) => {
         for await (const chunk of chunks) {
-          size += (chunk as Buffer).length
-          hash.update(chunk as Buffer)
+          const bytes: Buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+          size += bytes.length
+          hash.update(bytes)
         }
       })
     ])

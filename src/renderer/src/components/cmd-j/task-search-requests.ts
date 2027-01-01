@@ -1,4 +1,4 @@
-import { getMygoLocalEnvironmentId } from '@/runtime/hosts/mygo-local-host'
+import { getMygoLocalEnvironmentId } from '@/web/mygo-local-host'
 import { useAppStore } from '@/store'
 import {
   linearSearchIssuesForTarget,

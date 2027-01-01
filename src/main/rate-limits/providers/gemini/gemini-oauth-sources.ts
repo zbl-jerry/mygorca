@@ -1,5 +1,5 @@
 import { getRateLimitHttpClient } from '../../rate-limit-http-client'
-import { isSelfHostedBuild } from '../../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { readFile } from 'node:fs/promises'
 import * as z from 'zod'
 import { homedir } from 'node:os'

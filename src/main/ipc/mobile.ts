@@ -1,29 +1,23 @@
 import { formatDeviceKeyFingerprint } from '../runtime/rpc/server/pairing/device-key-fingerprint'
 import { usesLegacyE2EE } from '../runtime/rpc/server/pairing/device-sighting'
 import type { IpcHandleListener, IpcHandleRegistrar } from './lazy-ipc-group'
-import type { RuntimeAccessGrant } from '../../shared/remote-runtime/host-catalog/runtime-access-grants'
 import { coordinateMobileQrRequests } from './mobile-qr-request'
 import type { RuntimePairingReach } from '../../shared/remote-runtime/pairing/runtime-pairing-reach'
 import {
   isPairedMobileDevice,
-  isSupersededMobileTokenRow,
-  type DeviceEntry
+  isSupersededMobileTokenRow
 } from '../runtime/rpc/server/pairing/device-entry'
+import { requestMobilePairingOffer } from '../runtime/rpc/server/pairing/pairing-offer-requests'
 import {
-  requestMobilePairingOffer,
-  requestRuntimePairingOffer
-} from '../runtime/rpc/server/pairing/pairing-offer-requests'
-import {
-  getPairingNetworkInterfaces,
-  type NetworkInterface
-} from '../runtime/rpc/server/pairing/network/pairing-network-interfaces'
+  listPairingNetworkInterfaces,
+  listRuntimeAccessGrants,
+  requestRuntimePairingUrl,
+  revokeRuntimeAccessGrant
+} from '../runtime/rpc/server/pairing/runtime-access-sharing'
 import type { OrcaRuntimeRpcServer } from '../runtime/rpc/server/runtime-rpc'
 import { encodeMobilePairingQr } from '#shared/remote-runtime/pairing/mobile-pairing-qr'
 import { usesOlderPairingMethod } from '../runtime/rpc/server/pairing/pairing-ticket-exchange'
-import {
-  MOBILE_PAIRING_OFFER_TTL_MS,
-  RUNTIME_PAIRING_OFFER_TTL_MS
-} from '../runtime/rpc/server/pairing/pairing-offer-expiry'
+import { MOBILE_PAIRING_OFFER_TTL_MS } from '../runtime/rpc/server/pairing/pairing-offer-expiry'
 import {
   getWebSocketPort,
   inspectWindowsMobileFirewall,
@@ -31,36 +25,13 @@ import {
   type WindowsMobileFirewallEnvironment
 } from '../runtime/rpc/server/pairing/network/windows-mobile-firewall'
 
-function toRuntimeAccessGrant(
-  device: DeviceEntry,
-  devices: readonly DeviceEntry[]
-): RuntimeAccessGrant {
-  return {
-    deviceId: device.deviceId,
-    name: device.name,
-    createdAt: device.pairedAt,
-    lastSeenAt: device.lastSeenAt > 0 ? device.lastSeenAt : null,
-    usesLegacyEncryption: usesLegacyE2EE(device),
-    ...(usesOlderPairingMethod(device, devices) ? { olderPairingMethod: true as const } : {}),
-    // Rows from before single-use links never had a ticket, and theirs still work.
-    ...(device.ticketFirstSeenAt !== undefined && device.ticket !== true
-      ? { linkUsedUp: true as const }
-      : {})
-  }
-}
-
 export function registerMobileHandlers(
   rpcServer: OrcaRuntimeRpcServer,
   firewallEnvironment: WindowsMobileFirewallEnvironment,
   isWindowRenderer: (sender: Parameters<IpcHandleListener>[0]['sender']) => boolean,
   ipc: IpcHandleRegistrar
 ): void {
-  ipc.handle(
-    'mobile:listNetworkInterfaces',
-    async (): Promise<{ interfaces: NetworkInterface[] }> => ({
-      interfaces: await getPairingNetworkInterfaces(rpcServer.getNetworkExposureBindHost())
-    })
-  )
+  ipc.handle('mobile:listNetworkInterfaces', () => listPairingNetworkInterfaces(rpcServer))
 
   ipc.handle(
     'mobile:getPairingQR',
@@ -104,30 +75,8 @@ export function registerMobileHandlers(
 
   ipc.handle(
     'mobile:getRuntimePairingUrl',
-    async (_event, args?: { address?: string; rotate?: boolean; reach?: RuntimePairingReach }) => {
-      const direct = await requestRuntimePairingOffer(rpcServer, {
-        address: args?.address,
-        rotate: args?.rotate,
-        reach: args?.reach,
-        offerTtlMs: RUNTIME_PAIRING_OFFER_TTL_MS
-      })
-      const offer = direct.available ? await rpcServer.withTestRelayInvite(direct) : direct
-      if (!offer.available) {
-        // Preserve actionable widening failure guidance rather than generic unavailability.
-        return offer.reason === 'network_exposure_failed'
-          ? { available: false as const, reason: offer.reason, guidance: offer.guidance }
-          : { available: false as const }
-      }
-
-      return {
-        available: true as const,
-        pairingUrl: offer.pairingUrl,
-        webClientUrl: offer.webClientUrl,
-        endpoint: offer.endpoint,
-        deviceId: offer.deviceId,
-        expiresAt: offer.offerExpiresAt
-      }
-    }
+    (_event, args?: { address?: string; rotate?: boolean; reach?: RuntimePairingReach }) =>
+      requestRuntimePairingUrl(rpcServer, args)
   )
 
   ipc.handle('mobile:listDevices', () => {
@@ -155,21 +104,7 @@ export function registerMobileHandlers(
     }
   })
 
-  ipc.handle('mobile:listRuntimeAccessGrants', () => {
-    const registry = rpcServer.getDeviceRegistry()
-    if (!registry) {
-      return { grants: [] }
-    }
-    // Runtime links are bearer credentials immediately, so unconnected grants must remain revocable.
-    const all = registry.listDevices({ fresh: true })
-    return {
-      grants: all
-        // A relayed client's child is its desktop's to manage, and goes with that desktop's grant.
-        .filter((d) => d.scope === 'runtime' && d.parentDeviceId === undefined)
-        .sort((a, b) => b.pairedAt - a.pairedAt)
-        .map((d) => toRuntimeAccessGrant(d, all))
-    }
-  })
+  ipc.handle('mobile:listRuntimeAccessGrants', () => listRuntimeAccessGrants(rpcServer))
 
   ipc.handle('mobile:revokeDevice', async (_event, args: { deviceId: string }) => {
     const registry = rpcServer.getDeviceRegistry()
@@ -187,21 +122,9 @@ export function registerMobileHandlers(
     return { revoked, ...rest }
   })
 
-  ipc.handle('mobile:revokeRuntimeAccess', (_event, args: { deviceId: string }) => {
-    const registry = rpcServer.getDeviceRegistry()
-    if (!registry) {
-      return { revoked: false }
-    }
-    const revoked = rpcServer.revokeRuntimeAccess(args.deviceId)
-    if (
-      !revoked &&
-      registry.isReadable() &&
-      !registry.listDevices({ fresh: true }).some((device) => device.deviceId === args.deviceId)
-    ) {
-      return { revoked: false, alreadyRevoked: true }
-    }
-    return { revoked }
-  })
+  ipc.handle('mobile:revokeRuntimeAccess', (_event, args: { deviceId: string }) =>
+    revokeRuntimeAccessGrant(rpcServer, args.deviceId)
+  )
 
   ipc.handle('mobile:getWindowsFirewallStatus', (_event, args?: { address?: string }) => {
     const port = getWebSocketPort(rpcServer.getWebSocketEndpoint())

@@ -1,4 +1,4 @@
-import { DEVICE_KEY_RUNTIME_CAPABILITY } from '../../../../../shared/remote-runtime/pairing/device-key-capability'
+import { DEVICE_KEY_RUNTIME_CAPABILITY } from '#shared/remote-runtime/pairing/device-key-capability'
 import {
   createWebRuntimeUnauthorizedError,
   type WebRuntimeClientError

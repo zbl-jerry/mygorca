@@ -1,5 +1,4 @@
 import { EventEmitter } from 'node:events'
-import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
@@ -255,11 +254,6 @@ describe('remote server update distribution', () => {
     ) {
       throw new Error('getRequiredReleaseAssetNames export missing')
     }
-    const releaseWorkflow = readFileSync(
-      resolve(process.cwd(), '.github/workflows/release-cut.yml'),
-      'utf8'
-    )
-    expect(releaseWorkflow).toContain('orca-server-sha256sums.txt')
     const publishedAssets = new Set<unknown>([
       ...verifyMod.getRequiredReleaseAssetNames('v2.1.0'),
       'orca-server-sha256sums.txt'

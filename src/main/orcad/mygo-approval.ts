@@ -1,6 +1,6 @@
 import { boundedDesktopResponse, previewDesktopClaude } from './mygo-claude'
 import { randomUUID } from 'node:crypto'
-import { isSelfHostedEndpoint } from '../../shared/network/cloud-service-url'
+import { isSelfHostedEndpoint } from '#shared/network/cloud-service-url'
 import { runtimeHostKeyFingerprint } from '../runtime/environments/catalog/runtime-environment-host-key'
 import {
   getOrcaCloudAuthConfig,
@@ -16,6 +16,7 @@ import {
 } from './runtime-relay/desktop-hosts'
 import { forwardSpec } from './runtime-relay/forward-registry'
 import { forwardToStop } from './runtime-relay/port-forward'
+import type { RuntimePairingReach } from '#shared/remote-runtime/pairing/runtime-pairing-reach'
 
 const changes = new Set([
   'claude.edit',
@@ -29,8 +30,52 @@ const changes = new Set([
   'relay.forget',
   'settings.proxy',
   'settings.proxyManual',
-  'settings.proxyTest'
+  'settings.proxyTest',
+  'pairing.runtimeUrl',
+  'pairing.revokeAccess'
 ])
+
+function isRuntimePairingReach(value: unknown): value is RuntimePairingReach {
+  return value === 'this-computer' || value === 'network' || value === 'relay'
+}
+
+/** Parses the renderer's share options; unknown keys and malformed values are refused before preview. */
+export function parseRuntimePairingShareOptions(arg: string): {
+  address?: string
+  rotate?: boolean
+  reach?: RuntimePairingReach
+} {
+  let value: unknown
+  try {
+    value = arg ? JSON.parse(arg) : {}
+  } catch {
+    throw new Error('Invalid pairing request')
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Invalid pairing request')
+  }
+  const has = (key: string) => key in value
+  if (Object.keys(value).some((key) => !['address', 'rotate', 'reach'].includes(key))) {
+    throw new Error('Invalid pairing request')
+  }
+  const address = has('address') && 'address' in value ? value.address : undefined
+  if (address !== undefined && (typeof address !== 'string' || address.length > 512)) {
+    throw new Error('Invalid pairing address')
+  }
+  const rotate = has('rotate') && 'rotate' in value ? value.rotate : undefined
+  if (rotate !== undefined && typeof rotate !== 'boolean') {
+    throw new Error('Invalid pairing request')
+  }
+  const reach = has('reach') && 'reach' in value ? value.reach : undefined
+  if (reach !== undefined && !isRuntimePairingReach(reach)) {
+    throw new Error('Invalid pairing reach')
+  }
+  return {
+    ...(typeof address === 'string' && address.trim() ? { address: address.trim() } : {}),
+    ...(rotate === true ? { rotate: true } : {}),
+    ...(isRuntimePairingReach(reach) ? { reach } : {})
+  }
+}
 
 function describeChange(store: Store, device: string, op: string, arg: string) {
   switch (op) {
@@ -79,6 +124,19 @@ function describeChange(store: Store, device: string, op: string, arg: string) {
     }
     case 'settings.proxy':
       return { arg, detail: previewMygoProxy(store, arg) }
+    case 'pairing.runtimeUrl': {
+      const request = parseRuntimePairingShareOptions(arg)
+      return {
+        arg: JSON.stringify(request),
+        detail: `Anyone with the link can run commands as you on this computer until revoked.\nAddress: ${request.address ?? 'automatic'}\nReach: ${request.reach ?? 'network'}`
+      }
+    }
+    case 'pairing.revokeAccess': {
+      if (!arg || arg.length > 256 || !/^[\x21-\x7e]+$/.test(arg)) {
+        throw new Error('Invalid shared access grant')
+      }
+      return { arg, detail: `Revoke shared runtime access for device:\n${arg}` }
+    }
     case 'relay.import': {
       const { invite, ownerKey } = inspectRelayInvite(device, arg)
       return {

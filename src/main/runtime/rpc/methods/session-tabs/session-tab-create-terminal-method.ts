@@ -3,7 +3,7 @@ import { assertTuiAgentLaunchEnabled } from '../../../../agent-launch/disabled-a
 import {
   LOCAL_EXECUTION_HOST_ID,
   getRepoExecutionHostId
-} from '../../../../../shared/execution-host/execution-host'
+} from '#shared/execution-host/execution-host'
 import { isPersonRpcCaller } from '../../callers/rpc-caller-identity'
 import { selectsInList } from '../../../../bots/team-share/teammate-rules'
 import { terminalCreateFeatureRequirement } from '../../startup/agent-launch-feature-requirement'

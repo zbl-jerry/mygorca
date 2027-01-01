@@ -1,4 +1,4 @@
-import { PROXY_ENVIRONMENT_KEYS } from '../../../shared/network/network-proxy'
+import { PROXY_ENVIRONMENT_KEYS } from '#shared/network/network-proxy'
 import { mergeGitConfigEnvProtocol } from '../../../shared/git/commands/git-credential-prompt-env'
 import { createWindowsAppPathSnapshot } from '../../pty/environment/windows-app-path'
 import { restoreManagedDataAccountEnvironment } from '../../../shared/agent-launch/environment/managed-data-account-environment'

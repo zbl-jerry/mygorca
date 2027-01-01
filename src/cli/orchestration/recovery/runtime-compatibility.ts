@@ -1,5 +1,5 @@
 import { basename } from 'node:path'
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { isOrcaDevProfile } from '#shared/cli/orca-dev-profile'
 import { RuntimeClientError } from '../../runtime/connection/types'
 

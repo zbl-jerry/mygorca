@@ -4,7 +4,6 @@ import {
   ORCA_ACCOUNT_SESSION_CHANNELS,
   ORCA_ACCOUNT_DELETION_CHANNELS
 } from '#shared/backend/backend-orca-profiles-ipc-channels'
-import { registerCloudServerHandlers } from './cloud-server-handlers'
 import type { Store } from '../../persistence/loading-store/store'
 import type {
   OrcaCloudSignInProgress,
@@ -45,7 +44,6 @@ export function registerDesktopOrcaProfileHandlers(
   isTrusted: IsTrusted,
   profiles: ProfileActions
 ): void {
-  registerCloudServerHandlers(profiles.store, orcaAccount)
   ipc.handle('orcaProfiles:list', (): OrcaProfileListResult => ({
     ...getOrcaProfileListState(),
     multiProfileUi: isMultiProfileUiEnabled()

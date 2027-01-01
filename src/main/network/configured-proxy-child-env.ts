@@ -4,7 +4,7 @@ import {
   getProxyBypassRulesFromEnvironment,
   normalizeNoProxyRules,
   PROXY_ENV_KEYS
-} from '../../shared/network/network-proxy'
+} from '#shared/network/network-proxy'
 import { readNetworkProxySettings } from './network-proxy-settings-source'
 
 export const GO_NET_HTTP_UNSUPPORTED_PROXY_PROTOCOLS = new Set(['socks:', 'socks4:'])

@@ -2,10 +2,10 @@ import {
   linkPreviewSize,
   type LinkPreviewRequest,
   type LinkPreviewResult
-} from '../../shared/browser/link-preview'
-import { MAX_TIMER_DELAY_MS } from '../../shared/concurrency/timer-delay'
-import { unrefTimer } from '../../shared/timers/unref-timer'
-import { REMOTE_RPC_MAX_CONTENT_BYTES } from '../../shared/remote-runtime/rpc/remote-rpc-content-budget'
+} from '#shared/browser/link-preview'
+import { MAX_TIMER_DELAY_MS } from '#shared/concurrency/timer-delay'
+import { unrefTimer } from '#shared/timers/unref-timer'
+import { REMOTE_RPC_MAX_CONTENT_BYTES } from '#shared/remote-runtime/rpc/remote-rpc-content-budget'
 import { withImageFetchSlot } from './link-preview-image-fetch-slots'
 import { withPageFetchSlot } from './link-preview-fetch-slots'
 import { fetchLinkPreviewResource, type LinkPreviewFetchContext } from './link-preview-page-fetch'

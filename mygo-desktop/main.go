@@ -278,9 +278,9 @@ func (d *Desktop) Invoke(ctx context.Context, op, arg string) (any, error) {
 		return nil, d.setWindowMaterialSuppressed(w, arg)
 	case "app.relaunch":
 		return nil, d.relaunchDesktop(ctx, w)
-	case "relay.forward", "relay.stopForward", "cloud.test", "cloud.switch", "account.out", "account.start", "relay.forget", "settings.proxy", "settings.proxyManual", "settings.proxyTest", "claude.edit":
+	case "relay.forward", "relay.stopForward", "cloud.test", "cloud.switch", "account.out", "account.start", "relay.forget", "settings.proxy", "settings.proxyManual", "settings.proxyTest", "claude.edit", "pairing.runtimeUrl", "pairing.revokeAccess":
 		value, err = d.confirmChange(ctx, w, op, arg)
-	case "claude.list", "settings.proxyStatus", "relay.suspend", "relay.resume", "relay.forwards", "account.list", "account.status", "account.cancel", "account.refresh", "account.wait", "cloud.settings", "relay.list":
+	case "claude.list", "settings.proxyStatus", "relay.suspend", "relay.resume", "relay.forwards", "account.list", "account.status", "account.cancel", "account.refresh", "account.wait", "cloud.settings", "relay.list", "pairing.interfaces", "pairing.grants":
 		value, err = d.host.requestContext(ctx, op, arg)
 	default:
 		return nil, denied

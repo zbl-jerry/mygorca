@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, type Page } from '@playwright/test'
+// oxlint-disable-next-line import/no-empty-named-blocks -- brings in preload/api-types global Window.api augmentations
 import type {} from '../../../../src/preload/api-types'
 
 export async function checkHostIsolation(
@@ -51,6 +52,7 @@ export async function checkHostIsolation(
         throw new Error('Remote fixture request failed')
       }
       assert.equal(reply._meta.runtimeId, host.runtimeId)
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: page.evaluate returns the untyped RPC envelope; the generic caller declares the expected result
       return reply.result as T
     }
     const { repo } = await call<{ repo: { id: string } }>('repo.add', { path, kind: 'folder' })

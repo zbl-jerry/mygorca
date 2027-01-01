@@ -8,8 +8,8 @@ import {
   type CloudServerConnectionTest,
   type CloudServerSettingsState,
   type CustomCloudServerSettings
-} from '../../../../../shared/settings/custom-cloud-server'
-import type { MobilePairingConnectionMode } from '../../../../../shared/remote-runtime/pairing/mobile-pairing-connection-mode'
+} from '#shared/settings/custom-cloud-server'
+import type { MobilePairingConnectionMode } from '#shared/remote-runtime/pairing/mobile-pairing-connection-mode'
 
 export type CustomRelayDraft = Pick<
   CustomCloudServerSettings,

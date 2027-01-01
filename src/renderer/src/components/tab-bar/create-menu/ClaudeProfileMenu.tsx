@@ -11,8 +11,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { toast } from 'sonner'
 import { createWebRuntimeSessionTerminalResult } from '@/runtime/hosted-terminals/creation/web-runtime-terminal-create-operation'
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { listAgentMenuRows } from '../../../../../shared/agent-launch/picker/agent-launch-picker-listing'
-import { agentMenuRowSupportsChat } from '../../../../../shared/agent-launch/picker/agent-launch-picker-rows'
+import { listAgentMenuRows } from '#shared/agent-launch/picker/agent-launch-picker-listing'
+import { agentMenuRowSupportsChat } from '#shared/agent-launch/picker/agent-launch-picker-rows'
 import type { NewTabAgentMenuModel } from '@/lib/agent-session/launch/new-tab/new-tab-agent-menu-model'
 import {
   DropdownMenuItem,

@@ -105,7 +105,7 @@ mkdir -p "$ORCA_USER_DATA"
 
 ## 本机账号与钥匙串
 
-- 自托管版不代管 AI CLI 的登录凭据，不从系统钥匙串或登录文件提取、复制、刷新账号密钥，也不在后台检查 Antigravity 登录。CLI 自行处理登录；按需列出模型不另查登录，启动会话时由 CLI 返回实际错误。为防止切换账号后误用旧进程，主机仍可比较登录文件的时间戳等元数据，不读取密钥正文。宿主启动的非交互 Claude 会话不会自动带入 Shell 的 `ANTHROPIC_API_KEY`，以免误用曾被拒绝的密钥。你自己在普通终端运行 CLI 不受此限制。使用文件登录的 `agy` 不会自动把凭据带入独立会话。旧会话若带有登录副本或可能含密钥的 `settings.json`，请新建会话或直接用 `agy`，不会自动清除原凭据。
+- 自托管版不代管 AI CLI 的登录凭据，不从系统钥匙串或登录文件提取、复制、刷新账号密钥，也不在后台检查 Antigravity 登录。自托管版禁用 Claude Code 账号登录与续期，不启动 `claude auth login`，也不打开登录浏览器；Claude 使用下节的 Claude Profile（环境变量 provider 与 API key）。按需列出模型不另查登录，启动会话时由 CLI 返回实际错误。为防止切换账号后误用旧进程，主机仍可比较登录文件的时间戳等元数据，不读取密钥正文。宿主启动的非交互 Claude 会话不会自动带入 Shell 的 `ANTHROPIC_API_KEY`，以免误用曾被拒绝的密钥。你自己在普通终端运行 CLI 不受此限制。使用文件登录的 `agy` 不会自动把凭据带入独立会话。旧会话若带有登录副本或可能含密钥的 `settings.json`，请新建会话或直接用 `agy`，不会自动清除原凭据。
 - GitHub 认证只使用目标主机上 `gh` 的当前登录。预检只查 `gh` 是否可用，不在后台运行 `gh auth status` 或查询当前用户来判断登录；根据实际 GitHub 操作返回的错误提示登录。先在该主机执行 `gh auth login`，切换账号用 `gh auth switch`。自托管版不提取 token、不使用 GitHub token 环境变量覆盖 `gh`，也不支持需要提取 token 的项目账号绑定；已有绑定须先解除，避免误用其他账号。Windows 与 WSL 不会自动互借 `gh` 登录。企业仓库请明确指定目标主机；不能确认 Issue 远端时会停止写入。自动模式只有在确认不存在 `upstream` 时才会使用 `origin`。
 - 这不是全局禁用钥匙串。用户启动的 CLI（包括 `gh`）仍可能自行申请访问。MyGo 只在发现私有恢复套接字时读取 `com.mygorca.desktop / local-orcad`，启动新主机仍安全保存恢复数据。主机自身的密钥、配对和恢复机制保留。旧的 OpenCode、Kagi 凭据不解密、不迁移，也不会因保存其他设置而被清除。`orcad` 不会在启动时扫描或重新加密旧的第三方集成文件，已有明文和权限也不会自动改变。
 - macOS 升级后可能单独询问 `Mygorca WebCrypto Master Key`。这是 WKWebView 读取本机配对密钥时使用的保护密钥，与宿主恢复凭据、AI 账号和 GitHub 无关。已配对时，同一页面的启动、并发连接和重连共享一次读取；首次配对和修复另需验证新密钥能否持久保存。拒绝读取后不会自动重试或删除配对，重新打开应用才能重试。不要因拒绝授权直接重置配对。
@@ -114,21 +114,21 @@ mkdir -p "$ORCA_USER_DATA"
 
 桌面 Web 的高级设置按执行主机列出 Claude Code Profile 和仍在运行的会话。本机可创建、复制、修改路由、排序、切换默认项、停用与删除，保存时请核对原生确认窗口。远端只读。恢复遇到路由变化时，请核对新网关是否可以接收已有历史再确认重绑。停用不会结束已启动的进程。
 
-将下例的 `PROFILE_ID` 设置为主机上的 Profile ID。在执行主机上完成一次初始化后，使用 `./orcad --claude-profiles` 从标准输入读取一条 JSON。只填写非敏感的名称、网关地址和模型配置，不要在路径或字段中嵌入密钥。请求字段以 [校验规则](../../src/shared/self-hosted/claude-profile.ts) 为准。
+将下例的 `PROFILE_ID` 设置为主机上的 Profile ID。在执行主机上完成一次初始化后，使用 `./orcad --claude-profiles` 从标准输入读取一条 JSON。命令中的密钥经 stdin 传入，主机封装后只保存密文，`list` 不返回密钥。请求字段以 [校验规则](../../src/shared/self-hosted/claude-profile.ts) 为准。
 
 ```sh
-printf '%s\n' '{"op":"create","name":"Example","route":{"ANTHROPIC_BASE_URL":"https://gateway.example","ANTHROPIC_MODEL":"example-model"}}' | ./orcad --claude-profiles
+printf '%s\n' '{"op":"create","name":"Example","route":{"ANTHROPIC_BASE_URL":"https://gateway.example","ANTHROPIC_MODEL":"example-model"},"apiKeyEnv":"ANTHROPIC_AUTH_TOKEN","apiKey":"sk-example"}' | ./orcad --claude-profiles
 printf '%s\n' '{"op":"list"}' | ./orcad --claude-profiles
 ./orcad --claude-profile-run "$PROFILE_ID"
 ```
 
-- `create` 要求名称和包含 `ANTHROPIC_BASE_URL` 的 `route`。仅支持 HTTPS 或本机回环 HTTP，禁止 URL 用户名、密码、查询参数和片段。拒绝 `token`、API Key、自定义认证头和 Profile 级 `proxy` 字段。主机级网络代理设置独立生效。
-- **升级前的 Profile 不会自动启用。** 新路由文件尚不存在时，主机只从旧 `claude-env-profiles.json` 解析路由和关联信息，不解密、不复制旧密文，也不改写旧文件。要继续使用，请核对网关、复制为新配置，再重新选为默认项或显式绑定已有聊天和任务。要恢复普通 CLI，请清除旧默认项。
-- 受管聊天、命令行和自动化使用当前用户的原生 `~/.local/bin/claude`，也支持它指向 `~/.local/share/claude/versions/` 下的原生程序。脚本包装器、可被其他用户改写的程序和自定义启动命令会被拒绝。指定网关时，主机移除继承的 Claude 认证和提供商路由变量，不读取或注入 Profile 密钥。为防止网关被覆盖，受管启动不加载用户、项目和本地设置；依赖这些设置的指令、权限规则和 hooks 也不会加载。CLI 仍可自行使用本机登录，组织级策略仍适用。**仅使用你信任的网关**。
+- `create` 和 `copy` 要求名称、包含 `ANTHROPIC_BASE_URL` 的 `route` 和一个新的 `apiKey`；`copy` 不会复用来源密钥。`apiKeyEnv` 可选 `ANTHROPIC_AUTH_TOKEN`（默认）或 `ANTHROPIC_API_KEY`。`update` 可只改名称、排序、启用状态、模型或更换密钥；更改 `ANTHROPIC_BASE_URL` 时必须同时提供新的 `apiKey`。仅支持 HTTPS 或本机回环 HTTP，禁止 URL 用户名、密码、查询参数和片段。密钥要求封装存储可用，明文不进入路由文件、RPC 列表或日志。
+- 受管聊天、命令行和自动化使用执行主机当前 `PATH` 中的系统默认 `claude`，沿用机器默认的 `~/.claude` Profile 与配置目录，不固定 `~/.local/bin/claude`。自定义启动程序和额外前置参数会被拒绝。启动时移除继承的 Claude 认证和提供商路由变量，再注入所选 Profile 的网关、模型和 API key 环境变量；通过 0600 的临时 `--settings` overlay 文件确保这些变量不被 `~/.claude/settings.json` 的 `env` 覆盖，同时仍加载默认的指令、权限规则和 hooks。**仅使用你信任的网关。**
+- **升级前的 Profile 不会自动启用。** 新路由文件尚不存在时，主机只从旧 `claude-env-profiles.json` 解析路由和关联信息，不解密、不复制旧密文，也不改写旧文件。要继续使用，请核对网关、带上新的 API key 复制为新配置，再重新选为默认项或显式绑定已有聊天和任务。要恢复普通 CLI，请清除旧默认项。
 - 在桌面 Web 的新标签菜单或 Android 直连主机的新建聊天菜单选择 **Claude Profile**。主机只向选择器提供 ID、名称、可用状态和排序。旧主机不显示选择器。手机经配对电脑转发的工作区没有独立配置列表，需直接配对执行主机。显式选择在重试时保持不变，失效时会停止创建。
 - 原生聊天分叉会继承源会话的主机、配置 ID 和路由版本。受管聊天暂不支持复制到普通终端。在桌面 Web 的新标签菜单中选取启用的 Profile 创建受管终端，也可以使用 `--claude-profile-run`。备份和恢复时一起保留用户 Profile 目录中的 `claude-env-routes.json`、兼容旧绑定的 `claude-env-profiles.json.routes/` 目录和 `~/.mygorca/claude-terminal-routes/`。恢复缺失绑定时须先核对网关并显式重新绑定。
 - **Host → Default Claude Profile…** 只修改本机新建聊天的默认项。远端由所属主机的管理员使用 `default` 命令设置。不修改共享的 `~/.claude/settings.json`。
-- 网关或模型变化后，先核对新路由和可发送的历史内容。用 `bind` 显式指定 `target`（`chat` 或 `automation`）、`targetId`、`id`、`routeRevision` 和 `confirm: true`。已运行的旧会话需要重启。受管 Claude 终端自动化目前仅适用于打包版 macOS 和 Linux 主机的已有本地工作区，使用 `~/.local/bin/claude`。自定义参数、SSH 和每次新建工作区的配置会拒绝执行。
+- 网关或模型变化后，先核对新路由和可发送的历史内容。用 `bind` 显式指定 `target`（`chat` 或 `automation`）、`targetId`、`id`、`routeRevision` 和 `confirm: true`。已运行的旧会话需要重启。受管 Claude 终端自动化目前仅适用于打包版 macOS 和 Linux 主机的已有本地工作区，使用系统默认 `claude`。自定义参数、SSH 和每次新建工作区的配置会拒绝执行。
 - 从受管终端转成的聊天会记录原始会话 ID。重新绑定只授权当前聊天，不会改变原终端或其他聊天的路由。旧版转入的聊天如果缺少来源关联，核对原始 Claude 会话 UUID 后在 `bind` 中同时指定 `terminalId`。请勿使用其他会话 ID。
 - 无人值守的 Claude 任务在启动或复用时遇到失效绑定，会在运行记录中说明原因并暂停。先核对执行主机和目标配置，修复绑定后再启用任务。手动运行失败不会自动暂停定时任务。
 

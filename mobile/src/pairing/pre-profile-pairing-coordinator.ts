@@ -1,4 +1,4 @@
-import { requireRelayInstallStatus } from '../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
+import { requireRelayInstallStatus } from '#shared/remote-runtime/relay/mobile-relay-credential-contract'
 import { requireBoundRelayRoute } from '../transport/self-hosted-endpoint'
 import { Platform } from 'react-native'
 import { connect, type ConnectOptions } from '../transport/rpc/direct-rpc-connect'

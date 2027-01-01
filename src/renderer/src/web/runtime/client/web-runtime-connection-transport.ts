@@ -1,4 +1,4 @@
-import { hasMygo, isMygoLocalEndpoint } from '../../preload-api/mygo'
+import { hasMygo, isMygoLocalEndpoint } from '@/web/mygo'
 import { readWebDeviceKeySupport } from '../security/web-device-key-support'
 import type { PairedRuntimeConnection } from '../../../../../shared/remote-runtime/pairing/paired-runtime-connection'
 import { withReconnectJitter } from '../../../../../shared/network/reconnect-jitter'

@@ -4,6 +4,7 @@ import {
   type RuntimePairingRepairRoute
 } from '../../../../../../shared/remote-runtime/host-catalog/runtime-environments'
 import { resolveHostDisplay } from '../../../../../../shared/execution-host/host-display-resolution'
+import { isDefaultWebRuntimeEnvironmentName } from '#shared/remote-runtime/host-catalog/runtime-environment-default-name'
 import {
   lastVerifiedRuntimeStatus,
   type RuntimeEnvironmentStatus
@@ -86,8 +87,12 @@ export function useRuntimeServerRowState(
   const isReachable = isConnectedRuntimeHostState(connectionState)
   // Keep last verified descriptors across lost probes; latest status alone can be absent.
   const descriptorStatus = lastVerifiedRuntimeStatus(runtimeStatusEntry)
+  const detectedName = descriptorStatus?.machineName?.trim()
   const hostDisplay = resolveHostDisplay({
-    name: environment.name,
+    name:
+      isDefaultWebRuntimeEnvironmentName(environment.name) && detectedName
+        ? detectedName
+        : environment.name,
     machineName: descriptorStatus?.machineName,
     platform: descriptorStatus?.hostPlatform
   })

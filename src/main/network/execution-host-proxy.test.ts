@@ -8,7 +8,7 @@ import {
   executionHostRequestProxy,
   parseMacSystemProxy
 } from './execution-host-proxy'
-import { resolveEnvProxyForUrl } from '../../shared/network/websocket/env-proxy-websocket-agent'
+import { resolveEnvProxyForUrl } from '#shared/network/websocket/env-proxy-websocket-agent'
 
 const output = `<dictionary> {
   ExceptionsList : <array> {

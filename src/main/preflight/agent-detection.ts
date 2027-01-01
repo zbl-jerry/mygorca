@@ -1,4 +1,4 @@
-import { isSelfHostedBuild } from '../../shared/self-hosted/feature-policy'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 // Runtime preflight must stay independent of ipcMain registration.
 import {
   hydrateShellPath,

@@ -1,8 +1,8 @@
-import { isSelfHostedEndpoint } from '../../../shared/network/cloud-service-url'
+import { isSelfHostedEndpoint } from '#shared/network/cloud-service-url'
 import { createRoutedWebSocketAgentSelector } from '../../network/websocket-proxy-route'
 import { mainSessionFetch } from '../../network/main-session-fetch'
-import { createNodeRelayClientPlatform } from '../../../shared/remote-runtime/relay/client/node/node-relay-client-platform'
-import { resolveRelayEndpoint } from '../../../shared/remote-runtime/relay/client/relay-director-resolve'
+import { createNodeRelayClientPlatform } from '#shared/remote-runtime/relay/client/node/node-relay-client-platform'
+import { resolveRelayEndpoint } from '#shared/remote-runtime/relay/client/relay-director-resolve'
 
 export const desktopRelayPlatform = createNodeRelayClientPlatform(
   createRoutedWebSocketAgentSelector()

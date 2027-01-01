@@ -7,7 +7,7 @@ import type {
 import type { IssueSourcePreference } from '#shared/repository/repo-types'
 import type { LocalGitExecOptions } from '../repositories/github-repository-identity'
 import { resolveIssueWriteExecution } from '../repositories/github-api-repository'
-import type { GitHubRepositoryIdentity as GitHubApiRepository } from '../../../shared/github/repositories/repository-identity'
+import type { GitHubRepositoryIdentity as GitHubApiRepository } from '#shared/github/repositories/repository-identity'
 import { acquire, release } from '../execution/github-operation-slots'
 import { classifyGhError, classifyPullRequestUpdateError } from '../api/gh-error-classification'
 import { ghExecFileAsync } from '../../git/command-runner/hosted-cli/gh-exec-file'

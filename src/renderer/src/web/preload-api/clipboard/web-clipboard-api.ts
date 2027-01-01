@@ -1,6 +1,6 @@
 import { unwrapRuntimeRpcResult } from '../../../runtime/rpc/calls/runtime-rpc-result'
-import { hasMygo, invokeMygo } from '../mygo'
-import type { AppMenuSelectionAction } from '../../../../../shared/ui-chrome/app-menu-selection-action'
+import { hasMygo, invokeMygo } from '@/web/mygo'
+import type { AppMenuSelectionAction } from '#shared/ui-chrome/app-menu-selection-action'
 import { beginWebClipboardWrite, noteClipboardWrite } from '@/lib/clipboard/clipboard-copy-order'
 import { holdBrowserAttachmentFiles } from '@/lib/files/drop/browser-attachment-files'
 import { seedCommittedAttachmentImageBlob } from '@/components/editor/document-images/local-image-src-seed'
@@ -26,7 +26,7 @@ import {
 import { assertClipboardTextWriteWithinLimitWithYield } from '#shared/clipboard/clipboard-text'
 import { blobToBase64, convertImageBlobToPng } from '@/lib/clipboard/images/image-blob-png'
 import { copyClipboardTextViaExecCommand } from './web-clipboard-copy-fallback'
-import { toRuntimeExecutionHostId } from '../../../../../shared/execution-host/execution-host'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
 import {
   callEnvironmentEnvelope,
   resolveWebExecutionHost

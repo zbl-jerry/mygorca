@@ -10,6 +10,7 @@ import {
 } from '@/components/ui/dialog'
 import { useTranslate } from '@/i18n/use-translate'
 import {
+  API_KEY_ENV_FIELDS,
   ROUTE_FIELDS,
   parseClaudeRoute,
   type ClaudeProfile,
@@ -62,7 +63,7 @@ export function ClaudeProfileEditorDialog({
                 )
               : t(
                   'web.mygo.claude.routeDesc',
-                  'Claude CLI handles authentication. This profile skips user, project and local settings to protect the chosen route. Enter only a trusted gateway URL and model names, never secrets.'
+                  'Each profile overrides the provider URL, model names, and API key through environment variables. The default ~/.claude profile, settings, and system Claude CLI stay in use, so no Claude login is needed.'
                 )}
           </DialogDescription>
         </DialogHeader>
@@ -87,10 +88,27 @@ export function ClaudeProfileEditorDialog({
             if (!route) {
               return
             }
+            const apiKey = String(data.get('apiKey') ?? '').trim()
+            const apiKeyEnv = String(data.get('apiKeyEnv') ?? 'ANTHROPIC_AUTH_TOKEN') as
+              | 'ANTHROPIC_AUTH_TOKEN'
+              | 'ANTHROPIC_API_KEY'
             void onApply(
               action === 'Edit'
-                ? { op: 'update', id: editor.profile.id, name, route }
-                : { op: 'create', name, route }
+                ? {
+                    op: 'update',
+                    id: editor.profile.id,
+                    name,
+                    route,
+                    apiKeyEnv,
+                    ...(apiKey ? { apiKey } : {})
+                  }
+                : {
+                    op: 'create',
+                    name,
+                    route,
+                    apiKey,
+                    apiKeyEnv
+                  }
             )
           }}
         >
@@ -151,6 +169,36 @@ export function ClaudeProfileEditorDialog({
                 />
               </label>
             ))}
+          {action !== 'Delete' && (
+            <label className="block text-xs">
+              {t('web.mygo.claude.apiKeyEnvLabel', 'API key environment variable')}
+              <select
+                name="apiKeyEnv"
+                className="mt-1 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                defaultValue={selected?.apiKeyEnv ?? 'ANTHROPIC_AUTH_TOKEN'}
+              >
+                {API_KEY_ENV_FIELDS.map((key) => (
+                  <option key={key} value={key}>
+                    {key}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {action !== 'Delete' && (
+            <label className="block text-xs">
+              {t('web.mygo.claude.apiKeyLabel', 'API key')}{' '}
+              {action === 'Edit'
+                ? t('web.mygo.claude.apiKeyKeepHint', '(leave blank to keep)')
+                : ''}
+              <Input
+                type="password"
+                name="apiKey"
+                autoComplete="new-password"
+                required={action !== 'Edit'}
+              />
+            </label>
+          )}
           {notice}
           <DialogFooter>
             <Button type="button" variant="secondary" disabled={busy} onClick={onClose}>

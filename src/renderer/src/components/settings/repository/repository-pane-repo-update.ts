@@ -1,4 +1,4 @@
-import type { RepoWorkspaceCleanupPolicyUpdate } from '../../../../../shared/workspace-cleanup/workspace-cleanup-policy'
+import type { RepoWorkspaceCleanupPolicyUpdate } from '#shared/workspace-cleanup/workspace-cleanup-policy'
 import type { GhAccountBinding } from '../../../../../shared/github/accounts/account-binding'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { HookSettingsChange } from '#shared/workspace-setup/orca-yaml-hook-types'

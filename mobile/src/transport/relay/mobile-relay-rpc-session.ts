@@ -6,15 +6,15 @@ import type {
 import {
   throwIfSignalAborted,
   waitForPromiseWithSignal
-} from '../../../../src/shared/concurrency/abort-signal-reason'
-import { sharedPromiseSettlementWaiters } from '../../../../src/shared/concurrency/promise-settlement-waiters'
-import { RelayE2eeLink } from '../../../../src/shared/remote-runtime/relay/client/relay-e2ee-link'
+} from '#shared/concurrency/abort-signal-reason'
+import { sharedPromiseSettlementWaiters } from '#shared/concurrency/promise-settlement-waiters'
+import { RelayE2eeLink } from '#shared/remote-runtime/relay/client/relay-e2ee-link'
 import {
   createMobileRelayClientPlatform,
   MOBILE_RELAY_CLIENT_PLATFORM
 } from '../encryption/mobile-relay-client-platform'
 import { MobileRelayRpcStreams } from './mobile-relay-rpc-streams'
-import { PairedE2EEAuthenticationError } from '../../../../src/shared/remote-runtime/relay/client/paired-e2ee-v2-physical-channel'
+import { PairedE2EEAuthenticationError } from '#shared/remote-runtime/relay/client/paired-e2ee-v2-physical-channel'
 import { markRpcDeliveryUnknown } from '../rpc/rpc-delivery-ambiguity'
 import {
   withRpcEnvelopeFields,

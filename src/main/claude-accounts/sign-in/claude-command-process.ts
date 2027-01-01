@@ -1,3 +1,4 @@
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 import { withSignInReason, loginFailureReason } from '../../telemetry/sign-in-failure'
 import { waitForPromiseWithSignal } from '#shared/concurrency/abort-signal-reason'
 import {
@@ -53,6 +54,11 @@ export async function runClaudeCommandProcess(
     configDir.wslDistro === null &&
     args[0] === 'auth' &&
     args[1] === 'login'
+  if (isHostLogin && isSelfHostedBuild()) {
+    throw new Error(
+      'Claude sign-in is disabled in Mygorca. Configure a Claude profile with its provider environment variables and API key instead.'
+    )
+  }
   const isWindowsHostInteractiveLogin = isHostLogin && process.platform === 'win32'
   let chatBase =
     isHostLogin && options?.resolveBaseEnvironment

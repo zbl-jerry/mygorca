@@ -287,6 +287,7 @@ it('lets a person, but no agent or plugin, change which server receives the Gite
 it('lets only the verified local MyGo desktop device update desktop-only host settings over a browser socket', async () => {
   const store = createSqliteTestStore(Store, { dataFile: join(directory, 'state.json') })
   const runtime = new OrcaRuntimeService(store)
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub supplies only the registry methods bindMygoProfile reads
   const rpcStub = {
     getDeviceRegistry: () => ({
       isReadable: () => true,
@@ -296,6 +297,7 @@ it('lets only the verified local MyGo desktop device update desktop-only host se
   } as never
   bindMygoProfile(directory, 'profile-1', rpcStub, 'offer-1')
   const closeHandlers: (() => void)[] = []
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub models the minimal authenticated MyGo socket shape
   const mygoSocket = {
     connectionId: 'local',
     transcriptHashB64: 'transcript',
@@ -308,6 +310,7 @@ it('lets only the verified local MyGo desktop device update desktop-only host se
     }
   } as unknown as AuthenticatedMobileSocket
   let revoked = false
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub supplies only the principal resolver the socket verifier reads
   const registryStub = {
     resolveAuthenticatedPrincipal: () =>
       revoked
@@ -320,6 +323,7 @@ it('lets only the verified local MyGo desktop device update desktop-only host se
           }
   } as never
   trackMygoSocket(mygoSocket, registryStub)
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub reuses the authenticated socket shape with a relay transport
   const relaySocket = {
     ...mygoSocket,
     connectionId: 'relay',

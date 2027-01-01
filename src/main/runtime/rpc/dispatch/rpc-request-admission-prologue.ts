@@ -1,4 +1,4 @@
-import { selfHostedOperationDisabled } from '../../../../shared/self-hosted/feature-policy'
+import { selfHostedOperationDisabled } from '#shared/self-hosted/feature-policy'
 import type {
   RpcEnvelopeMeta,
   RpcMethod,

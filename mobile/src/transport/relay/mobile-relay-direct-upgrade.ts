@@ -1,4 +1,4 @@
-import { requireRelayInstallStatus } from '../../../../src/shared/remote-runtime/relay/mobile-relay-credential-contract'
+import { requireRelayInstallStatus } from '#shared/remote-runtime/relay/mobile-relay-credential-contract'
 import { selfHosted } from '../../distribution'
 import {
   relayIdentity,

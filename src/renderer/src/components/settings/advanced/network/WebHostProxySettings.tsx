@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { toRuntimeExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
+import { toRuntimeExecutionHostId } from '#shared/execution-host/execution-host'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useTranslate } from '@/i18n/use-translate'
-import { hasMygo, invokeMygo } from '@/web/preload-api/mygo'
+import { hasMygo, invokeMygo } from '@/web/mygo'
 import { useManualRefreshFeedback } from '../use-manual-refresh-feedback'
 
 type ProxyErrorCode = 'request' | 'enterManualUrl'

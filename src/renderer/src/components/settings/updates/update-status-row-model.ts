@@ -1,5 +1,5 @@
-import type { UpdateStatus } from '../../../../../shared/updater/update-status-types'
-import { isDelayedUpdatePending } from '../../../../../shared/updater/update-delay'
+import type { UpdateStatus } from '#shared/updater/update-status-types'
+import { isDelayedUpdatePending } from '#shared/updater/update-delay'
 import { selfHosted } from '@/lib/self-hosted'
 
 export type UpdateStatusLine =

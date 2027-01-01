@@ -13,6 +13,7 @@ it('only publishes forward snapshots to the verified socket while its credential
   const dir = mkdtempSync(join(tmpdir(), 'relay-events-'))
   const ws = Object.assign(new EventEmitter(), { readyState: 1 })
   const device = { deviceId: 'desktop', scope: 'runtime', credentialKind: 'device-key' }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub supplies only the fields the forward registry reads
   const socket = {
     ws,
     device,
@@ -20,6 +21,7 @@ it('only publishes forward snapshots to the verified socket while its credential
     transport: { transport: 'direct', sourceClass: 'loopback', hasUpgradeOrigin: true }
   } as unknown as AuthenticatedMobileSocket
   let valid = true
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test stub supplies only the principal resolver the socket verifier reads
   const registry = {
     resolveAuthenticatedPrincipal: () => (valid ? device : null)
   } as unknown as DeviceRegistry
@@ -31,6 +33,7 @@ it('only publishes forward snapshots to the verified socket while its credential
       join(dir, 'desktop-device.json'),
       JSON.stringify({ profileId: 'profile', deviceId: 'desktop' })
     )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: bindMygoProfile only persists the profile id and never calls the server
     bindMygoProfile(dir, 'profile', {} as OrcaRuntimeRpcServer)
     trackMygoSocket(socket, registry)
     subscribeForwards({ ...socket }, request, reply, 'local')

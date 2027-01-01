@@ -1,4 +1,4 @@
-import type { CustomCloudServerSettings } from '../../../shared/settings/custom-cloud-server'
+import type { CustomCloudServerSettings } from '#shared/settings/custom-cloud-server'
 import { sessionBelongsToServer } from '../cloud-session/profile-cloud-session-server'
 import { getOrcaCloudAuthConfig, isOrcaCloudDevAuthEnabled } from './profile-cloud-auth-config'
 import { installCloudServerSettingsReader } from './profile-cloud-server-preferences'

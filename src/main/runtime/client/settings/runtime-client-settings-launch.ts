@@ -1,8 +1,8 @@
 import { isDeepStrictEqual } from 'node:util'
-import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
-import { YOLO_TUI_AGENT_ENV } from '../../../../shared/agent-launch/permissions/tui-agent-permissions'
-import { composeAgentLaunchProfile } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
-import { legacyLaunchTextUpdates } from '../../../../shared/agent-launch/choices/agent-launch-permission-updates'
+import { isTuiAgent } from '#shared/agent-launch/catalog/tui-agent-config'
+import { YOLO_TUI_AGENT_ENV } from '#shared/agent-launch/permissions/tui-agent-permissions'
+import { composeAgentLaunchProfile } from '#shared/agent-launch/choices/tui-agent-launch-defaults'
+import { legacyLaunchTextUpdates } from '#shared/agent-launch/choices/agent-launch-permission-updates'
 
 type LaunchSource = Parameters<typeof legacyLaunchTextUpdates>[0]
 

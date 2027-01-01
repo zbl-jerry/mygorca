@@ -1,12 +1,12 @@
 import { homedir } from 'node:os'
 import { getRepoSshConnectionId } from '#shared/execution-host/execution-host'
-import { structuralValuesEqual } from '../../../shared/collections/structural-value-equality'
+import { structuralValuesEqual } from '#shared/collections/structural-value-equality'
 import {
   normalizeRepoWorkspaceCleanupPolicy,
   normalizeWorkspaceCleanupRules,
   type RepoWorkspaceCleanupPolicyUpdate,
   type WorkspaceCleanupRules
-} from '../../../shared/workspace-cleanup/workspace-cleanup-policy'
+} from '#shared/workspace-cleanup/workspace-cleanup-policy'
 import type { RepoProjectHostSetupMethod } from '#shared/project/project-types'
 import { FORK_SYNC_MODES, type Repo } from '#shared/repository/repo-types'
 import {

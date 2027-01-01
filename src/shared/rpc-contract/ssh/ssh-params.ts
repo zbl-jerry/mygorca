@@ -51,7 +51,8 @@ export const SshEditableTargetInput = lazyZodSchema(() =>
       systemSshConnectionReuse: z.boolean().optional(),
       systemSshProxyConnectionReuse: z.boolean().optional(),
       remoteRuntime: z.enum(SSH_REMOTE_RUNTIMES).optional(),
-      allowRemoteCliControl: z.boolean().optional()
+      allowRemoteCliControl: z.boolean().optional(),
+      reconnectOnLaunch: z.boolean().optional()
     })
     .strict()
 )
@@ -77,4 +78,41 @@ export const RepoAddRemote = lazyZodSchema(() =>
     displayName: OptionalString,
     kind: z.enum(['git', 'folder']).optional()
   })
+)
+
+export const SshConfigImport = lazyZodSchema(() =>
+  z.object({ reAdopt: z.boolean().optional() }).strict()
+)
+
+export const SshConfigHostList = lazyZodSchema(() =>
+  z
+    .object({
+      query: z.string().max(500).optional(),
+      refresh: z.boolean().optional()
+    })
+    .strict()
+)
+
+export const SshResolveConfigHost = lazyZodSchema(() =>
+  z.object({ alias: z.string().trim().min(1).max(512) }).strict()
+)
+
+export const SshSubmitCredential = lazyZodSchema(() =>
+  z
+    .object({
+      requestId: z.string().min(1).max(256),
+      value: z.string().max(32_768).nullable()
+    })
+    .strict()
+)
+
+export const SshTargetRemoveWithProjects = lazyZodSchema(() =>
+  z
+    .object({
+      targetId: z.string().min(1),
+      projectIds: z.array(z.string().min(1)).max(10_000),
+      worktreeIds: z.array(z.string().min(1)).max(100_000),
+      workspaceDisplayNames: z.record(z.string(), z.string()).optional()
+    })
+    .strict()
 )

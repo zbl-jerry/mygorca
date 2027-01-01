@@ -1,10 +1,10 @@
 import type { RpcRequest } from '../../runtime/rpc/core'
 import { errorResponse, successResponse } from '../../runtime/rpc/responses/rpc-response'
 import { z } from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import { isVerifiedMygoSocket } from '../mygo-device'
 import type { AuthenticatedMobileSocket } from '../../runtime/rpc/mobile/mobile-socket-transport'
-import type { PortForwardEntry } from '../../../shared/remote-runtime/ssh/ssh-types'
+import type { PortForwardEntry } from '#shared/remote-runtime/ssh/ssh-types'
 
 const createForwardSpecSchema = () =>
   z.strictObject({

@@ -1,14 +1,14 @@
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { deriveAiVaultScopeSessionPaths } from '../../../../../../shared/ai-vault/scanning/ai-vault-scope-paths'
-import type { AiVaultScope } from '../../../../../../shared/ai-vault/contracts/ai-vault-types'
+import { deriveAiVaultScopeSessionPaths } from '#shared/ai-vault/scanning/ai-vault-scope-paths'
+import type { AiVaultScope } from '#shared/ai-vault/contracts/ai-vault-types'
 import {
   parseRoutableExecutionHostId,
   UNRESOLVED_OWNER_HOST_ID,
   toRuntimeExecutionHostId,
   type ExecutionHostScope
-} from '../../../../../../shared/execution-host/execution-host'
-import type { Worktree } from '../../../../../../shared/worktree/types'
-import type { ProjectHostSetup } from '../../../../../../shared/project/project-types'
+} from '#shared/execution-host/execution-host'
+import type { Worktree } from '#shared/worktree/types'
+import type { ProjectHostSetup } from '#shared/project/project-types'
 
 function runtimeOwner(row: Worktree | ProjectHostSetup) {
   const host =

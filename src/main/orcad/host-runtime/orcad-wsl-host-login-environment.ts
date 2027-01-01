@@ -1,5 +1,5 @@
-import { GH_TOKEN_ENV_KEYS, snapshotGhEnv } from '../../../shared/self-hosted/github-environment'
-import { isSelfHostedBuild } from '../../../shared/self-hosted/feature-policy'
+import { GH_TOKEN_ENV_KEYS, snapshotGhEnv } from '#shared/self-hosted/github-environment'
+import { isSelfHostedBuild } from '#shared/self-hosted/feature-policy'
 // WSL exec skips shell setup; hydrate login-shell credentials/proxies before git and daemon startup.
 import { isWslHostOrcadProcess } from '../../wsl/filesystem/wsl-guest-windows-drive-path'
 import { SHELL_NETWORK_ENVIRONMENT_KEYS } from '../../shell-environment/sign-in-network-environment'

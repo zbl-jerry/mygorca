@@ -122,10 +122,12 @@ export async function checkConcurrentForwards(
     await second.check('during-suspension')
     await request('relay.resume', primaryId)
     const deadline = Date.now() + 15000
+    // ast-grep-ignore: test-no-polling-loop -- polls relay.forwards until the resumed forward is registered
     while (
       !(await request<{ id: string }[]>('relay.forwards')).some(({ id }) => id === first.entry.id)
     ) {
       assert(Date.now() < deadline, 'Suspended forward did not resume')
+      // ast-grep-ignore: test-no-real-time-wait -- 100ms poll interval while the relay resumes
       await new Promise((resolve) => setTimeout(resolve, 100))
     }
     await first.reconnect()

@@ -1,15 +1,13 @@
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { normalizeProxyUrl } from '../../shared/network/network-proxy'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
+import { normalizeProxyUrl } from '#shared/network/network-proxy'
 import { readProfileStateDomain } from '../persistence/profile-state/documents/profile-state-domain-reader'
 import { spawnProcess } from '@orca/process-host'
 import { once } from 'node:events'
 import { join } from 'node:path'
 import { ClaudeEnvProfiles } from '../claude/claude-env-profiles'
-import {
-  managedClaudeExecutable,
-  validateManagedClaudeEnv
-} from '../claude/structured/launch/claude-profile-spawn'
+import { validateManagedClaudeEnv } from '../claude/structured/launch/claude-profile-spawn'
+import { resolveClaudeCommand } from '../codex-cli/command'
 import { readProfileIndex } from '../orca-profiles/profile-index-store'
 import {
   getOrcaProfileDirectory,
@@ -43,13 +41,15 @@ async function runAdmittedCommand(
     throw new Error('Initialize orcad before managing Claude profiles')
   }
   admission.assertActive()
+  const store = createOrcadSecretStore()
+  await store.prepare({ keyDir: orcadCredentialRoot(), userDataPath })
   const profiles = new ClaudeEnvProfiles(
-    join(getOrcaProfileDirectory(active, userDataPath), 'claude-env-routes.json')
+    join(getOrcaProfileDirectory(active, userDataPath), 'claude-env-routes.json'),
+    store
   )
   if (process.argv[2] === '--claude-profile-run') {
     const [, , , id, automationId, runId] = process.argv
     const env = { ...process.env }
-    const executable = managedClaudeExecutable()
     validateManagedClaudeEnv(env)
     const managed = id === '--automation'
     if (
@@ -69,16 +69,28 @@ async function runAdmittedCommand(
       !managed && automationId ? Number(automationId) : undefined
     )
     admission.assertActive()
-    const child = spawnProcess({
-      program: executable,
-      args: ['--setting-sources=', '--session-id', providerId],
-      env,
-      stdio: 'inherit'
-    })
-    const release = child.pid
-      ? profiles.track(`terminal:${providerId}`, selected, child.pid)
-      : undefined
-    const [status] = await once(child, 'exit').finally(release)
+    const executable = resolveClaudeCommand({ pathEnv: env.PATH })
+    const overlayKey = `terminal:${providerId}`
+    const settingsPath = profiles.writeSettingsOverlay(overlayKey, env)
+    let status: number | null | undefined
+    try {
+      const child = spawnProcess({
+        program: executable,
+        args: ['--settings', settingsPath, '--session-id', providerId],
+        env,
+        stdio: 'inherit'
+      })
+      const release = child.pid
+        ? profiles.track(`terminal:${providerId}`, selected, child.pid)
+        : undefined
+      try {
+        ;[status] = await once(child, 'exit')
+      } finally {
+        release?.()
+      }
+    } finally {
+      profiles.removeOverlay(overlayKey)
+    }
     process.exitCode = status ?? 1
     return
   }

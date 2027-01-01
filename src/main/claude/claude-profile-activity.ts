@@ -92,14 +92,15 @@ export function profileSummaries(file: string) {
   }
   return state.profiles
     .sort((a, b) => a.order - b.order)
-    .map(({ id, name, enabled, order, routeRevision, route, auth }) => ({
+    .map(({ id, name, enabled, order, routeRevision, route, auth, sealed, apiKeyEnv }) => ({
       id,
       name,
       enabled,
       order,
       routeRevision,
       route,
-      configured: auth === 'cli',
+      ...(apiKeyEnv ? { apiKeyEnv } : {}),
+      configured: auth === 'cli' && Boolean(sealed),
       isDefault: state.defaultId === id,
       references: Object.keys(state.bindings).filter(
         (key) => state.bindings[key].claudeEnvProfileId === id
@@ -121,11 +122,11 @@ export function approvalRevision(file: string) {
 export function profileChoices(file: string, includeTerminal: boolean) {
   const terminal = includeTerminal && process.platform !== 'win32' && isBunCompiledExecutable()
   return (readCatalog(file)?.profiles ?? [])
-    .map(({ id, name, enabled, auth, order, routeRevision }) => ({
+    .map(({ id, name, enabled, auth, order, routeRevision, sealed }) => ({
       ...(terminal ? { revision: routeRevision } : {}),
       id,
       name,
-      enabled: enabled && auth === 'cli',
+      enabled: enabled && auth === 'cli' && Boolean(sealed),
       order
     }))
     .sort((a, b) => a.order - b.order)

@@ -1,5 +1,5 @@
 import { MAX_RESTORE_TAIL_SEED_CHARS } from '#shared/terminal/replay/terminal-scrollback-limits'
-import { sliceTailAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
+import { sliceTailAtCodeUnitLimit } from '#shared/text/surrogate-safe-text-slice'
 import { normalizeTerminalChunk, parseAnsiControlSequence } from '../terminal-ansi-normalization'
 import {
   EMPTY_TAIL_LINE_RING,

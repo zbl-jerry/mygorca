@@ -1,5 +1,5 @@
-import { CLAUDE_AGENT_VIEW_PATH } from '../../../shared/agent-hook-listener/providers/claude/view/claude-agent-view'
-import { AGENT_HOOK_ENDPOINT_PARSER_SOURCE } from '../../../shared/agent-hook-listener/transport/agent-hook-endpoint-file'
+import { CLAUDE_AGENT_VIEW_PATH } from '#shared/agent-hook-listener/providers/claude/view/claude-agent-view'
+import { AGENT_HOOK_ENDPOINT_PARSER_SOURCE } from '#shared/agent-hook-listener/transport/agent-hook-endpoint-file'
 
 export const CLAUDE_AGENT_VIEW_MOD_SOURCE = String.raw`
 ${AGENT_HOOK_ENDPOINT_PARSER_SOURCE}

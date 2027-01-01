@@ -6,6 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useActivityUnreadCount } from './events/useActivityUnreadCount'
 import { useTranslate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
+import { appRegionStyle } from '@/lib/app-region-style'
 
 export function ActivityTitlebarControls(): React.JSX.Element {
   const t = useTranslate()
@@ -14,10 +15,7 @@ export function ActivityTitlebarControls(): React.JSX.Element {
 
   return (
     <div className="flex h-full min-w-0 flex-1 items-center gap-3 border-l border-border px-3">
-      <div
-        className="flex min-w-0 items-center gap-2"
-        style={{ WebkitAppRegion: 'no-drag', '--app-region': 'no-drag' } as React.CSSProperties}
-      >
+      <div className="flex min-w-0 items-center gap-2" style={appRegionStyle('no-drag')}>
         {/* Activity hides sidebar navigation, so provide a dedicated Back action as Settings does. */}
         <Tooltip>
           <TooltipTrigger asChild>
