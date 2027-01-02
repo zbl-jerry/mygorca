@@ -45,6 +45,8 @@ export type OrcaRuntimeRpcServerOptions = {
   requirePinnedWsPort?: boolean
   // Only explicit serve opt-in and E2E expose at startup; desktop widens when network pairing requires it (STA-2370).
   exposeNetworkByDefault?: boolean
+  // MyGo desktop proves the startup origin matches a loopback bound endpoint, even after earlier network shares.
+  alwaysStartOnLoopback?: boolean
   /** Explicit address pins govern the whole process: override startup exposure and reconnect defaults, and refuse pairing-time widening. Loopback must survive pairing and restart. */
   pinnedBindHost?: string
   // `orca serve` only: refuse public source addresses unless allowed (desktop listeners never filter).

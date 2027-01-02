@@ -5,6 +5,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { OrcadOptions } from '../serve-startup/orcad-start-contract'
 import { orcadCandidateUncommitted } from '../host-lifecycle/orcad-supervisor-channel'
 import { resolveOrcadWebClientRoot } from '../serve-startup/orcad-command-arguments'
+import { isMygoDesktopControlHost } from '../serve-startup/orcad-mygo-control-gate'
 import {
   clearDesktopRuntimeFallbackPort,
   orcadWsPortOptions
@@ -26,13 +27,16 @@ export function createOrcadRuntimeRpcServer(
     })
   }
   clearDesktopRuntimeFallbackPort(userDataPath)
+  // CLI binds stay pinned; MyGo desktop verifies a loopback endpoint at startup and widens only for a confirmed share.
+  const bindHostOptions = isMygoDesktopControlHost(options)
+    ? { alwaysStartOnLoopback: true }
+    : { pinnedBindHost: bindHost }
   return new OrcaRuntimeRpcServer({
     runtime,
     userDataPath,
     enableWebSocket: true,
     fenceUntilCommitted: orcadCandidateUncommitted(),
-    // Pin operator exposure across restarts; pairing must not silently widen a loopback bind.
-    pinnedBindHost: bindHost,
+    ...bindHostOptions,
     onRemoteRuntimeClientReady: onRemoteRuntimeClientReady && {
       notify: onRemoteRuntimeClientReady,
       includeForwardedPairings: Boolean(options.pairingAddress)

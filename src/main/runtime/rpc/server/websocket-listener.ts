@@ -30,6 +30,7 @@ type WebSocketListenerOptions = {
   preferPinnedPort: boolean
   requirePinnedPort: boolean
   exposeNetworkByDefault: boolean
+  alwaysStartOnLoopback: boolean
   pinnedBindHost: string | null
   networkSources: ServeNetworkSourceOptions | null
   webClientRoot: string | undefined
@@ -211,6 +212,9 @@ export class WebSocketListener {
   private initialBindHost(): string {
     if (this.options.pinnedBindHost) {
       return this.options.pinnedBindHost
+    }
+    if (this.options.alwaysStartOnLoopback) {
+      return WS_BIND_HOST_LOOPBACK
     }
     if (this.options.exposeNetworkByDefault) {
       return WS_BIND_HOST_ALL_INTERFACES

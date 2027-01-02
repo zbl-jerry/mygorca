@@ -9,6 +9,7 @@ import type { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { buildServePairingReadiness, servePublishMode } from '../../server/serve-pairing-readiness'
 import type { OrcadHealth } from '../diagnostics/orcad-health'
 import type { OrcadOptions } from './orcad-start-contract'
+import { isMygoDesktopControlHost } from './orcad-mygo-control-gate'
 
 export async function buildOrcadServeReadiness(input: {
   options: OrcadOptions
@@ -32,13 +33,7 @@ export async function publishOrcad(
   ports: Readonly<Parameters<typeof OpenMygoControl>>,
   registerCleanup: (fn: () => void) => void
 ): Promise<void> {
-  if (
-    process.env.MYGORCA_CONTROL === '1' &&
-    process.env.ORCA_SELF_HOSTED === '1' &&
-    options.bind === '127.0.0.1' &&
-    options.json &&
-    options.webClientRoot
-  ) {
+  if (isMygoDesktopControlHost(options)) {
     const { openMygoControl } = await import('../mygo-control')
     registerCleanup(await openMygoControl(...ports))
   }
