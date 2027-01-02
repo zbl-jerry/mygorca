@@ -243,6 +243,8 @@ export function useHostSetting<K extends HostOwnedSettingKey>(args: {
   /** MyGo Relay targets cannot accept settings-write RPCs. */
   relayReadOnly: boolean
   update: (value: HostOwnedSettings[K]) => Promise<boolean>
+  /** What the owner has saved now, for a write that builds on it; null when it could not be read. */
+  readSaved: () => Promise<HostOwnedSettings[K] | null>
 } {
   const { owner, settingKey, localSettings, updateLocalSettings, updateFailedMessage } = args
   const environmentId = owner.kind === 'environment' ? owner.environmentId : null
@@ -276,6 +278,14 @@ export function useHostSetting<K extends HostOwnedSettingKey>(args: {
           toast.error(updateFailedMessage, { description: errorMessage(error) })
           return false
         }
+      },
+      readSaved: async () => {
+        try {
+          return resolveHostOwnedSetting(await window.api.settings.get(), settingKey)
+        } catch (error) {
+          toast.error(updateFailedMessage, { description: errorMessage(error) })
+          return null
+        }
       }
     }
   }
@@ -284,7 +294,8 @@ export function useHostSetting<K extends HostOwnedSettingKey>(args: {
       setting: { state: 'error' },
       readOnly: false,
       relayReadOnly,
-      update: async () => false
+      update: async () => false,
+      readSaved: async () => null
     }
   }
   const reported = remote.setting
@@ -296,7 +307,19 @@ export function useHostSetting<K extends HostOwnedSettingKey>(args: {
     update: (value) =>
       relayReadOnly
         ? Promise.resolve(false)
-        : remote.update({ [settingKey]: value }, { value, writable: true })
+        : remote.update({ [settingKey]: value }, { value, writable: true }),
+    readSaved: async () => {
+      try {
+        const { settings } = await readHostSettings(environmentId, true).result
+        return readHostOwnedSetting(settings, settingKey) ?? null
+      } catch (error) {
+        toast.error(updateFailedMessage, {
+          id: `host-setting:${environmentId}`,
+          description: errorMessage(error)
+        })
+        return null
+      }
+    }
   }
 }
 

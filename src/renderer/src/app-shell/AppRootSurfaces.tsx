@@ -17,7 +17,6 @@ import {
   StarNagAgentValueMomentObserver
 } from '../components/star-nag/StarNagAgentValueMomentObserver'
 import { McpStaleTerminalsStartupOffer } from '../components/settings/mcp-servers/McpStaleTerminalsStartupOffer'
-import { LanguagePackDiscoveryHost } from '../components/languages/LanguagePackDiscoveryHost'
 import { PluginInstallTrustDialogHost } from '../components/plugins/dialogs/PluginInstallTrustDialogHost'
 import { TelemetryFirstLaunchSurface } from '../components/onboarding/telemetry/TelemetryFirstLaunchSurface'
 import { isPairedWebClientWindow } from './chrome/desktop-window-chrome'
@@ -294,8 +293,8 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
       <AppNotificationCards
         activeView={activeView}
         shouldMountUpdateCard={shouldMountUpdateCard}
-        chatUiHereCornerCardOpen={onboardingGate.chatUiHereCornerCardOpen}
-        onChatUiHereCornerCardClose={() => onboardingGate.setChatUiHereCornerCardOpen(false)}
+        nudgesAllowed={onboardingGate.nudgesAllowed}
+        dueFeatureTipIds={onboardingGate.dueFeatureTipIds}
         onboardingClosedAt={onboardingGate.onboarding?.closedAt}
       />
       <OverlayBoundary boundaryId="overlay.native-chat-resume-on-restart" resetKey={activeView}>
@@ -312,10 +311,6 @@ export const AppRootSurfaces = memo(function AppRootSurfaces({
       ) : (
         <StarNagAgentValueMomentObserver />
       )}
-      <LanguagePackDiscoveryHost
-        onboardingKnown={onboardingGate.onboarding !== null}
-        onboardingVisible={onboardingGate.shouldRender}
-      />
       <PluginInstallTrustDialogHost />
       <WslMoveTypingLockDialog />
       {/* Mount once per session; the internal gate selects pre-telemetry users. */}

@@ -4,6 +4,7 @@ import { useAppStoreFieldsWhen } from '@/store/use-app-store-keys'
 import { selectProactiveSurfaceBusy } from '@/store/onboarding/onboarding-settled-gate'
 import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
 import { selfHosted } from '@/lib/self-hosted'
+import { useCornerCardTurn } from '@/lib/notifications/corner-card-turns'
 import type { StarNagMode } from './StarNagCardBody'
 
 const ORCA_REPO_URL = selfHosted ? MYGORCA_GITHUB_URL : 'https://github.com/stablyai/orca'
@@ -47,7 +48,9 @@ export function StarNagCard(): React.JSX.Element | null {
     selectProactiveSurfaceBusy,
     false
   )
-  if (!visible || (blocked && !busy)) {
+  const hasTurn = useCornerCardTurn('star-nag', visible && (!blocked || busy))
+  // A star in progress finishes where it started.
+  if (!hasTurn && !busy) {
     return null
   }
 

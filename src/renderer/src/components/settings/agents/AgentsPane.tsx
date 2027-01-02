@@ -45,6 +45,7 @@ import { KeepScreenOnSetting } from './behavior/KeepScreenOnSetting'
 import { AgentCacheTimerSection } from './behavior/AgentCacheTimerSection'
 import { AgentRuntimeSetting } from './runtime/AgentRuntimeSetting'
 import { CodexTerminalServerIsolationSetting } from './runtime/CodexTerminalServerIsolationSetting'
+import { CodexAppVisibilitySetting } from './behavior/CodexAppVisibilitySetting'
 import { CodexHistorySharingSetting } from './behavior/CodexHistorySharingSetting'
 import { DeleteAgentHistoryWithWorkspaceSetting } from './behavior/DeleteAgentHistoryWithWorkspaceSetting'
 import {
@@ -194,7 +195,7 @@ export function AgentsPane({
         initial={editingCustomAgent}
         existingIds={allCustomIds}
         target={customAcp.target}
-        onSave={customAcp.saveAgent}
+        onSave={(saved) => customAcp.saveAgent(saved, editingCustomAgent)}
       />
       <CustomCliAgentDialog
         open={editingCustomCli !== null}
@@ -231,6 +232,11 @@ export function AgentsPane({
         <CodexHistorySharingSetting
           settings={settings}
           updateSettings={appStoreActions.updateSettingsOrThrow}
+          hostScope={hostScope}
+        />
+        <CodexAppVisibilitySetting
+          settings={settings}
+          updateSettings={updateSettings}
           hostScope={hostScope}
         />
         {showDesktopHostSettings ? (

@@ -8,6 +8,7 @@ import type {
   PairingOffer
 } from '#shared/remote-runtime/pairing/mobile-relay-pairing-offer'
 import { hashRelayCredential } from '#shared/remote-runtime/relay/relay-credential-hash'
+import { encodeBase64Url } from '#shared/text/base64-url'
 
 const Base64Url32ByteSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
 
@@ -61,9 +62,7 @@ export const MobileRelayPairingJournalSecretsSchema = z
 export type MobileRelayPairingJournalMetadata = z.infer<
   typeof MobileRelayPairingJournalMetadataSchema
 >
-export type MobileRelayPairingJournalSecrets = z.infer<
-  typeof MobileRelayPairingJournalSecretsSchema
->
+type MobileRelayPairingJournalSecrets = z.infer<typeof MobileRelayPairingJournalSecretsSchema>
 export type MobileRelayPairingJournal = {
   metadata: MobileRelayPairingJournalMetadata
   secrets: MobileRelayPairingJournalSecrets
@@ -119,13 +118,4 @@ export function movePairingJournal(
   const { metadata } = journal
   const relay = { ...metadata.relay, cellUrl, assignmentEpoch }
   return { ...journal, metadata: { ...metadata, relay } }
-}
-
-function encodeBase64Url(value: Uint8Array | string): string {
-  const bytes = typeof value === 'string' ? new TextEncoder().encode(value) : value
-  let binary = ''
-  for (const byte of bytes) {
-    binary += String.fromCharCode(byte)
-  }
-  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }

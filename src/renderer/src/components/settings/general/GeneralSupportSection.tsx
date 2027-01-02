@@ -9,6 +9,7 @@ import { Button } from '../../ui/button'
 import { MYGORCA_GITHUB_URL } from '@/i18n/self-hosted-brand'
 import { useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
+import { openSystemHttpLink } from '@/lib/browser/navigation/http-link-routing'
 
 // Do not deep-link to /stargazers: GitHub 404s that page for users without repo write access.
 const ORCA_GITHUB_URL = selfHosted ? MYGORCA_GITHUB_URL : 'https://github.com/stablyai/orca'
@@ -54,8 +55,7 @@ export function GeneralSupportStarAction(): React.JSX.Element | null {
   const handleStarClick = async (): Promise<void> => {
     if (starState === 'web-fallback') {
       setStarState('opening-github')
-      // Native browser confirmation may be canceled; catch rejection so the button restores.
-      await window.api.shell.openUrl(ORCA_GITHUB_URL).catch(() => undefined)
+      await openSystemHttpLink(ORCA_GITHUB_URL)
       if (mountedRef.current) {
         setStarState('web-fallback')
       }

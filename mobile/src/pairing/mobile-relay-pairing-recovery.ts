@@ -32,7 +32,7 @@ import {
   relayPairingEndpointsRead
 } from './mobile-relay-pairing-operations'
 
-export type MobileRelayPairingRecoveryResult = 'none' | 'recovered' | 'deferred' | 'abandoned'
+type MobileRelayPairingRecoveryResult = 'none' | 'recovered' | 'deferred' | 'abandoned'
 
 type RecoveryDependencies = {
   loadJournal: typeof loadMobileRelayPairingJournal

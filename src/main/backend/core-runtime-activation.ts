@@ -17,6 +17,7 @@ import {
 } from '../../shared/remote-runtime/orcad-lifecycle/orcad-bind-address'
 import {
   startOrcadAgentSessionRecordStoreOpen,
+  stopFailedOrcadStart,
   stopOrcadStructuredAgentSessions
 } from '../orcad/host-lifecycle/orcad-lifecycle'
 import type { BackendServiceCleanup } from './service-composition'
@@ -54,6 +55,7 @@ import {
   sweepOrcadWorktreeTrash
 } from '../orcad/host-runtime/orcad-runtime-attachments'
 import { startBackendRuntimeRpc } from './backend-runtime-rpc-startup'
+import { publishWithinDeadline } from '../orcad/serve-startup/orcad-publish-deadline'
 
 export async function activateBackendRuntime(
   host: BackendCoreHost,
@@ -256,13 +258,14 @@ export async function activateBackendRuntime(
 
   // Gates open where each phase finishes today; RPC starts after all of them.
   const featureReadiness = installOrcadFeatureReadiness()
-  const { accountLaunch, desktopTerminal } = selfHosted
+  const accounts = selfHosted
     ? { accountLaunch: undefined, desktopTerminal: host.desktopTerminal }
     : await (
         await import('./desktop-account-startup')
       ).startBackendAccounts({
         store: profileStore,
-        setClaudeStatusLineListener: (l) => agentHookServer.setClaudeStatusLineListener(l),
+        setClaudeStatusLineListener: (listener) =>
+          agentHookServer.setClaudeStatusLineListener(listener),
         registerCleanup,
         clientCodexHomes: codexAccountHomes,
         statusBarVisibility: host.statusBarVisibility,
@@ -272,6 +275,7 @@ export async function activateBackendRuntime(
           desktopHome = home
         }
       })
+  const { accountLaunch, desktopTerminal } = accounts
   const { loadAgentSessionClaimSigner } =
     await import('../runtime/agent-session/ownership/agent-session-claim-identity')
   const { createOrcadPairedEnvironmentOptions } =
@@ -339,7 +343,8 @@ export async function activateBackendRuntime(
     store: profileStore,
     userDataPath: runtimeUserDataPath,
     registerCleanup,
-    attachAccounts: () => accountLaunch?.attachToRuntime(runtime)
+    attachAccounts: () => accountLaunch?.attachToRuntime(runtime),
+    serving: chatJournal.maintenanceAfter
   })
   // Restore prior desktop-pushed account selection before automations or CLI launches.
   const { restoreOrcadHostAccountLaunchEnv } =
@@ -370,7 +375,7 @@ export async function activateBackendRuntime(
     profileStore,
     accountLaunch?.prepareCodexSessionResume,
     desktopTerminal,
-    isDesktop
+    isDesktop ? { trustSavedRows: !host.windowRestoresTerminals } : undefined
   )
 
   // Recover browser/orchestration authority before clients attach to the runtime graph.
@@ -492,13 +497,6 @@ export async function activateBackendRuntime(
     console.error(`[orcad] ${describeOrcadBindExposure(bindHost)}`)
   }
 
-  const readiness = await buildOrcadServeReadiness({
-    options: host.options,
-    host: runtime.parts.host,
-    rpc,
-    collectHealth
-  })
-
   const work = {
     automationsBusy: () => orcadSchedulersKeepHostBusy(runtime, profileStore),
     agentStates: agentHookServer.getStatusSnapshot.bind(agentHookServer),
@@ -507,10 +505,12 @@ export async function activateBackendRuntime(
     emulatorsBusy: async () =>
       (await runtime.parts.browser.getEmulatorBridge()?.hasLiveManagedSessions()) ?? false
   }
-  await publishOrcad(
-    host.options,
-    [readiness, profileStore, rpc, relay, restartPush, work],
-    registerCleanup
+  const { options } = host
+  const readiness = await publishWithinDeadline(
+    () => buildOrcadServeReadiness({ options, host: runtime.parts.host, rpc, collectHealth }),
+    (built) =>
+      publishOrcad(options, [built, profileStore, rpc, relay, restartPush, work], registerCleanup),
+    stopFailedOrcadStart
   )
   if (host.startedByOrcaServe) {
     await markProfileServedByOrcaServe(runtimeUserDataPath)

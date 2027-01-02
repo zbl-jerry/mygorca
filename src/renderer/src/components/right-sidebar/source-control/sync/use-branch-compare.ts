@@ -19,7 +19,7 @@ import { useBranchCompareRefreshTriggers } from './use-branch-compare-refresh-tr
 import { runWithFinally } from '@/lib/run-with-finally'
 
 // Slow polls idle for their own duration; explicit mutation/base/manual refreshes remain immediate.
-export const BRANCH_REFRESH_INTERVAL_MS = 30_000
+const BRANCH_REFRESH_INTERVAL_MS = 30_000
 const BRANCH_REFRESH_IDLE_MULTIPLIER = 1
 const BRANCH_REFRESH_MAX_INTERVAL_MS = 5 * 60_000
 

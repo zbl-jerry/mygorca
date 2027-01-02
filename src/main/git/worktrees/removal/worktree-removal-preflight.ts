@@ -33,6 +33,7 @@ import { readWorktreeAtRiskLocalFiles } from './worktree-at-risk-local-files'
 import {
   SUBMODULE_CHECK_CONCURRENCY,
   type SubmoduleCheckout,
+  hasSubmoduleStore,
   hasUnpushedLocalCommits,
   readCheckoutIndex,
   readWorktreeSubmodules
@@ -355,7 +356,7 @@ async function containsSubmoduleCheckout(
   execution: GitExecOptions,
   adminDirectory: string | null
 ): Promise<boolean> {
-  if (adminDirectory && !(await isWorktreePathMissing(join(adminDirectory, 'modules')))) {
+  if (adminDirectory && (await hasSubmoduleStore(adminDirectory))) {
     return true
   }
   const { gitlinks } = await readCheckoutIndex(execution)
@@ -373,7 +374,7 @@ export async function mayMissSubmoduleCheckout(
   gitOptions: GitWorktreeExecOptions,
   adminDirectory: string
 ): Promise<boolean> {
-  if (await isWorktreePathMissing(join(adminDirectory, 'modules'))) {
+  if (!(await hasSubmoduleStore(adminDirectory))) {
     return false
   }
   const { execution } = removalCheckExecution(worktreePath, gitOptions)

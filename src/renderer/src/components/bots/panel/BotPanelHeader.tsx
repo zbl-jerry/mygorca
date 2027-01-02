@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { translate } from '@/i18n/i18n'
+import { useBotAccess } from '@/lib/bots/use-bot-member-limit'
 import { useTranslate } from '@/i18n/use-translate'
 import { uiDateTimeFormat } from '@/i18n/ui-intl-formatters'
 import { updateBot } from '@/lib/bot-catalog'
@@ -157,7 +158,6 @@ export function BotPanelHeader({
   quiet = NOTHING_RUNS,
   picture,
   offline = false,
-  readOnly = false,
   search = null,
   filter = null
 }: {
@@ -168,14 +168,13 @@ export function BotPanelHeader({
   picture: ReturnType<typeof useBotPictureSetting>
   /** Its server is down: only the gear stays on, so its settings say what is unavailable. */
   offline?: boolean
-  /** A shared agent seen by a teammate: its settings and actions stay with its owner. */
-  readOnly?: boolean
   /** The Items search toggle, before the filter. */
   search?: React.ReactNode
   /** The Items filter, before the gear. */
   filter?: React.ReactNode
 }): React.JSX.Element {
   const t = useTranslate()
+  const readOnly = useBotAccess(bot) === 'use'
   const home = useAppStore((state) =>
     selectFolderWorkspaceOnHost(state, bot.folderWorkspaceId, bot.hostId)
   )
@@ -261,6 +260,7 @@ function BotPanelHeaderActions({
   const t = useTranslate()
   const moreLabel = t('bots.panel.more', 'More')
   const { sharing, setSharing, sharingOffered } = useBotPanelSharing()
+  const owner = useBotAccess(bot) === 'owner'
   return (
     <>
       <Tooltip>
@@ -294,7 +294,7 @@ function BotPanelHeaderActions({
             </TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="end">
-            {sharingOffered ? (
+            {owner && sharingOffered ? (
               <DropdownMenuItem onSelect={() => setSharing('people')}>
                 <UserPlus />
                 {t('bots.teamShare.shareWithTeammates', 'Share with teammates…')}
@@ -310,15 +310,15 @@ function BotPanelHeaderActions({
               {bot.paused ? <Play /> : <Pause />}
               {bot.paused ? t('bots.row.resume', 'Resume bot') : t('bots.row.pause', 'Pause bot')}
             </DropdownMenuItem>
-            {!selfHosted && (
+            {!selfHosted && owner ? (
               <DropdownMenuItem onSelect={() => setSharing('copy')}>
                 <Share2 />
                 {sharingOffered
                   ? t('bots.share.shareCopy', 'Send a copy…')
                   : t('bots.share.shareBot', 'Share bot…')}
               </DropdownMenuItem>
-            )}
-            {folderPath ? (
+            ) : null}
+            {owner && folderPath ? (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => void copyPathText(folderPath)}>

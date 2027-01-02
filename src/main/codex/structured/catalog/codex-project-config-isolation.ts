@@ -127,7 +127,7 @@ export async function createCodexCatalogInputStamper(input: {
   ]
   const credentialFiles = (
     isSharedMirror ? [...new Set([systemHome, accountHomePath])] : [accountHomePath]
-  ).map((home) => join(home, 'auth.json'))
+  ).flatMap((home) => [join(home, 'auth.json'), join(home, '.env')])
   const compute = async (): Promise<{ stamp: string; systemConfig: Buffer | null }> => {
     let systemConfig: Buffer | null = null
     const stamp = await agentModelCatalogInputStamp({

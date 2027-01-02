@@ -4,7 +4,7 @@ import {
   isPerfNoticeOff,
   type PerfNoticeId
 } from '../../../../../shared/perf-notices/perf-notice-settings'
-import { setPerfNoticeOff } from '@/components/perf-notices/perf-notice-opt-out'
+import { setPerfNoticeOff } from '@/components/settings/notifications/perf-notice-opt-out'
 import { useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
 import { NotificationSettingToggle } from './NotificationSettingToggle'

@@ -83,7 +83,7 @@ function mergeHeaderRow(
 // Fold only the desktop's serving route, after localizing project actions to their original owner.
 export function foldLocalSection(
   rows: Map<ExecutionHostId, Row[]>,
-  content: Set<ExecutionHostId>,
+  content: ReadonlySet<ExecutionHostId>,
   servingId: ExecutionHostId | undefined
 ): boolean {
   const local = rows.get(LOCAL_EXECUTION_HOST_ID)

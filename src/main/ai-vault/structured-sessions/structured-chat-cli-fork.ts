@@ -1,4 +1,5 @@
 import { hostClaudeProfiles } from '../../claude/claude-env-profiles'
+import type { AgentSessionRecord } from '#shared/agent-session/lifecycle/agent-session-record'
 import { stat } from 'node:fs/promises'
 import { isAbsolute, join } from 'node:path'
 import { getSystemCodexHomePath } from '../../codex/configuration/homes/codex-home-paths'
@@ -24,13 +25,19 @@ import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/inst
 import { readPiSessionHeader } from '../../pi/rpc/launch/rpc-launch-resolution'
 import { copyStructuredChatRecordConversation } from './structured-chat-conversation-copy'
 import { isAiVaultAgent } from '../listing/session-list-result-validation'
-import type { JournalSavedContent } from '../../native-chat/agent-session-journal/forks/journal-domain-fork-reads'
 
-function assertNativeConversationContent(content: JournalSavedContent): void {
-  if (content !== 'content') {
-    throw new HostCopyError(
-      content === 'uncertain' ? 'chatCopySaveUnconfirmed' : 'chatCopyNoConversation'
-    )
+function assertNoPriorConversation(current: AgentSessionRecord): void {
+  // Adopted chats can have an empty journal while their history loads.
+  if (
+    current.lastTurn ||
+    current.forkedFrom ||
+    current.movedFrom ||
+    current.rewind ||
+    current.pastConversations?.length ||
+    current.providerHandoff ||
+    current.providerHandleChain.some((link) => link.origin !== 'created' || link.replaces)
+  ) {
+    throw new HostCopyError('chatCopyNoConversation')
   }
 }
 
@@ -66,7 +73,6 @@ export async function prepareStructuredChatCliFork(
     !host ||
     !record ||
     !metadata ||
-    !head ||
     record.location.workspaceId !== args.sourceChat.workspaceId ||
     record.location.executionHostId !== LOCAL_EXECUTION_HOST_ID ||
     record.location.wslDistro !== null ||
@@ -79,8 +85,9 @@ export async function prepareStructuredChatCliFork(
   }
   // A terminal resume can't cut where the rewind did, so it would bring back the undone turns.
   if (
+    head &&
     pendingAgentSessionRewindFork(record.rewind, head.handle.nativeId)?.replacesSessionId ===
-    head.handle.nativeId
+      head.handle.nativeId
   ) {
     throw new HostCopyError('chatCopyAfterRewind')
   }
@@ -88,7 +95,7 @@ export async function prepareStructuredChatCliFork(
   if (profiles?.hasBinding(record.sessionId)) {
     throw new Error('Open this managed Claude conversation in a chat to keep its profile.')
   }
-  const requireCurrent = (): void => {
+  const requireCurrent = () => {
     profiles?.checkLive(record.sessionId, undefined)
     const current = host.deps.store.requireWritableRecord(record.sessionId)
     const currentHead = agentSessionProviderHandleChainHead(current.providerHandleChain)
@@ -96,10 +103,12 @@ export async function prepareStructuredChatCliFork(
       current.location.workspaceId !== record.location.workspaceId ||
       current.location.executionHostId !== record.location.executionHostId ||
       current.location.wslDistro !== record.location.wslDistro ||
-      currentHead?.linkId !== head.linkId
+      current.provider !== record.provider ||
+      currentHead?.linkId !== head?.linkId
     ) {
       throw new HostCopyError('chatCopyNotOnHost')
     }
+    return current
   }
   const agent = record.provider
   // The terminal resumes where the chat runs, as its launch does: the pinned folder first.
@@ -109,11 +118,34 @@ export async function prepareStructuredChatCliFork(
   if (!cwd || !isAbsolute(cwd) || isWslUncPath(cwd)) {
     throw new Error('The chat workspace is unavailable on this host.')
   }
+  const content = await host.savedContent(record.sessionId)
+  if (content === 'uncertain') {
+    throw new HostCopyError('chatCopySaveUnconfirmed')
+  }
+  if (content === 'empty') {
+    assertNoPriorConversation(requireCurrent())
+    return {
+      useRealCodexHome: false,
+      cliForkSource: {
+        fresh: true,
+        agent,
+        sourceAgent: agent,
+        sessionId: '',
+        filePath: '',
+        cwd,
+        // A fresh TUI follows the selected account. There is no transcript to repin.
+        codexHome: null,
+        executionHostPlatform: process.platform
+      }
+    }
+  }
+  if (!head) {
+    throw new HostCopyError('chatCopyNotOnHost')
+  }
   const providerSessionId = metadata.sessionHistory.rowSessionId(head)
   if (!providerSessionId.trim()) {
     throw new HostCopyError('chatCopyNoConversation')
   }
-  assertNativeConversationContent(await host.savedContent(record.sessionId))
   if (agentForksThroughChat(agent)) {
     requireCurrent()
     const result = await copyStructuredChatRecordConversation(record, providerSessionId)

@@ -6,7 +6,7 @@ import {
   sharePath,
   type ConnectorShareHeld,
   type ConnectorShareHoldRequest
-} from '#shared/connector-share-contract'
+} from '#shared/connectors/connector-share-contract'
 import type { z } from 'zod'
 import { selfHosted } from '../../distribution'
 
