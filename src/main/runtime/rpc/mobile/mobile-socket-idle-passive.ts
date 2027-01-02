@@ -51,18 +51,30 @@ const DESKTOP_BOOKKEEPING_METHODS: ReadonlySet<string> = new Set([
 const IDLE_HOLDING_BUNDLE_STREAMS: ReadonlySet<string> = new Set<RpcMethodName>([
   'mobileWeb.bundle.packStream'
 ])
-// MyGo inventories PTYs and kernels separately; only passive streams can outlive a task.
-const MYGO_PASSIVE_STREAMS: ReadonlySet<string> = new Set([
+// MyGo inventories PTYs and kernels separately; only passive observation streams can outlive a task.
+// The desktop keeps the agent-session, tabs, CLI-update and Claude-view subscriptions open for the window's lifetime.
+const MYGO_PASSIVE_STREAMS: ReadonlySet<string> = new Set<string>([
+  'accounts.subscribe',
+  'agentCliUpdate.subscribe',
+  'agentSession.subscribe',
+  'agentSession.subscribeAvailability',
+  'agentSession.subscribeStatus',
+  'agentSession.subscribeTurnCompletions',
   'files.watch',
   'layout.subscribe',
+  'managedRuntime.subscribe',
+  'nativeChat.subscribe',
   'notebook.subscribeFrames',
   'notifications.subscribe',
   'orcaAccount.subscribe',
   'orchestration.workerApprovalsSubscribe',
   'orchestration.workerDockSubscribe',
   'runtime.clientEvents.subscribe',
+  'session.tabs.subscribe',
+  'session.tabs.subscribeAll',
   'terminal.multiplex',
-  'terminal.subscribe'
+  'terminal.subscribe',
+  'terminal.subscribeClaudeAgentViews'
 ])
 // Exempt messages are small; a bigger one is treated as use rather than parsed twice.
 const EXEMPT_MESSAGE_MAX_CHARS = 16 * 1024
