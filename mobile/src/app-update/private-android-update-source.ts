@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { permittedHost } from '../transport/self-hosted-endpoint'
 import type { AppUpdateSource } from './app-update-source'
+import { privateAndroidUpdateFetch } from './private-android-update-fetch'
 
 const manifestSchema = z.strictObject({ versionCode: z.int().positive().max(2100000000) })
 
@@ -99,8 +100,8 @@ export function githubReleaseAndroidUpdateSource(
 }
 
 async function request(url: string, signal: AbortSignal) {
-  const { fetch } = await import('expo/fetch')
-  const response = await fetch(url, { signal, credentials: 'omit', redirect: 'error' })
+  const fetchImpl = await privateAndroidUpdateFetch()
+  const response = await fetchImpl(url, { signal, credentials: 'omit', redirect: 'error' })
   if (response.status !== 200 || response.redirected || response.url !== url) {
     throw new Error('Unexpected Android update response')
   }
