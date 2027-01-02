@@ -21,6 +21,11 @@ export type MygoDesktopUpdateState = {
   adoptedHost: boolean
 }
 
+/** A native confirmation the user declined is not a failed update. */
+export function isMygoUpdateCancelled(error: unknown): boolean {
+  return error instanceof Error && /\b(cancelled|canceled)\b/i.test(error.message)
+}
+
 export function mapMygoUpdateState(
   state: MygoDesktopUpdateState,
   userInitiated: boolean

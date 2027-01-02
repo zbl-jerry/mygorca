@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
 import { CircleAlert, CircleCheck, Clock3, Download, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
+import { isMygoUpdateCancelled } from '@/web/preload-api/app/web-updater-api'
 import { Button } from '@/components/ui/button'
 import { CollapsePresence } from '@/components/ui/collapse'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -74,7 +77,18 @@ export function SidebarUpdatePill() {
     if (v.appKind === 'avail' || (err?.failurePhase === 'download' && err.retryable !== false)) {
       // A run started here reports its failure here, even after a Settings attempt.
       appStoreActions.setUpdateStartedInSettings(false)
-      void window.api.updater.download()
+      void window.api.updater.download().catch((error: unknown) => {
+        if (isMygoUpdateCancelled(error)) {
+          return
+        }
+        toast.error(
+          t(
+            'auto.components.settings.GeneralUpdateSettingsSection.02dc082e70',
+            'Could not start the update download.'
+          ),
+          { description: readIpcErrorDetail(error) }
+        )
+      })
     } else if (err?.retryAction === 'install' && !localCliBusy) {
       setOpen(false)
       appStoreActions.setUpdateStartedInSettings(false)

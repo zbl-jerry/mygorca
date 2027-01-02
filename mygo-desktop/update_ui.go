@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -60,6 +62,7 @@ func (u *updateTracker) update(d *Desktop, w *mygo.Window, fn func(*desktopUpdat
 	s := u.state
 	u.mu.Unlock()
 	d.emitUpdateState(w, s)
+	d.showUpdateProgress(w, s)
 	return s
 }
 
@@ -77,7 +80,51 @@ func (u *updateTracker) reportProgress(d *Desktop, w *mygo.Window, downloaded, t
 	u.mu.Unlock()
 	if shouldEmit {
 		d.emitUpdateState(w, s)
+		d.showUpdateProgress(w, s)
 	}
+}
+
+func updateProgressSummary(s desktopUpdateState) string {
+	percent := ""
+	if s.Total > 0 && s.Downloaded > 0 {
+		percent = fmt.Sprintf(" %d%%", min(100, int(math.Round(float64(s.Downloaded)/float64(s.Total)*100))))
+	}
+	switch s.Phase {
+	case "checking":
+		return "Checking for updates…"
+	case "installing":
+		return "Preparing update…"
+	case "downloading":
+		return "Downloading update" + percent + "…"
+	case "available":
+		if s.AvailableVersion != "" {
+			return "Update " + s.AvailableVersion + " available"
+		}
+	case "up-to-date":
+		return "Up to date"
+	case "error":
+		return "Update failed"
+	}
+	return ""
+}
+
+// Visible in the Dock and menu bar while an install runs, even if the page cannot paint.
+func (d *Desktop) showUpdateProgress(w *mygo.Window, s desktopUpdateState) {
+	if w != nil && d.win.Load() == w && !w.IsDestroyed() {
+		switch {
+		case s.Phase == "installing" && d.updating.Load():
+			w.SetProgressBar(mygo.ProgressBar{State: mygo.ProgressIndeterminate})
+		case s.Phase == "downloading":
+			if s.Total > 0 && s.Downloaded > 0 {
+				w.SetProgressBar(mygo.ProgressBar{Value: min(1, float64(s.Downloaded)/float64(s.Total))})
+			} else {
+				w.SetProgressBar(mygo.ProgressBar{State: mygo.ProgressIndeterminate})
+			}
+		default:
+			w.SetProgressBar(mygo.ProgressBar{})
+		}
+	}
+	go d.refreshTrayMenu(w)
 }
 
 func (d *Desktop) emitUpdateState(w *mygo.Window, s desktopUpdateState) {

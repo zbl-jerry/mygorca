@@ -23,7 +23,7 @@ import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { selfHosted } from '@/lib/self-hosted'
 import { hasMygo } from '@/web/mygo'
 import { isMygoUpdateBusy, useMygoUpdateState } from '@/app-shell/updates/use-mygo-update-state'
-import { mapMygoUpdateState } from '@/web/preload-api/app/web-updater-api'
+import { isMygoUpdateCancelled, mapMygoUpdateState } from '@/web/preload-api/app/web-updater-api'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { useNow } from '@/lib/window-activity/use-now'
 import {
@@ -176,6 +176,9 @@ export function GeneralUpdateSettingsSection({
     appStoreActions.setUpdateStartedInSettings(true)
     void window.api.updater.download().catch((error) => {
       appStoreActions.setUpdateStartedInSettings(false)
+      if (isMygoUpdateCancelled(error)) {
+        return
+      }
       toast.error(
         t(
           'auto.components.settings.GeneralUpdateSettingsSection.02dc082e70',

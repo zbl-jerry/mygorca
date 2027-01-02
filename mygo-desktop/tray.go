@@ -67,8 +67,8 @@ func (d *Desktop) applyTrayMenu(w *mygo.Window, tray *mygo.Tray, statusLabel str
 
 	updateSnapshot := d.updates.snapshot()
 	tooltip := "Mygorca — " + statusLabel
-	if updateSnapshot.AvailableVersion != "" {
-		tooltip = fmt.Sprintf("Mygorca — Update %s available", updateSnapshot.AvailableVersion)
+	if summary := updateProgressSummary(updateSnapshot); summary != "" {
+		tooltip = "Mygorca — " + summary
 	}
 	tray.SetToolTip(tooltip)
 
@@ -103,7 +103,9 @@ func (d *Desktop) applyTrayMenu(w *mygo.Window, tray *mygo.Tray, statusLabel str
 		mygo.Separator(),
 	}
 
-	if updateSnapshot.AvailableVersion != "" {
+	if summary := updateProgressSummary(updateSnapshot); updateSnapshot.Phase == "checking" || updateSnapshot.Phase == "installing" || updateSnapshot.Phase == "downloading" {
+		items = append(items, &mygo.MenuItem{ID: "update", Label: summary, Disabled: true})
+	} else if updateSnapshot.AvailableVersion != "" {
 		item := action("Install Update "+updateSnapshot.AvailableVersion+"…", func() error {
 			return d.checkUpdate(w)
 		})

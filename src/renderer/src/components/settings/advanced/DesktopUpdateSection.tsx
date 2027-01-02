@@ -1,10 +1,14 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { Progress } from '@/components/ui/progress'
 import { runWithFinally } from '@/lib/run-with-finally'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { selfHosted } from '@/lib/self-hosted'
 import { hasMygo, invokeMygo } from '@/web/mygo'
-import type { MygoDesktopUpdateState as DesktopUpdateState } from '@/web/preload-api/app/web-updater-api'
+import {
+  isMygoUpdateCancelled,
+  type MygoDesktopUpdateState as DesktopUpdateState
+} from '@/web/preload-api/app/web-updater-api'
 import { isMygoUpdateBusy, useMygoUpdateState } from '@/app-shell/updates/use-mygo-update-state'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
@@ -69,6 +73,9 @@ export function DesktopUpdateSection() {
         try {
           setState(await invokeMygo<DesktopUpdateState>(updateOperations[action]))
         } catch (error) {
+          if (isMygoUpdateCancelled(error)) {
+            return
+          }
           if (error instanceof Error) {
             setActionError(error.message)
           } else if (action === 'check') {
@@ -85,6 +92,10 @@ export function DesktopUpdateSection() {
   }
 
   const progressText = formatProgress(state.downloaded, state.total)
+  const progressPercent =
+    state.total && state.total > 0 && state.downloaded && state.downloaded > 0
+      ? Math.min(100, Math.max(0, Math.round((state.downloaded / state.total) * 100)))
+      : 0
   const statusLine = (() => {
     if (state.previousBundlePending) {
       return t('web.mygo.recoveryPending', 'Post-update verification pending')
@@ -140,6 +151,32 @@ export function DesktopUpdateSection() {
         note={
           <div className="space-y-1 text-settings-detail text-muted-foreground">
             <p>{statusLine}</p>
+            {state.phase === 'downloading' && (
+              <Progress
+                value={progressPercent}
+                className="h-1.5 max-w-xs"
+                aria-label={t(
+                  'web.mygo.updateDownloadingProgress',
+                  'Downloading update: {{progress}}',
+                  {
+                    progress: progressText
+                  }
+                )}
+              />
+            )}
+            {state.phase === 'installing' && (
+              <div
+                role="progressbar"
+                aria-busy="true"
+                aria-label={t(
+                  'web.mygo.updateInstalling',
+                  'Creating profile snapshot and preparing restart…'
+                )}
+                className="h-1.5 max-w-xs overflow-hidden rounded-full bg-primary/20"
+              >
+                <div className="h-full w-1/3 animate-pulse rounded-full bg-primary motion-reduce:animate-none" />
+              </div>
+            )}
             {state.checkedAt && (
               <p>
                 {t('web.mygo.lastChecked', 'Last checked: {{time}}', {

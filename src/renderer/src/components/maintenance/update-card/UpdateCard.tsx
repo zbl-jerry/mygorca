@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
 import type { ChangelogData } from '../../../../../shared/updater/update-status-types'
+import { isMygoUpdateCancelled } from '@/web/preload-api/app/web-updater-api'
 import type { RetainedUpdateTarget } from '../../../store/slices/ui/retained-update-target'
 import { usePrefersReducedMotion } from '@/hooks/theme/usePrefersReducedMotion'
 import { useAppStore } from '@/store/index'
@@ -178,7 +180,19 @@ export function UpdateCard(): React.JSX.Element | null {
     if (!reassuranceSeen) {
       markReassuranceSeen()
     }
-    void window.api.updater.download()
+    void window.api.updater.download().catch((error: unknown) => {
+      hasStartedDownload.current = false
+      if (isMygoUpdateCancelled(error)) {
+        return
+      }
+      toast.error(
+        t(
+          'auto.components.settings.GeneralUpdateSettingsSection.02dc082e70',
+          'Could not start the update download.'
+        ),
+        { description: readIpcErrorDetail(error) }
+      )
+    })
   }
   const handleClose = (): void => {
     dismissUpdate()
